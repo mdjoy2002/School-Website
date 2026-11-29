@@ -1029,7 +1029,7 @@ class WebsiteAdminPanelTests(TestCase):
         self.assertEqual(panel.status_code, 200)
         self.assertContains(panel, 'নোটিশ আপলোড')
 
-    def test_teacher_without_assigned_admin_access_cannot_sign_in_to_panel(self):
+    def test_teacher_without_upload_permission_cannot_sign_in_to_panel(self):
         self.create_portal_teacher_user('unassigned-admin')
 
         response = self.client.post(reverse('website_admin_login'), {
@@ -1038,22 +1038,44 @@ class WebsiteAdminPanelTests(TestCase):
         })
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'এই account-এ Admin Panel access দেওয়া নেই')
+        self.assertContains(response, 'এই account-এ কোনো upload permission দেওয়া হয়নি')
         self.assertNotIn('_auth_user_id', self.client.session)
 
-    def test_staff_without_model_permissions_sees_no_content_actions(self):
-        user = get_user_model().objects.create_user(
+    def test_staff_without_upload_permissions_cannot_sign_in_to_panel(self):
+        get_user_model().objects.create_user(
             username='limited-staff',
             password='secret123',
             is_staff=True,
         )
-        self.login_to_panel(user)
 
-        response = self.client.get(reverse('website_admin_panel'))
+        response = self.client.post(reverse('website_admin_login'), {
+            'username': 'limited-staff',
+            'password': 'secret123',
+        })
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.context['sections'], [])
-        self.assertContains(response, 'কোনো content permission পাওয়া যায়নি')
+        self.assertContains(response, 'এই account-এ কোনো upload permission দেওয়া হয়নি')
+        self.assertNotIn('_auth_user_id', self.client.session)
+
+    def test_revoking_upload_permissions_ends_existing_panel_access(self):
+        user = self.create_staff_with_notice_add_permission()
+        self.client.post(reverse('website_admin_login'), {
+            'username': user.username,
+            'password': 'secret123',
+        })
+        self.assertIn('website_admin_authenticated', self.client.session)
+
+        user.user_permissions.clear()
+        response = self.client.get(reverse('website_admin_panel'))
+
+        self.assertRedirects(
+            response,
+            f'{reverse("website_admin_login")}?permission=missing',
+            fetch_redirect_response=False,
+        )
+        self.assertNotIn('website_admin_authenticated', self.client.session)
+        login_page = self.client.get(response['Location'])
+        self.assertContains(login_page, 'এই account-এ কোনো upload permission দেওয়া হয়নি')
 
     def test_only_superuser_can_open_upload_permission_admin(self):
         user = self.create_staff_with_notice_add_permission()

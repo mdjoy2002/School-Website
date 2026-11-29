@@ -53,6 +53,9 @@ SECTION_DETAILS = (
     ('documents', 'PDF আপলোড', 'fa-file-pdf'),
     ('students', 'শিক্ষার্থী যোগ', 'fa-user-plus'),
 )
+MISSING_UPLOAD_PERMISSION_MESSAGE = (
+    'এই account-এ কোনো upload permission দেওয়া হয়নি। Superuser-এর সঙ্গে যোগাযোগ করুন।'
+)
 
 
 def _is_admin_panel_model(model):
@@ -87,6 +90,16 @@ def _staff_or_teacher_users():
     ).distinct()
 
 
+def _user_has_upload_permissions(user):
+    if user.is_superuser:
+        return True
+    return any(
+        user.has_perm(f'{model._meta.app_label}.{action}_{model._meta.model_name}')
+        for model, _ in _registered_website_content_model_admins()
+        for action in ('view', 'add', 'change')
+    )
+
+
 def _require_superuser(request):
     if not request.user.is_superuser:
         raise PermissionDenied
@@ -101,6 +114,9 @@ def admin_panel_required(view_func):
                 request.get_full_path(),
                 reverse('website_admin_login'),
             )
+        if not _user_has_upload_permissions(request.user):
+            request.session.pop('website_admin_authenticated', None)
+            return redirect(f'{reverse("website_admin_login")}?permission=missing')
         return view_func(request, *args, **kwargs)
 
     return wrapped_view
@@ -275,9 +291,16 @@ def admin_panel_login(request):
         request=request,
         data=request.POST if request.method == 'POST' else None,
     )
+    access_error = (
+        MISSING_UPLOAD_PERMISSION_MESSAGE
+        if request.method == 'GET' and request.GET.get('permission') == 'missing'
+        else ''
+    )
     if request.method == 'POST' and form.is_valid():
         user = form.get_user()
-        if not user.is_staff:
+        if not _user_has_upload_permissions(user):
+            form.add_error(None, MISSING_UPLOAD_PERMISSION_MESSAGE)
+        elif not user.is_staff:
             form.add_error(None, 'এই account-এ Admin Panel access দেওয়া নেই। Superuser-এর সঙ্গে যোগাযোগ করুন।')
         else:
             login(request, user)
@@ -293,6 +316,7 @@ def admin_panel_login(request):
     return render(request, 'main_app/admin_panel/login.html', {
         'form': form,
         'next_url': next_url,
+        'access_error': access_error,
     })
 
 

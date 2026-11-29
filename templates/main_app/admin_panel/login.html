@@ -82,6 +82,10 @@
                 <h2>Admin login</h2>
                 <p class="login-subtitle">আপনার অনুমোদিত website management workspace-এ প্রবেশ করুন।</p>
 
+                {% if access_error %}
+                <div class="login-error" role="alert">{{ access_error }}</div>
+                {% endif %}
+
                 {% if form.non_field_errors %}
                 <div class="login-error" role="alert">{{ form.non_field_errors }}</div>
                 {% endif %}
