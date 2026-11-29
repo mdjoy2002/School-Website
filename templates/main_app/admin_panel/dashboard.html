@@ -1,0 +1,110 @@
+{% extends 'main_app/admin_panel/base.html' %}
+
+{% block title %}Admin Overview{% endblock %}
+{% block page_title %}Website Admin Panel{% endblock %}
+{% block page_subtitle %}নোটিশ, ছবি, PDF এবং অনুমতি থাকলে নতুন শিক্ষার্থী যোগ করুন।{% endblock %}
+
+{% block panel_content %}
+<section class="ap-summary">
+    <div class="ap-summary-copy">
+        <span class="ap-eyebrow"><i class="fas fa-shield-halved"></i> Secure staff workspace</span>
+        <h2>কনটেন্ট আপডেট করুন, ওয়েবসাইটে দেখুন</h2>
+        <p>এখানে নোটিশ, হোমপেজ ও Welcome Slider-এর ছবি, গ্যালারি এবং ওয়েবসাইটের PDF পরিচালনা করুন। আলাদা অনুমতি থাকলে নতুন শিক্ষার্থীর তথ্যও যোগ করা যাবে।</p>
+    </div>
+    <div class="ap-summary-stat"><strong>{{ model_count }}</strong><span>Available sections</span></div>
+</section>
+
+{% if sections %}
+    {% for section in sections %}
+    <section class="ap-section">
+        <div class="ap-section-title">
+            <span class="ap-section-icon"><i class="fas {{ section.icon }}"></i></span>
+            <div>
+                <h2>{{ section.label }}</h2>
+                {% if section.label == 'শিক্ষার্থী যোগ' %}
+                <p>অনুমতি পাওয়া ব্যক্তিরা এখানে শুধু নতুন শিক্ষার্থীর তথ্য যোগ করতে পারবেন।</p>
+                {% else %}
+                <p>অনুমতি অনুযায়ী ফাইল যোগ, হালনাগাদ বা সরান</p>
+                {% endif %}
+            </div>
+        </div>
+        <div class="ap-card-grid">
+            {% for model in section.models %}
+            <article class="ap-model-card">
+                <div class="ap-card-top">
+                    <span class="ap-model-icon"><i class="fas {{ section.icon }}"></i></span>
+                    {% if model.count != None %}<span class="ap-count">{{ model.count }} item{{ model.count|pluralize }}</span>{% else %}<span class="ap-count">Add only</span>{% endif %}
+                </div>
+                <h3>{{ model.label }}</h3>
+                {% if model.model_name == 'student' %}
+                <p>নতুন শিক্ষার্থীর তথ্য যোগ করুন। এই প্যানেল থেকে বিদ্যমান শিক্ষার্থীর তথ্য দেখা বা সম্পাদনা করা যাবে না।</p>
+                {% elif model.model_name == 'gallerycategory' %}
+                <p>একই ফর্মে ইভেন্ট/ফোল্ডার তৈরি করে গ্যালারির ছবি যোগ ও পরিচালনা করুন।</p>
+                {% else %}
+                <p>এই content তৈরি, প্রকাশ/লুকানো এবং প্রয়োজনমতো হালনাগাদ করুন।</p>
+                {% endif %}
+                <div class="ap-card-actions">
+                    {% if model.can_view or model.can_change %}
+                    <a class="ap-btn ap-btn-primary" href="{{ model.urls.list }}"><i class="fas fa-folder-open"></i>Manage</a>
+                    {% endif %}
+                    {% if model.can_add %}
+                    <a class="ap-btn" href="{{ model.urls.add }}"><i class="fas fa-plus"></i>{% if model.model_name == 'student' %}শিক্ষার্থী যোগ করুন{% else %}Add new{% endif %}</a>
+                    {% endif %}
+                </div>
+            </article>
+            {% endfor %}
+        </div>
+    </section>
+    {% endfor %}
+{% else %}
+<section class="ap-empty">
+    <span><i class="fas fa-key"></i></span>
+    <h2>কোনো content permission পাওয়া যায়নি</h2>
+    <p>Django admin-এর Users/Groups থেকে এই staff account-কে প্রয়োজনীয় website content model-এর view, add, change বা delete permission দিন।</p>
+    {% if request.user.is_superuser %}
+    <a class="ap-btn ap-btn-primary" href="{{ django_admin_url }}"><i class="fas fa-sliders"></i>Open Django Admin</a>
+    {% endif %}
+</section>
+{% endif %}
+
+<style>
+    .ap-summary {
+        display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: clamp(22px, 4vw, 36px);
+        border: 1px solid rgba(201,158,66,.24); border-radius: 20px; color: #fff;
+        background: radial-gradient(circle at 90% 15%, rgba(232,199,119,.25), transparent 28%), linear-gradient(120deg, #123d2e, #1d6848);
+        box-shadow: 0 17px 35px rgba(23,78,56,.15);
+    }
+    .ap-summary-copy { max-width: 780px; }
+    .ap-eyebrow { display: inline-flex; align-items: center; gap: 7px; color: #f0d58f; font-size: .72rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+    .ap-summary h2 { margin: 12px 0 8px; font-size: clamp(1.25rem, 3vw, 1.8rem); font-weight: 800; }
+    .ap-summary p { margin: 0; color: #d3e6da; font-size: .9rem; line-height: 1.7; }
+    .ap-summary-stat { min-width: 124px; padding: 18px; border: 1px solid rgba(255,255,255,.22); border-radius: 16px; background: rgba(255,255,255,.1); text-align: center; }
+    .ap-summary-stat strong { display: block; color: #f2d78e; font-size: 2rem; line-height: 1; }
+    .ap-summary-stat span { display: block; margin-top: 8px; color: #e0eee5; font-size: .74rem; }
+    .ap-section { margin-top: 30px; }
+    .ap-section-title { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+    .ap-section-icon { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 13px; color: #176345; background: #e0f0e5; }
+    .ap-section-title h2 { margin: 0; font-size: 1.02rem; font-weight: 850; }
+    .ap-section-title p { margin: 3px 0 0; color: var(--ap-muted); font-size: .78rem; }
+    .ap-card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr)); gap: 14px; }
+    .ap-model-card { padding: 18px; border: 1px solid var(--ap-line); border-radius: 16px; background: #fff; box-shadow: 0 8px 24px rgba(24,57,42,.045); transition: transform .18s ease, box-shadow .18s ease; }
+    .ap-model-card:hover { transform: translateY(-2px); box-shadow: var(--ap-shadow); }
+    .ap-card-top { display: flex; align-items: center; justify-content: space-between; }
+    .ap-model-icon { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 12px; color: #176345; background: #edf6ef; }
+    .ap-count { padding: 5px 8px; border-radius: 999px; color: #52705d; background: #f0f5f1; font-size: .68rem; font-weight: 750; }
+    .ap-model-card h3 { margin: 15px 0 6px; font-size: .98rem; font-weight: 800; }
+    .ap-model-card p { min-height: 38px; margin: 0; color: var(--ap-muted); font-size: .79rem; line-height: 1.55; }
+    .ap-card-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+    .ap-card-actions .ap-btn { padding: 8px 10px; font-size: .75rem; }
+    .ap-empty { margin-top: 30px; padding: 42px 22px; border: 1px dashed #bfd1c5; border-radius: 18px; background: rgba(255,255,255,.7); text-align: center; }
+    .ap-empty > span { width: 54px; height: 54px; display: grid; place-items: center; margin: 0 auto 13px; border-radius: 17px; color: #99772e; background: #fbf3de; font-size: 1.2rem; }
+    .ap-empty h2 { margin: 0 0 7px; font-size: 1.1rem; }
+    .ap-empty p { max-width: 520px; margin: 0 auto 16px; color: var(--ap-muted); font-size: .85rem; line-height: 1.6; }
+    @media (max-width: 580px) {
+        .ap-summary { align-items: stretch; flex-direction: column; }
+        .ap-summary-stat { min-width: 0; display: flex; align-items: center; justify-content: center; gap: 12px; padding: 12px; }
+        .ap-summary-stat strong { font-size: 1.5rem; }
+        .ap-summary-stat span { margin-top: 0; }
+    }
+</style>
+{% endblock %}

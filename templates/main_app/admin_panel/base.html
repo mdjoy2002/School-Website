@@ -1,0 +1,284 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#123d2e">
+    <title>{% block title %}Admin Panel{% endblock %} · Khondoker Naser Uddin High School</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="{% static 'css/global-fonts.css' %}">
+    <style>
+        :root {
+            --ap-green: #174e38;
+            --ap-green-dark: #103a2b;
+            --ap-gold: #c99e42;
+            --ap-ink: #1c2d25;
+            --ap-muted: #687a70;
+            --ap-line: #e2eae5;
+            --ap-surface: #fff;
+            --ap-bg: #f2f6f3;
+            --ap-shadow: 0 16px 38px rgba(24, 57, 42, .08);
+        }
+        * { box-sizing: border-box; }
+        body {
+            min-height: 100vh; margin: 0; color: var(--ap-ink);
+            background: radial-gradient(circle at 84% 3%, #e0eee4 0, transparent 26%), var(--ap-bg);
+            font-family: "Inter", "Noto Sans Bengali", Arial, sans-serif;
+        }
+        body.ap-menu-open { overflow: hidden; }
+        a { color: inherit; }
+        .ap-shell {
+            min-height: 100vh; display: grid; grid-template-columns: 260px minmax(0, 1fr);
+            transition: grid-template-columns .22s ease;
+        }
+        .ap-shell.is-collapsed { grid-template-columns: 78px minmax(0, 1fr); }
+        .ap-sidebar {
+            position: sticky; top: 0; height: 100vh; min-width: 0; padding: 24px 18px; overflow-x: hidden; overflow-y: auto;
+            display: flex; flex-direction: column; color: #eef7f0; z-index: 30;
+            background: linear-gradient(160deg, var(--ap-green-dark), #1b6348);
+            transition: padding .22s ease, transform .22s ease;
+        }
+        .ap-brand { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 4px 8px 26px; }
+        .ap-brand img { width: 43px; height: 43px; object-fit: contain; padding: 4px; border-radius: 13px; background: #fff; }
+        .ap-brand div { min-width: 0; }
+        .ap-brand strong { display: block; font-size: .88rem; line-height: 1.35; }
+        .ap-brand span { display: block; margin-top: 3px; color: #bbd5c6; font-size: .72rem; }
+        .ap-nav-label { margin: 8px 10px 9px; color: #a7c7b5; font-size: .67rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+        .ap-nav { display: grid; gap: 6px; min-width: 0; }
+        .ap-nav a {
+            display: flex; align-items: center; gap: 12px; min-width: 0; padding: 11px 12px; border-radius: 11px;
+            color: #e8f3ec; font-size: .88rem; font-weight: 650; text-decoration: none; transition: background .18s ease;
+        }
+        .ap-nav a:hover, .ap-nav a.is-active { color: #fff; background: rgba(255,255,255,.13); }
+        .ap-nav i { width: 18px; color: #e5c573; text-align: center; }
+        .ap-nav a span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .ap-sidebar-bottom { margin-top: auto; padding: 16px 9px 2px; border-top: 1px solid rgba(255,255,255,.16); }
+        .ap-user { display: flex; align-items: center; gap: 10px; color: #edf7f0; font-size: .84rem; font-weight: 700; }
+        .ap-avatar { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; color: var(--ap-green-dark); background: #e8c777; }
+        .ap-user small { display: block; margin-top: 2px; color: #b7d1c2; font-size: .7rem; font-weight: 500; }
+        .ap-main { min-width: 0; width: 100%; padding: 28px clamp(18px, 4vw, 48px) 20px; }
+        .ap-topbar { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-bottom: 27px; }
+        .ap-heading { display: flex; align-items: flex-start; gap: 14px; min-width: 0; flex: 1 1 auto; }
+        .ap-heading-copy { min-width: 0; }
+        .ap-header-eyebrow { display: flex; align-items: center; gap: 7px; margin-bottom: 6px; color: #6b8b76; font-size: .67rem; font-weight: 850; letter-spacing: .11em; text-transform: uppercase; }
+        .ap-header-eyebrow i { color: var(--ap-gold); }
+        .ap-topbar h1 { margin: 0; color: var(--ap-ink); font-size: clamp(1.45rem, 3vw, 2rem); font-weight: 850; letter-spacing: -.03em; }
+        .ap-topbar p { margin: 5px 0 0; color: var(--ap-muted); font-size: .9rem; }
+        .ap-menu-toggle { width: 42px; height: 42px; flex: 0 0 42px; display: grid; place-items: center; margin-top: 5px; border: 1px solid var(--ap-line); border-radius: 12px; color: var(--ap-green); background: #fff; box-shadow: 0 5px 14px rgba(24,57,42,.06); font-size: 1rem; cursor: pointer; }
+        .ap-menu-toggle:hover { border-color: #b7cfc0; background: #f8fbf9; }
+        .ap-menu-toggle:focus-visible, .ap-nav a:focus-visible, .ap-footer a:focus-visible { outline: 3px solid rgba(201,158,66,.65); outline-offset: 3px; }
+        .ap-top-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 9px; }
+        .ap-top-actions a, .ap-top-actions button, .ap-btn {
+            display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 14px;
+            border: 1px solid var(--ap-line); border-radius: 10px; color: var(--ap-green); background: #fff;
+            font-family: inherit; font-size: .83rem; font-weight: 750; text-decoration: none; white-space: nowrap;
+        }
+        .ap-top-actions button { cursor: pointer; }
+        .ap-top-actions a:hover, .ap-top-actions button:hover, .ap-btn:hover { border-color: #b7cfc0; background: #f8fbf9; }
+        .ap-top-actions form { margin: 0; }
+        .ap-btn-primary { border-color: var(--ap-green); color: #fff; background: var(--ap-green); }
+        .ap-btn-primary:hover { border-color: var(--ap-green-dark); color: #fff; background: var(--ap-green-dark); }
+        .ap-btn-danger { border-color: #f2d1ce; color: #a8332c; background: #fff; }
+        .ap-messages { display: grid; gap: 9px; margin: 0 0 18px; }
+        .ap-message { padding: 12px 15px; border: 1px solid #cce5d2; border-radius: 12px; color: #245c35; background: #f1fbf3; font-size: .88rem; }
+        .ap-message.error { border-color: #f0c8c4; color: #922f29; background: #fff5f4; }
+        .ap-content { min-width: 0; }
+        .ap-backdrop { display: none; }
+        .ap-footer {
+            display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; margin-top: 32px; padding: 17px 2px 6px;
+            border-top: 1px solid rgba(178,198,185,.65); color: var(--ap-muted);
+        }
+        .ap-footer-brand { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1 1 260px; }
+        .ap-footer-icon { width: 38px; height: 38px; flex: 0 0 38px; display: grid; place-items: center; border-radius: 12px; color: var(--ap-green); background: #e2efe5; }
+        .ap-footer-brand strong { display: block; color: #3c5948; font-size: .78rem; }
+        .ap-footer-brand small { display: block; margin-top: 3px; color: #809087; font-size: .7rem; }
+        .ap-footer-note { display: flex; align-items: center; gap: 7px; min-width: 0; flex: 1 1 250px; font-size: .74rem; }
+        .ap-footer-note i { color: #4f8a65; }
+        .ap-footer a { color: var(--ap-green); font-size: .76rem; font-weight: 800; text-decoration: none; white-space: nowrap; }
+        .ap-footer a:hover { text-decoration: underline; }
+        .ap-shell.is-collapsed .ap-brand { justify-content: center; padding-right: 0; padding-left: 0; }
+        .ap-shell.is-collapsed .ap-brand div,
+        .ap-shell.is-collapsed .ap-nav-label,
+        .ap-shell.is-collapsed .ap-nav a span,
+        .ap-shell.is-collapsed .ap-sidebar-bottom .ap-user-copy { display: none; }
+        .ap-shell.is-collapsed .ap-nav a { justify-content: center; padding-right: 8px; padding-left: 8px; }
+        .ap-shell.is-collapsed .ap-sidebar-bottom { padding-right: 0; padding-left: 0; }
+        .ap-shell.is-collapsed .ap-user { justify-content: center; }
+        .ap-panel { border: 1px solid var(--ap-line); border-radius: 17px; background: var(--ap-surface); box-shadow: var(--ap-shadow); }
+        .ap-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 20px 22px; border-bottom: 1px solid var(--ap-line); }
+        .ap-panel-head h2 { margin: 0; font-size: 1rem; font-weight: 800; }
+        .ap-panel-head p { margin: 5px 0 0; color: var(--ap-muted); font-size: .82rem; }
+        .ap-panel-body { padding: 22px; }
+        @media (max-width: 850px) {
+            .ap-shell, .ap-shell.is-collapsed { display: block; min-height: 100vh; }
+            .ap-sidebar, .ap-shell.is-collapsed .ap-sidebar {
+                position: fixed; inset: 0 auto 0 0; width: min(300px, 86vw); height: 100vh; height: 100dvh;
+                align-items: stretch; padding: 24px 18px; overflow-y: auto; transform: translateX(-105%);
+                box-shadow: 18px 0 45px rgba(13,42,29,.22);
+            }
+            .ap-shell.is-menu-open .ap-sidebar { transform: translateX(0); }
+            .ap-shell.is-collapsed .ap-brand { justify-content: flex-start; padding: 4px 8px 26px; }
+            .ap-shell.is-collapsed .ap-brand div,
+            .ap-shell.is-collapsed .ap-nav-label,
+            .ap-shell.is-collapsed .ap-nav a span,
+            .ap-shell.is-collapsed .ap-sidebar-bottom .ap-user-copy { display: block; }
+            .ap-shell.is-collapsed .ap-nav a { justify-content: flex-start; padding: 11px 12px; }
+            .ap-shell.is-collapsed .ap-sidebar-bottom { padding: 16px 9px 2px; }
+            .ap-shell.is-collapsed .ap-user { justify-content: flex-start; }
+            .ap-backdrop { position: fixed; inset: 0; z-index: 25; background: rgba(10,30,20,.48); backdrop-filter: blur(2px); }
+            .ap-shell.is-menu-open .ap-backdrop { display: block; }
+            .ap-main { padding-top: 22px; }
+        }
+        @media (max-width: 580px) {
+            .ap-main { padding: 17px 14px 16px; }
+            .ap-topbar { align-items: flex-start; flex-direction: column; gap: 14px; margin-bottom: 21px; }
+            .ap-heading { gap: 10px; }
+            .ap-menu-toggle { width: 38px; height: 38px; flex-basis: 38px; margin-top: 2px; }
+            .ap-header-eyebrow { font-size: .59rem; letter-spacing: .08em; }
+            .ap-topbar h1 { font-size: clamp(1.28rem, 6vw, 1.7rem); overflow-wrap: anywhere; }
+            .ap-topbar p { font-size: .8rem; line-height: 1.55; }
+            .ap-top-actions { width: 100%; justify-content: flex-start; }
+            .ap-top-actions a, .ap-top-actions button { padding: 9px 10px; font-size: .75rem; }
+            .ap-panel-head, .ap-panel-body { padding: 16px; }
+            .ap-footer { align-items: flex-start; flex-direction: column; gap: 11px; margin-top: 24px; }
+            .ap-footer-note { align-items: flex-start; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+        }
+    </style>
+    {% block extra_head %}{% endblock %}
+</head>
+<body>
+    <div class="ap-shell" id="ap-shell">
+        <aside class="ap-sidebar" id="ap-sidebar" aria-label="Admin panel navigation">
+            <a class="ap-brand" href="{% url 'website_admin_panel' %}" style="color:inherit;text-decoration:none">
+                <img src="{% static 'images/logo.png' %}" alt="School logo">
+                <div><strong>School Admin</strong><span>Content control center</span></div>
+            </a>
+            <div class="ap-nav-label">Workspace</div>
+            <nav class="ap-nav" aria-label="Admin panel navigation">
+                <a href="{% url 'website_admin_panel' %}" class="{% if request.resolver_match.url_name == 'website_admin_panel' %}is-active{% endif %}" aria-label="Overview" title="Overview"><i class="fas fa-gauge-high"></i><span>Overview</span></a>
+                <a href="{% url 'home' %}" aria-label="Visit website" title="Visit website"><i class="fas fa-globe"></i><span>Visit website</span></a>
+                {% if request.user.is_superuser %}
+                <a href="{% url 'admin:index' %}" aria-label="Django Admin" title="Django Admin"><i class="fas fa-sliders"></i><span>Django Admin</span></a>
+                {% endif %}
+            </nav>
+            <div class="ap-sidebar-bottom">
+                <div class="ap-user">
+                    <span class="ap-avatar">{{ request.user.username|first|upper }}</span>
+                    <span class="ap-user-copy">{{ request.user.get_full_name|default:request.user.username }}<small>Website uploads</small></span>
+                </div>
+            </div>
+        </aside>
+        <div class="ap-backdrop" id="ap-backdrop" aria-hidden="true"></div>
+        <main class="ap-main">
+            <header class="ap-topbar">
+                <div class="ap-heading">
+                    <button class="ap-menu-toggle" id="ap-menu-toggle" type="button" aria-controls="ap-sidebar" aria-expanded="true" aria-label="Collapse side menu">
+                        <i class="fas fa-bars" aria-hidden="true"></i>
+                    </button>
+                    <div class="ap-heading-copy">
+                        <span class="ap-header-eyebrow"><i class="fas fa-graduation-cap" aria-hidden="true"></i> KNU High School · Secure workspace</span>
+                        <h1>{% block page_title %}Website Admin Panel{% endblock %}</h1>
+                        <p>{% block page_subtitle %}Website content পরিচালনা করুন{% endblock %}</p>
+                    </div>
+                </div>
+                <div class="ap-top-actions">
+                    {% block top_actions %}{% endblock %}
+                    <form method="post" action="{% url 'website_admin_logout' %}">
+                        {% csrf_token %}
+                        <button type="submit"><i class="fas fa-right-from-bracket" aria-hidden="true"></i><span>Logout</span></button>
+                    </form>
+                    {% if request.user.is_superuser %}
+                    <a href="{% url 'admin:index' %}"><i class="fas fa-arrow-up-right-from-square"></i><span>Django Admin</span></a>
+                    {% endif %}
+                </div>
+            </header>
+            {% if messages %}
+            <div class="ap-messages" role="status">
+                {% for message in messages %}
+                <div class="ap-message {% if message.tags == 'error' %}error{% endif %}">{{ message }}</div>
+                {% endfor %}
+            </div>
+            {% endif %}
+            <div class="ap-content">{% block panel_content %}{% endblock %}</div>
+            <footer class="ap-footer">
+                <div class="ap-footer-brand">
+                    <span class="ap-footer-icon"><i class="fas fa-school" aria-hidden="true"></i></span>
+                    <span><strong>খন্দকার নাসের উদ্দিন মাধ্যমিক বিদ্যালয়</strong><small>Website content management workspace</small></span>
+                </div>
+                <div class="ap-footer-note"><i class="fas fa-circle-check" aria-hidden="true"></i><span>আপনার account-এ নির্ধারিত upload section-গুলোই এখানে পরিচালনা করুন।</span></div>
+                <a href="{% url 'home' %}">মূল ওয়েবসাইট <i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i></a>
+            </footer>
+        </main>
+    </div>
+    <script>
+        (function () {
+            var shell = document.getElementById('ap-shell');
+            var toggle = document.getElementById('ap-menu-toggle');
+            var backdrop = document.getElementById('ap-backdrop');
+            var sidebar = document.getElementById('ap-sidebar');
+            if (!shell || !toggle || !backdrop || !sidebar) {
+                return;
+            }
+
+            var desktopQuery = window.matchMedia('(min-width: 851px)');
+
+            function isDesktop() {
+                return desktopQuery.matches;
+            }
+
+            function syncMenuState() {
+                var open = isDesktop()
+                    ? !shell.classList.contains('is-collapsed')
+                    : shell.classList.contains('is-menu-open');
+                toggle.setAttribute('aria-expanded', String(open));
+                toggle.setAttribute(
+                    'aria-label',
+                    isDesktop()
+                        ? (open ? 'Collapse side menu' : 'Expand side menu')
+                        : (open ? 'Close navigation menu' : 'Open navigation menu')
+                );
+                document.body.classList.toggle('ap-menu-open', !isDesktop() && open);
+            }
+
+            toggle.addEventListener('click', function () {
+                if (isDesktop()) {
+                    shell.classList.toggle('is-collapsed');
+                } else {
+                    shell.classList.toggle('is-menu-open');
+                }
+                syncMenuState();
+            });
+
+            function closeMobileMenu() {
+                if (!isDesktop()) {
+                    shell.classList.remove('is-menu-open');
+                    syncMenuState();
+                }
+            }
+
+            backdrop.addEventListener('click', closeMobileMenu);
+            sidebar.querySelectorAll('a').forEach(function (link) {
+                link.addEventListener('click', closeMobileMenu);
+            });
+            document.addEventListener('keydown', function (event) {
+                if (event.key === 'Escape') {
+                    closeMobileMenu();
+                }
+            });
+            window.addEventListener('resize', function () {
+                if (isDesktop()) {
+                    shell.classList.remove('is-menu-open');
+                } else {
+                    shell.classList.remove('is-collapsed');
+                }
+                syncMenuState();
+            });
+            syncMenuState();
+        })();
+    </script>
+</body>
+</html>

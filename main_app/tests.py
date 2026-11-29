@@ -4,6 +4,7 @@ import tempfile
 from io import BytesIO
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group, Permission
 from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.shortcuts import render
@@ -26,6 +27,8 @@ from main_app.models import (
     Notice,
     VisitorProfile,
 )
+from myteacher.models import Teacher as PortalTeacher
+from students.models import Student
 
 
 def home(request):
@@ -843,6 +846,674 @@ class NoticeLinkTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertNotIn('notice-rows-viewport is-scrolling', content)
         self.assertLessEqual(content.count('class="notice-row notice-row-plain"'), 7)
+
+
+class WebsiteAdminPanelTests(TestCase):
+    def setUp(self):
+        media_directory = tempfile.TemporaryDirectory()
+        self.addCleanup(media_directory.cleanup)
+        media_settings = override_settings(MEDIA_ROOT=media_directory.name)
+        media_settings.enable()
+        self.addCleanup(media_settings.disable)
+
+    def create_staff_with_notice_add_permission(self):
+        user = get_user_model().objects.create_user(
+            username='content-editor',
+            password='secret123',
+            is_staff=True,
+        )
+        permission = Permission.objects.get(
+            content_type__app_label='main_app',
+            codename='add_notice',
+        )
+        user.user_permissions.add(permission)
+        return user
+
+    def create_portal_teacher_user(self, username='teacher-access'):
+        user = get_user_model().objects.create_user(
+            username=username,
+            password='secret123',
+            first_name='Portal',
+            last_name='Teacher',
+        )
+        PortalTeacher.objects.create(
+            user=user,
+            teacher_id=f'T-{username}',
+            teacher_name='Portal Teacher',
+            designation='Assistant Teacher',
+            mobile='01700000000',
+            email=f'{username}@example.com',
+            teacher_img='teachers/access-test.png',
+            assigned_class='8',
+        )
+        return user
+
+    def make_panel_image_upload(self, name, color='green'):
+        image_buffer = BytesIO()
+        Image.new('RGB', (40, 30), color=color).save(image_buffer, format='JPEG')
+        return SimpleUploadedFile(name, image_buffer.getvalue(), content_type='image/jpeg')
+
+    def test_homepage_admin_panel_link_opens_staff_dashboard(self):
+        user = self.create_staff_with_notice_add_permission()
+        self.client.force_login(user)
+
+        homepage = self.client.get(reverse('home'))
+        response = self.client.get(reverse('website_admin_panel'))
+
+        self.assertContains(homepage, reverse('website_admin_login'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'নোটিশ আপলোড')
+        self.assertContains(response, 'id="ap-menu-toggle"')
+        self.assertContains(response, 'class="ap-footer"')
+        self.assertContains(response, f'action="{reverse("website_admin_logout")}"')
+        self.assertContains(response, 'Add new')
+        self.assertNotContains(
+            response,
+            reverse(
+                'website_admin_model_add',
+                kwargs={'app_label': 'main_app', 'model_name': 'admissionapplysettings'},
+            ),
+        )
+
+    def test_custom_admin_logout_requires_post_and_ends_the_session(self):
+        user = self.create_staff_with_notice_add_permission()
+        self.client.force_login(user)
+        logout_url = reverse('website_admin_logout')
+
+        dashboard = self.client.get(reverse('website_admin_panel'))
+        self.assertContains(dashboard, 'Logout')
+
+        get_response = self.client.get(logout_url)
+        self.assertEqual(get_response.status_code, 405)
+        self.assertIn('_auth_user_id', self.client.session)
+
+        post_response = self.client.post(logout_url)
+
+        self.assertRedirects(post_response, reverse('website_admin_login'))
+        self.assertNotIn('_auth_user_id', self.client.session)
+
+    def test_dashboard_lists_allowed_content_and_student_add_models(self):
+        manager = get_user_model().objects.create_superuser(
+            'upload-scope-admin',
+            'upload-scope@example.com',
+            'secret123',
+        )
+        self.client.force_login(manager)
+
+        response = self.client.get(reverse('website_admin_panel'))
+
+        self.assertEqual(response.status_code, 200)
+        actual_model_names = {
+            model['model_name']
+            for section in response.context['sections']
+            for model in section['models']
+        }
+        self.assertSetEqual(actual_model_names, {
+            'notice',
+            'slider',
+            'entrypopupimage',
+            'gallerycategory',
+            'examroutine',
+            'studentcornerdata',
+            'admissioninfo',
+            'resultdata',
+            'student',
+        })
+        self.assertContains(response, 'PDF আপলোড')
+        self.assertNotContains(response, 'গ্যালারি ছবিসমূহ')
+        self.assertNotContains(response, 'Ticker news')
+        self.assertNotContains(response, 'বিদ্যালয় পরিচিতি')
+
+    def test_custom_panel_blocks_non_upload_model_routes(self):
+        manager = get_user_model().objects.create_superuser(
+            'upload-route-admin',
+            'upload-route@example.com',
+            'secret123',
+        )
+        self.client.force_login(manager)
+
+        response = self.client.get(reverse(
+            'website_admin_model_add',
+            kwargs={'app_label': 'main_app', 'model_name': 'schoolinfo'},
+        ))
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_anonymous_user_is_sent_to_custom_admin_login(self):
+        response = self.client.get(reverse('website_admin_panel'))
+
+        self.assertEqual(response.status_code, 302)
+        self.assertIn(reverse('website_admin_login'), response['Location'])
+
+    def test_custom_admin_login_uses_existing_teacher_credentials(self):
+        user = self.create_portal_teacher_user('assigned-admin')
+        user.is_staff = True
+        user.save(update_fields=['is_staff'])
+        user.user_permissions.add(Permission.objects.get(
+            content_type__app_label='main_app',
+            codename='add_notice',
+        ))
+
+        login_page = self.client.get(reverse('website_admin_login'))
+        self.assertEqual(login_page.status_code, 200)
+        self.assertContains(login_page, 'Admin login')
+        self.assertNotContains(login_page, 'Teacher portal-এর একই username ও password')
+        self.assertNotContains(login_page, 'superuser-কে model permission দিতে বলুন')
+        self.assertNotContains(login_page, 'Teacher Login Portal')
+
+        response = self.client.post(reverse('website_admin_login'), {
+            'username': 'assigned-admin',
+            'password': 'secret123',
+        })
+
+        self.assertRedirects(response, reverse('website_admin_panel'), fetch_redirect_response=False)
+        panel = self.client.get(reverse('website_admin_panel'))
+        self.assertEqual(panel.status_code, 200)
+        self.assertContains(panel, 'নোটিশ আপলোড')
+
+    def test_teacher_without_assigned_admin_access_cannot_sign_in_to_panel(self):
+        self.create_portal_teacher_user('unassigned-admin')
+
+        response = self.client.post(reverse('website_admin_login'), {
+            'username': 'unassigned-admin',
+            'password': 'secret123',
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'এই account-এ Admin Panel access দেওয়া নেই')
+        self.assertNotIn('_auth_user_id', self.client.session)
+
+    def test_staff_without_model_permissions_sees_no_content_actions(self):
+        user = get_user_model().objects.create_user(
+            username='limited-staff',
+            password='secret123',
+            is_staff=True,
+        )
+        self.client.force_login(user)
+
+        response = self.client.get(reverse('website_admin_panel'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['sections'], [])
+        self.assertContains(response, 'কোনো content permission পাওয়া যায়নি')
+
+    def test_only_superuser_can_open_upload_permission_admin(self):
+        user = self.create_staff_with_notice_add_permission()
+        self.client.force_login(user)
+
+        response = self.client.get(reverse('admin_upload_permission_list'))
+
+        self.assertEqual(response.status_code, 403)
+        admin_index = self.client.get(reverse('admin:index'))
+        self.assertNotContains(admin_index, reverse('admin_upload_permission_list'))
+        dashboard = self.client.get(reverse('website_admin_panel'))
+        self.assertNotContains(dashboard, reverse('admin_upload_permission_list'))
+
+        manager = get_user_model().objects.create_superuser(
+            'upload-permission-sidebar-admin',
+            'upload-permission-sidebar@example.com',
+            'secret123',
+        )
+        self.client.force_login(manager)
+        admin_index = self.client.get(reverse('admin:index'))
+        self.assertContains(admin_index, 'Filter navigation items')
+        self.assertTrue(admin_index.context['user'].is_superuser)
+        self.assertContains(admin_index, 'Upload permission')
+        self.assertContains(admin_index, reverse('admin_upload_permission_list'))
+
+    def test_superuser_can_assign_and_revoke_model_permissions_for_teacher(self):
+        target_user = self.create_portal_teacher_user()
+        unrelated_permission = Permission.objects.get(
+            content_type__app_label='main_app',
+            codename='change_schoolinfo',
+        )
+        direct_delete_permission = Permission.objects.get(
+            content_type__app_label='main_app',
+            codename='delete_notice',
+        )
+        target_user.user_permissions.add(unrelated_permission)
+        target_user.user_permissions.add(direct_delete_permission)
+        manager = get_user_model().objects.create_superuser(
+            'access-manager',
+            'access-manager@example.com',
+            'secret123',
+        )
+        self.client.force_login(manager)
+        access_url = reverse('admin_upload_permission_edit', args=(target_user.pk,))
+
+        staff_list = self.client.get(reverse('admin_upload_permission_list'))
+        self.assertEqual(staff_list.status_code, 200)
+        self.assertContains(staff_list, 'Portal Teacher')
+        self.assertContains(staff_list, 'Set permissions')
+        self.assertContains(staff_list, reverse('admin_upload_permission_edit', args=(target_user.pk,)))
+
+        response = self.client.get(access_url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Portal Teacher')
+        self.assertContains(response, 'নোটিশ বোর্ড')
+        self.assertTrue(response.context['sections'])
+        self.assertContains(response, 'PDF আপলোড')
+        school_permission = Permission.objects.get(
+            content_type__app_label='main_app',
+            codename='change_schoolinfo',
+        )
+        self.assertNotContains(response, f'name="permissions" value="{school_permission.pk}"')
+        self.assertNotContains(response, 'মুছে ফেলতে পারবে')
+
+        save_response = self.client.post(access_url, {
+            'permissions': [
+                Permission.objects.get(
+                    content_type__app_label='main_app',
+                    codename='view_notice',
+                ).pk,
+                Permission.objects.get(
+                    content_type__app_label='main_app',
+                    codename='add_notice',
+                ).pk,
+            ],
+        })
+        self.assertEqual(save_response.status_code, 302)
+        target_user = get_user_model().objects.get(pk=target_user.pk)
+        self.assertTrue(target_user.is_staff)
+        self.assertTrue(target_user.has_perm('main_app.view_notice'))
+        self.assertTrue(target_user.has_perm('main_app.add_notice'))
+        self.assertFalse(target_user.has_perm('main_app.delete_notice'))
+        self.assertTrue(target_user.has_perm('main_app.change_schoolinfo'))
+        self.assertTrue(target_user.user_permissions.filter(pk=unrelated_permission.pk).exists())
+        self.assertFalse(target_user.has_perm('main_app.change_notice'))
+
+        revoke_response = self.client.post(access_url, {'permissions': []})
+        self.assertEqual(revoke_response.status_code, 302)
+        target_user = get_user_model().objects.get(pk=target_user.pk)
+        self.assertFalse(target_user.has_perm('main_app.view_notice'))
+        self.assertFalse(target_user.has_perm('main_app.add_notice'))
+        self.assertTrue(target_user.has_perm('main_app.change_schoolinfo'))
+        self.assertTrue(target_user.is_staff)
+        self.assertTrue(target_user.user_permissions.filter(pk=unrelated_permission.pk).exists())
+
+    def test_staff_can_add_students_only_when_django_permission_is_assigned(self):
+        target_user = self.create_portal_teacher_user('student-add-permission-teacher')
+        manager = get_user_model().objects.create_superuser(
+            'student-add-permission-manager',
+            'student-add-permission-manager@example.com',
+            'secret123',
+        )
+        self.client.force_login(manager)
+        access_url = reverse('admin_upload_permission_edit', args=(target_user.pk,))
+        student_add_permission = Permission.objects.get(
+            content_type__app_label='students',
+            codename='add_student',
+        )
+
+        permission_page = self.client.get(access_url)
+
+        self.assertEqual(permission_page.status_code, 200)
+        student_section = next(
+            section for section in permission_page.context['sections']
+            if section['label'] == 'শিক্ষার্থী যোগ'
+        )
+        student_permission_row = student_section['models'][0]
+        self.assertEqual(student_permission_row['label'], 'শিক্ষার্থী যোগ')
+        permissions_by_action = {
+            permission['action']: permission
+            for permission in student_permission_row['permissions']
+        }
+        self.assertTrue(permissions_by_action['add']['enabled'])
+        self.assertFalse(permissions_by_action['view']['enabled'])
+        self.assertFalse(permissions_by_action['change']['enabled'])
+
+        save_response = self.client.post(access_url, {
+            'permissions': [student_add_permission.pk],
+        })
+        self.assertEqual(save_response.status_code, 302)
+        target_user = get_user_model().objects.get(pk=target_user.pk)
+        self.assertTrue(target_user.has_perm('students.add_student'))
+        self.assertFalse(target_user.has_perm('students.view_student'))
+        self.assertFalse(target_user.has_perm('students.change_student'))
+        self.assertFalse(target_user.has_perm('students.delete_student'))
+
+        self.client.force_login(target_user)
+        dashboard = self.client.get(reverse('website_admin_panel'))
+        self.assertEqual(dashboard.status_code, 200)
+        student_models = [
+            model
+            for section in dashboard.context['sections']
+            for model in section['models']
+            if model['model_name'] == 'student'
+        ]
+        self.assertEqual(len(student_models), 1)
+        self.assertTrue(student_models[0]['can_add'])
+        self.assertFalse(student_models[0]['can_view'])
+        self.assertFalse(student_models[0]['can_change'])
+        self.assertContains(dashboard, 'শিক্ষার্থী যোগ করুন')
+        list_url = reverse(
+            'website_admin_model_list',
+            kwargs={'app_label': 'students', 'model_name': 'student'},
+        )
+        self.assertNotContains(dashboard, f'href="{list_url}"')
+
+        add_url = reverse(
+            'website_admin_model_add',
+            kwargs={'app_label': 'students', 'model_name': 'student'},
+        )
+        add_page = self.client.get(add_url)
+        self.assertEqual(add_page.status_code, 200)
+        self.assertContains(add_page, 'name="full_name"')
+        self.assertContains(add_page, 'name="new_password"')
+
+        create_response = self.client.post(add_url, {
+            'photo': self.make_panel_image_upload('panel-student.jpg'),
+            'full_name': 'Panel Student',
+            'father_name': 'Student Father',
+            'mother_name': 'Student Mother',
+            'student_id': '',
+            'gender': 'Male',
+            'date_of_birth': '2010-03-04',
+            'blood_group': '',
+            'current_class': '6',
+            'class_roll': '15',
+            'old_student_year': '',
+            'shift': 'Day',
+            'mobile_num': '01700000000',
+            'group': '',
+            'religion': 'Islam',
+            'user': '',
+            'generated_password': '',
+            'login_enabled': 'on',
+            'new_password': '12345678',
+        })
+        self.assertRedirects(create_response, reverse('website_admin_panel'))
+        student = Student.objects.get(full_name='Panel Student')
+        self.assertEqual(len(student.student_id), 7)
+        self.assertTrue(student.user.check_password('12345678'))
+
+        self.assertEqual(self.client.get(list_url).status_code, 404)
+        self.assertEqual(self.client.get(reverse(
+            'website_admin_model_change',
+            kwargs={
+                'app_label': 'students',
+                'model_name': 'student',
+                'object_id': student.pk,
+            },
+        )).status_code, 404)
+        self.assertEqual(self.client.get(reverse(
+            'website_admin_model_delete',
+            kwargs={
+                'app_label': 'students',
+                'model_name': 'student',
+                'object_id': student.pk,
+            },
+        )).status_code, 404)
+
+    def test_gallery_category_permission_includes_gallery_image_management(self):
+        target_user = self.create_portal_teacher_user('gallery-permission-teacher')
+        manager = get_user_model().objects.create_superuser(
+            'gallery-permission-manager',
+            'gallery-permission-manager@example.com',
+            'secret123',
+        )
+        self.client.force_login(manager)
+        access_url = reverse('admin_upload_permission_edit', args=(target_user.pk,))
+        category_add_permission = Permission.objects.get(
+            content_type__app_label='main_app',
+            codename='add_gallerycategory',
+        )
+        category_change_permission = Permission.objects.get(
+            content_type__app_label='main_app',
+            codename='change_gallerycategory',
+        )
+        permission_page = self.client.get(access_url)
+
+        self.assertEqual(permission_page.status_code, 200)
+        self.assertContains(permission_page, 'গ্যালারি ইভেন্ট/ফোল্ডার (ছবিসহ)')
+        permission_labels = [
+            model['label']
+            for section in permission_page.context['sections']
+            for model in section['models']
+        ]
+        self.assertNotIn('গ্যালারি ছবিসমূহ', permission_labels)
+        save_response = self.client.post(access_url, {
+            'permissions': [category_add_permission.pk],
+        })
+        self.assertEqual(save_response.status_code, 302)
+        target_user = get_user_model().objects.get(pk=target_user.pk)
+        self.assertTrue(target_user.has_perm('main_app.add_gallerycategory'))
+        self.assertTrue(target_user.has_perm('main_app.add_galleryimage'))
+        self.assertFalse(target_user.has_perm('main_app.change_galleryimage'))
+
+        save_response = self.client.post(access_url, {
+            'permissions': [
+                category_add_permission.pk,
+                category_change_permission.pk,
+            ],
+        })
+        self.assertEqual(save_response.status_code, 302)
+        target_user = get_user_model().objects.get(pk=target_user.pk)
+        self.assertTrue(target_user.has_perm('main_app.change_gallerycategory'))
+        self.assertTrue(target_user.has_perm('main_app.change_galleryimage'))
+
+        self.client.force_login(target_user)
+        dashboard = self.client.get(reverse('website_admin_panel'))
+        self.assertEqual(dashboard.status_code, 200)
+        self.assertEqual(
+            [model['model_name'] for section in dashboard.context['sections'] for model in section['models']],
+            ['gallerycategory'],
+        )
+        category_add_page = self.client.get(reverse(
+            'website_admin_model_add',
+            kwargs={'app_label': 'main_app', 'model_name': 'gallerycategory'},
+        ))
+        self.assertEqual(category_add_page.status_code, 200)
+        self.assertContains(category_add_page, 'name="images-TOTAL_FORMS"')
+
+    def test_group_granted_permissions_are_marked_and_preserved(self):
+        target_user = self.create_portal_teacher_user('group-teacher')
+        permission = Permission.objects.get(
+            content_type__app_label='main_app',
+            codename='view_notice',
+        )
+        group = Group.objects.create(name='Notice Viewers')
+        group.permissions.add(permission)
+        group.permissions.add(Permission.objects.get(
+            content_type__app_label='main_app',
+            codename='delete_notice',
+        ))
+        target_user.groups.add(group)
+        manager = get_user_model().objects.create_superuser(
+            'group-access-manager',
+            'group-manager@example.com',
+            'secret123',
+        )
+        self.client.force_login(manager)
+        access_url = reverse('admin_upload_permission_edit', args=(target_user.pk,))
+
+        response = self.client.get(access_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Group permission')
+        self.assertTrue(response.context['has_inherited_delete_permissions'])
+        self.assertNotContains(response, 'মুছে ফেলতে পারবে')
+
+        save_response = self.client.post(access_url, {'permissions': []})
+
+        self.assertEqual(save_response.status_code, 302)
+        target_user.refresh_from_db()
+        self.assertTrue(target_user.has_perm('main_app.view_notice'))
+        self.assertTrue(target_user.has_perm('main_app.delete_notice'))
+        self.assertTrue(target_user.is_staff)
+
+    def test_notice_uploaded_through_custom_panel_is_published_on_homepage(self):
+        user = self.create_staff_with_notice_add_permission()
+        self.client.force_login(user)
+        add_url = reverse(
+            'website_admin_model_add',
+            kwargs={'app_label': 'main_app', 'model_name': 'notice'},
+        )
+
+        response = self.client.post(add_url, {
+            'title': 'Custom Panel Notice',
+            'description': 'Uploaded using the custom staff panel.',
+            'file': SimpleUploadedFile(
+                'custom-panel-notice.pdf',
+                b'%PDF-1.4 custom panel notice',
+                content_type='application/pdf',
+            ),
+            'show_on_dashboard': 'on',
+            'show_on_ticker': 'on',
+            'is_new': 'on',
+            'is_active': 'on',
+        })
+
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(Notice.objects.filter(title='Custom Panel Notice', show_on_dashboard=True).exists())
+        homepage = self.client.get(reverse('home'))
+        self.assertContains(homepage, 'Custom Panel Notice')
+
+    def test_superuser_can_list_edit_and_delete_notice(self):
+        user = get_user_model().objects.create_superuser(
+            'custom-panel-admin',
+            'panel-admin@example.com',
+            'secret123',
+        )
+        self.client.force_login(user)
+        notice = Notice.objects.create(
+            title='Original Panel Notice',
+            description='Original description',
+            file=SimpleUploadedFile('original.pdf', b'%PDF-1.4 original'),
+            show_on_dashboard=True,
+        )
+        model_params = {'app_label': 'main_app', 'model_name': 'notice'}
+
+        list_response = self.client.get(reverse('website_admin_model_list', kwargs=model_params))
+        self.assertEqual(list_response.status_code, 200)
+        self.assertContains(list_response, 'Original Panel Notice')
+
+        edit_url = reverse(
+            'website_admin_model_change',
+            kwargs={**model_params, 'object_id': notice.pk},
+        )
+        edit_response = self.client.get(edit_url)
+        self.assertEqual(edit_response.status_code, 200)
+        self.assertContains(edit_response, 'Original Panel Notice')
+
+        update_response = self.client.post(edit_url, {
+            'title': 'Updated Panel Notice',
+            'description': 'Updated description',
+            'show_on_dashboard': 'on',
+            'show_on_ticker': 'on',
+            'is_new': 'on',
+            'is_active': 'on',
+        })
+        self.assertEqual(update_response.status_code, 302)
+        notice.refresh_from_db()
+        self.assertEqual(notice.title, 'Updated Panel Notice')
+
+        delete_url = reverse(
+            'website_admin_model_delete',
+            kwargs={**model_params, 'object_id': notice.pk},
+        )
+        self.assertEqual(self.client.get(delete_url).status_code, 200)
+        delete_response = self.client.post(delete_url)
+        self.assertEqual(delete_response.status_code, 302)
+        self.assertFalse(Notice.objects.filter(pk=notice.pk).exists())
+
+    def test_gallery_category_form_includes_registered_admin_inline(self):
+        user = get_user_model().objects.create_superuser(
+            'gallery-panel-admin',
+            'gallery-panel@example.com',
+            'secret123',
+        )
+        self.client.force_login(user)
+        add_url = reverse(
+            'website_admin_model_add',
+            kwargs={'app_label': 'main_app', 'model_name': 'gallerycategory'},
+        )
+
+        response = self.client.get(add_url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'name="images-TOTAL_FORMS"')
+        self.assertContains(response, 'name="cover_image"')
+        self.assertContains(response, 'এই ইভেন্ট/ফোল্ডারের ছবি')
+        self.assertNotContains(response, 'গ্যালারি ছবিসমূহ')
+        self.assertContains(response, 'Add another')
+        self.assertContains(response, '__prefix__')
+
+    def test_gallery_panel_can_upload_more_than_the_initial_inline_rows(self):
+        manager = get_user_model().objects.create_superuser(
+            'gallery-upload-admin',
+            'gallery-upload@example.com',
+            'secret123',
+        )
+        self.client.force_login(manager)
+        add_url = reverse(
+            'website_admin_model_add',
+            kwargs={'app_label': 'main_app', 'model_name': 'gallerycategory'},
+        )
+        add_page = self.client.get(add_url)
+        inline_formset = add_page.context['inline_formsets'][0]
+        data = {
+            'name': 'Extended Gallery',
+            'cover_image': self.make_panel_image_upload('cover.jpg'),
+            'images-TOTAL_FORMS': '6',
+            'images-INITIAL_FORMS': '0',
+            'images-MIN_NUM_FORMS': '0',
+            'images-MAX_NUM_FORMS': '1000',
+        }
+        for index in range(6):
+            inline_form = inline_formset['empty_form']
+            for hidden in inline_form.hidden_fields():
+                data[hidden.html_name.replace('__prefix__', str(index))] = hidden.value() or ''
+            data[f'images-{index}-caption'] = f'Photo {index + 1}'
+            data[f'images-{index}-image'] = self.make_panel_image_upload(
+                f'gallery-{index + 1}.jpg',
+                color='red',
+            )
+
+        response = self.client.post(add_url, data)
+
+        self.assertEqual(response.status_code, 302)
+        category = GalleryCategory.objects.get(name='Extended Gallery')
+        self.assertEqual(category.images.count(), 6)
+
+    def test_welcome_slider_panel_shows_admin_readonly_preview_and_current_file(self):
+        manager = get_user_model().objects.create_superuser(
+            'welcome-upload-admin',
+            'welcome-upload@example.com',
+            'secret123',
+        )
+        self.client.force_login(manager)
+        image = EntryPopupImage.objects.create(
+            title='Welcome preview',
+            image=self.make_panel_image_upload('welcome-preview.jpg'),
+        )
+        change_url = reverse(
+            'website_admin_model_change',
+            kwargs={
+                'app_label': 'main_app',
+                'model_name': 'entrypopupimage',
+                'object_id': image.pk,
+            },
+        )
+
+        response = self.client.get(change_url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, '<img')
+        self.assertContains(response, 'Currently:')
+        self.assertContains(response, 'welcome-preview.jpg')
+
+    def test_staff_notice_permission_does_not_grant_slider_access(self):
+        user = self.create_staff_with_notice_add_permission()
+        self.client.force_login(user)
+        slider_add_url = reverse(
+            'website_admin_model_add',
+            kwargs={'app_label': 'main_app', 'model_name': 'slider'},
+        )
+
+        response = self.client.get(slider_add_url)
+
+        self.assertEqual(response.status_code, 403)
 
 
 class WelcomeSliderTests(TestCase):

@@ -3,36 +3,323 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Routine Manager</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="color-scheme" content="light dark">
+    <meta name="theme-color" content="#0f6b52" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#08130f" media="(prefers-color-scheme: dark)">
+    <title>{% block title %}Routine Manager{% endblock %}</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <link rel="stylesheet" href="{% static 'css/global-fonts.css' %}">
-</head>
-<body class="bg-slate-100 min-h-screen">
+    <style>
+        /* =========================================================
+           Theme tokens: light by default; dark follows the device /
+           browser setting or the site's own dark switch
+           ========================================================= */
+        :root {
+            --pt-ink: #10241b;
+            --pt-muted: #587066;
+            --pt-glass: rgba(255, 255, 255, .78);
+            --pt-solid: #ffffff;
+            --pt-line: rgba(18, 71, 52, .14);
+            --pt-field: #f1f7f3;
+            --pt-accent: #0f7a5a;
+            --pt-gold: #c79a3b;
+            --pt-gold-2: #e8c777;
+            --pt-tint: rgba(15, 122, 90, .10);
+            --pt-base: #eef6f1;
+            --pt-aurora:
+                radial-gradient(55% 45% at 6% 0%, #c6f0da 0, transparent 70%),
+                radial-gradient(45% 40% at 98% 8%, #cde4ff 0, transparent 70%),
+                radial-gradient(50% 45% at 88% 100%, #ffe8bd 0, transparent 70%),
+                radial-gradient(45% 40% at 0% 96%, #f8d5ec 0, transparent 70%);
+        }
+        @media (prefers-color-scheme: dark) {
+            html:not([data-bs-theme="light"]):not([data-theme="light"]) {
+                --pt-ink: #e5f1ea;
+                --pt-muted: #9bb4a8;
+                --pt-glass: rgba(12, 26, 21, .78);
+                --pt-solid: #14281f;
+                --pt-line: rgba(255, 255, 255, .12);
+                --pt-field: rgba(255, 255, 255, .06);
+                --pt-accent: #35c395;
+                --pt-tint: rgba(53, 195, 149, .14);
+                --pt-base: #08130f;
+                --pt-aurora:
+                    radial-gradient(55% 45% at 6% 0%, rgba(31, 122, 90, .55) 0, transparent 70%),
+                    radial-gradient(45% 40% at 98% 8%, rgba(35, 85, 150, .45) 0, transparent 70%),
+                    radial-gradient(50% 45% at 88% 100%, rgba(150, 110, 30, .38) 0, transparent 70%),
+                    radial-gradient(45% 40% at 0% 96%, rgba(140, 50, 110, .32) 0, transparent 70%);
+                color-scheme: dark;
+            }
+        }
+        html[data-bs-theme="dark"],
+        html[data-theme="dark"] {
+            --pt-ink: #e5f1ea;
+            --pt-muted: #9bb4a8;
+            --pt-glass: rgba(12, 26, 21, .78);
+            --pt-solid: #14281f;
+            --pt-line: rgba(255, 255, 255, .12);
+            --pt-field: rgba(255, 255, 255, .06);
+            --pt-accent: #35c395;
+            --pt-tint: rgba(53, 195, 149, .14);
+            --pt-base: #08130f;
+            --pt-aurora:
+                radial-gradient(55% 45% at 6% 0%, rgba(31, 122, 90, .55) 0, transparent 70%),
+                radial-gradient(45% 40% at 98% 8%, rgba(35, 85, 150, .45) 0, transparent 70%),
+                radial-gradient(50% 45% at 88% 100%, rgba(150, 110, 30, .38) 0, transparent 70%),
+                radial-gradient(45% 40% at 0% 96%, rgba(140, 50, 110, .32) 0, transparent 70%);
+            color-scheme: dark;
+        }
 
-    <nav class="bg-white shadow-sm p-4 mb-5">
-        <div class="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
-            <div class="flex items-center gap-3">
-                <span class="text-xl font-bold text-slate-900">MyTeacher Portal</span>
-                <span class="text-sm text-slate-500">School Management</span>
+        html { -webkit-text-size-adjust: 100%; }
+        body.pt-body {
+            display: flex; flex-direction: column;
+            min-height: 100vh; min-height: 100dvh; margin: 0;
+            color: var(--pt-ink);
+            background: var(--pt-aurora), var(--pt-base);
+            background-attachment: fixed;
+        }
+        .pt-main { flex: 1 0 auto; width: 100%; }
+
+        /* =========================================================
+           Header
+           ========================================================= */
+        .pt-header {
+            position: sticky; top: 0; z-index: 1000;
+            padding-top: env(safe-area-inset-top, 0px);
+            background: var(--pt-glass);
+            -webkit-backdrop-filter: blur(16px) saturate(150%);
+            backdrop-filter: blur(16px) saturate(150%);
+            border-bottom: 1px solid var(--pt-line);
+            box-shadow: 0 10px 30px -22px rgba(11, 47, 34, .7);
+        }
+        @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+            .pt-header { background: var(--pt-solid); }
+        }
+        .pt-header::after {
+            content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px;
+            background: linear-gradient(90deg, transparent, var(--pt-gold) 20%, var(--pt-gold-2) 50%, var(--pt-gold) 80%, transparent);
+        }
+        .pt-header-inner {
+            display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px;
+            max-width: 1280px; margin: 0 auto;
+            padding: 10px clamp(14px, 3vw, 24px);
+        }
+
+        .pt-brand { order: 1; display: flex; align-items: center; gap: 12px; min-width: 0; text-decoration: none; }
+        .pt-brand-icon {
+            flex: none; width: 44px; height: 44px; border-radius: 14px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.15rem; color: var(--pt-gold-2);
+            background: linear-gradient(135deg, #0a3526, #0f6b52 70%, #1a8f7a);
+            box-shadow: 0 0 0 2px var(--pt-gold), 0 10px 20px -10px rgba(11, 47, 34, .8);
+        }
+        .pt-brand-logo { width: 100%; height: 100%; border-radius: inherit; object-fit: contain; }
+        .pt-brand-title { display: block; font-size: 1.1rem; font-weight: 700; line-height: 1.2; color: var(--pt-ink); white-space: nowrap; }
+        .pt-brand-sub { display: block; margin-top: 1px; font-size: .76rem; color: var(--pt-muted); white-space: nowrap; }
+
+        .pt-header-actions {
+            order: 2; margin-left: auto;
+            display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 10px;
+        }
+        .pt-clock {
+            display: inline-flex; align-items: center; gap: 8px;
+            min-height: 40px; padding: 8px 16px; border-radius: 999px;
+            font-size: .86rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap;
+            color: var(--pt-accent); background: var(--pt-tint); border: 1px solid var(--pt-line);
+        }
+        .pt-clock i { color: var(--pt-gold); }
+        .pt-home-link {
+            display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+            min-height: 40px; padding: 8px 14px; border: 1px solid var(--pt-line); border-radius: 999px;
+            color: var(--pt-ink); background: var(--pt-field); font-size: .84rem; font-weight: 700;
+            text-decoration: none; white-space: nowrap; transition: background .2s, border-color .2s, transform .2s;
+        }
+        .pt-logout-form { margin: 0; }
+        .pt-logout-button { font-family: inherit; cursor: pointer; }
+        .pt-home-link i { color: var(--pt-accent); }
+        .pt-home-link:hover { color: var(--pt-ink); background: var(--pt-tint); border-color: var(--pt-accent); transform: translateY(-1px); }
+
+        .pt-nav {
+            order: 3; flex: 1 1 100%;
+            display: flex; align-items: center; flex-wrap: nowrap; gap: 8px;
+            overflow-x: auto; padding: 2px 2px 4px;
+            scrollbar-width: none; -webkit-overflow-scrolling: touch;
+        }
+        .pt-nav::-webkit-scrollbar { display: none; }
+        .pt-nav-link {
+            flex: none; display: inline-flex; align-items: center; gap: 8px;
+            min-height: 40px; padding: 8px 15px; border-radius: 999px;
+            font-size: .88rem; font-weight: 600; text-decoration: none; white-space: nowrap;
+            color: var(--pt-ink); background: var(--pt-field); border: 1px solid var(--pt-line);
+            transition: background .2s, color .2s, transform .2s, border-color .2s;
+        }
+        .pt-nav-link i { font-size: .82rem; color: var(--pt-accent); }
+        .pt-nav-link:hover { color: var(--pt-ink); background: var(--pt-tint); border-color: var(--pt-accent); transform: translateY(-1px); }
+        .pt-nav-link.is-active {
+            color: #fff; border-color: transparent;
+            background: linear-gradient(135deg, #0f7a5a, #12a07a);
+            box-shadow: 0 10px 20px -12px rgba(15, 122, 90, .9);
+        }
+        .pt-nav-link.is-active i { color: var(--pt-gold-2); }
+        .pt-header a:focus-visible, .pt-header button:focus-visible, .portal-footer a:focus-visible { outline: 3px solid var(--pt-gold-2); outline-offset: 2px; }
+
+        @media (min-width: 992px) {
+            .pt-nav { order: 2; flex: 1 1 auto; justify-content: center; overflow: visible; }
+            .pt-header-actions { order: 3; margin-left: 0; }
+            .pt-header-inner.is-dashboard .pt-header-actions { margin-left: auto; }
+        }
+        @media (max-width: 420px) {
+            .pt-brand-sub { display: none; }
+            .pt-brand-icon { width: 40px; height: 40px; border-radius: 12px; }
+            .pt-clock { padding: 8px 12px; font-size: .8rem; }
+            .pt-home-link { padding: 8px 11px; font-size: .78rem; }
+        }
+
+        /* =========================================================
+           Footer
+           ========================================================= */
+        .portal-footer {
+            flex: none; margin-top: 40px;
+            border-top: 3px solid #c79a3b;
+            background:
+                radial-gradient(circle at 92% 0, rgba(232, 199, 119, .2) 0, transparent 42%),
+                linear-gradient(120deg, #082a1f, #0c4f3c 60%, #14715d);
+            color: rgba(255, 255, 255, .84);
+        }
+        .portal-footer-inner {
+            display: grid;
+            grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, .8fr);
+            gap: 28px;
+            max-width: 1280px;
+            margin: 0 auto;
+            padding: 30px 24px;
+        }
+        .portal-footer h2, .portal-footer h3 { margin: 0 0 10px; color: #e8c777; }
+        .portal-footer h2 { color: #fff; font-size: 1.1rem; font-weight: 700; }
+        .portal-footer h3 { font-size: .9rem; font-weight: 700; }
+        .portal-footer p { margin: 0; font-size: .86rem; line-height: 1.6; }
+        .portal-footer-brand { display: flex; align-items: flex-start; gap: 14px; }
+        .portal-footer-logo {
+            flex: none; width: 58px; height: 58px; margin-top: 2px; padding: 4px;
+            border: 2px solid #e8c777; border-radius: 50%; object-fit: contain;
+            background: #fff;
+        }
+        .portal-footer-address { margin-top: 6px !important; color: rgba(255, 255, 255, .72); }
+        .portal-footer-links { display: grid; gap: 9px; }
+        .portal-footer a {
+            display: flex; align-items: center; gap: 10px;
+            color: #fff; font-size: .86rem; text-decoration: none; overflow-wrap: anywhere;
+            transition: color .2s;
+        }
+        .portal-footer a:hover { color: #e8c777; text-decoration: none; }
+        .portal-footer a i {
+            flex: none; width: 30px; height: 30px; margin: 0 !important; border-radius: 9px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: .8rem; color: #e8c777; background: rgba(255, 255, 255, .12);
+            transition: background .2s, color .2s;
+        }
+        .portal-footer a:hover i { background: #e8c777; color: #082a1f; }
+        .portal-footer-bottom {
+            padding: 12px 20px calc(12px + env(safe-area-inset-bottom, 0px));
+            background: rgba(0, 0, 0, .25);
+            color: rgba(255, 255, 255, .7);
+            font-size: .76rem;
+            text-align: center;
+        }
+        @media (max-width: 760px) {
+            .portal-footer-inner { grid-template-columns: 1fr 1fr; gap: 20px; padding: 24px 18px; }
+            .portal-footer-brand { grid-column: 1 / -1; }
+        }
+        @media (max-width: 480px) {
+            .portal-footer-inner { grid-template-columns: 1fr; gap: 18px; padding: 22px 16px; }
+            .portal-footer-brand { grid-column: auto; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .pt-nav-link, .pt-home-link, .portal-footer a, .portal-footer a i { transition: none !important; }
+            .pt-nav-link:hover, .pt-home-link:hover { transform: none; }
+        }
+        @media print {
+            .pt-header, .portal-footer { display: none !important; }
+            body.pt-body { background: #fff !important; }
+        }
+    </style>
+    {% block extra_head %}{% endblock %}
+</head>
+<body class="pt-body">
+
+    <header class="pt-header no-print">
+        <div class="pt-header-inner{% if request.resolver_match.url_name == 'dashboard' %} is-dashboard{% endif %}">
+            <div class="pt-brand">
+                <span class="pt-brand-icon"><img class="pt-brand-logo" src="{% static 'images/logo.png' %}" alt="School logo"></span>
+                <div>
+                    <span class="pt-brand-title">MyTeacher Portal</span>
+                    <span class="pt-brand-sub">School Management</span>
+                </div>
             </div>
-            <div class="flex flex-wrap items-center gap-2">
-                <span id="headerClock" class="px-4 py-2 rounded-full bg-slate-100 text-slate-700 text-sm font-semibold">Loading time...</span>
-                <a href="{% url 'myteacher:dashboard' %}" class="px-4 py-2 rounded-full bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 transition">Dashboard</a>
-                <a href="{% url 'myteacher:view_routine' %}" class="px-4 py-2 rounded-full bg-slate-100 text-slate-800 text-sm font-semibold hover:bg-slate-200 transition">View Routine</a>
-                <a href="{% url 'myteacher:manage_routine' %}" class="px-4 py-2 rounded-full bg-slate-100 text-slate-800 text-sm font-semibold hover:bg-slate-200 transition">Manage Routine</a>
-                <a href="{% url 'myteacher:student_corner' %}" class="px-4 py-2 rounded-full bg-slate-100 text-slate-800 text-sm font-semibold hover:bg-slate-200 transition">Student Corner</a>
-                <a href="{% url 'myteacher:id_cards' %}" class="px-4 py-2 rounded-full bg-slate-100 text-slate-800 text-sm font-semibold hover:bg-slate-200 transition">ID Cards</a>
+
+            {% if request.resolver_match.url_name != 'dashboard' %}
+            <nav class="pt-nav" aria-label="Main navigation">
+                <a href="{% url 'myteacher:dashboard' %}" class="pt-nav-link {% if request.resolver_match.url_name == 'dashboard' %}is-active{% endif %}"><i class="fas fa-home"></i>Dashboard</a>
+                <a href="{% url 'myteacher:view_routine' %}" class="pt-nav-link {% if request.resolver_match.url_name == 'view_routine' %}is-active{% endif %}"><i class="fas fa-calendar-check"></i>View Routine</a>
+                <a href="{% url 'myteacher:manage_routine' %}" class="pt-nav-link {% if request.resolver_match.url_name == 'manage_routine' %}is-active{% endif %}"><i class="fas fa-calendar-alt"></i>Manage Routine</a>
+                <a href="{% url 'myteacher:student_corner' %}" class="pt-nav-link {% if request.resolver_match.url_name == 'student_corner' %}is-active{% endif %}"><i class="fas fa-graduation-cap"></i>Student Corner</a>
+                <a href="{% url 'myteacher:id_cards' %}" class="pt-nav-link {% if request.resolver_match.url_name == 'id_cards' %}is-active{% endif %}"><i class="fas fa-id-card"></i>ID Cards</a>
+            </nav>
+            {% endif %}
+
+            <div class="pt-header-actions">
+                {% if request.resolver_match.url_name == 'dashboard' %}
+                <a href="{% url 'home' %}" class="pt-home-link"><i class="fas fa-arrow-left" aria-hidden="true"></i>Back to Website</a>
+                {% endif %}
+                {% if request.user.is_authenticated %}
+                <form method="post" action="{% url 'myteacher:logout' %}" class="pt-logout-form">
+                    {% csrf_token %}
+                    <button type="submit" class="pt-home-link pt-logout-button"><i class="fas fa-right-from-bracket" aria-hidden="true"></i>Logout</button>
+                </form>
+                {% endif %}
+                <span id="headerClock" class="pt-clock">Loading time...</span>
             </div>
         </div>
-    </nav>
+    </header>
 
-    <main>
+    <main class="pt-main">
         {% block content %}
         {% endblock %}
     </main>
 
+    {% block portal_footer %}
+    <footer class="portal-footer no-print">
+        <div class="portal-footer-inner">
+            <section class="portal-footer-brand">
+                <img class="portal-footer-logo" src="{% static 'images/logo.png' %}" alt="Khondoker Naser Uddin High School logo">
+                <div>
+                    <h2>Khondoker Naser Uddin High School</h2>
+                    <p>MyTeacher Portal · Teacher and school management services</p>
+                    <p class="portal-footer-address">Hazi Foyez Uddin Cross Road, Boyra, GPO-9000, Khulna</p>
+                </div>
+            </section>
+            <section>
+                <h3>Administrator Contact</h3>
+                <div class="portal-footer-links">
+                    <a href="tel:01736712955"><i class="fas fa-phone-alt" aria-hidden="true"></i>01736712955</a>
+                    <a href="mailto:mdimtiazsarderjoy@gmail.com"><i class="fas fa-envelope" aria-hidden="true"></i>mdimtiazsarderjoy@gmail.com</a>
+                </div>
+            </section>
+            <section>
+                <h3>Designed &amp; Developed by</h3>
+                <div class="portal-footer-links">
+                    <a href="https://www.facebook.com/mdimtiaz.joy.50" target="_blank" rel="noopener noreferrer"><i class="fab fa-facebook-f" aria-hidden="true"></i>Md Imtiaz Sarder Joy · Facebook</a>
+                </div>
+            </section>
+        </div>
+        <div class="portal-footer-bottom">Teacher Portal · Student records, routines and result management · &copy; {% now "Y" %} Khondoker Naser Uddin High School</div>
+    </footer>
+    {% endblock %}
+
+    <script src="{% static 'js/bangla-calendar.js' %}"></script>
     <script>
         function updateHeaderClock() {
             const clock = document.getElementById('headerClock');
@@ -44,7 +331,8 @@
             const period = hours >= 12 ? 'PM' : 'AM';
             hours = hours % 12 || 12;
             const displayHours = String(hours).padStart(2, '0');
-            clock.textContent = `${displayHours}:${minutes}:${seconds} ${period}`;
+            const banglaDate = window.getBanglaCalendarDate(now);
+            clock.textContent = `${displayHours}:${minutes}:${seconds} ${period} · ${banglaDate.day} ${banglaDate.month} ${banglaDate.year}`;
         }
         updateHeaderClock();
         setInterval(updateHeaderClock, 1000);

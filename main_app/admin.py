@@ -296,7 +296,7 @@ class AdmissionApplySettingsAdmin(admin.ModelAdmin):
         'ticker_text',
     )
     def has_add_permission(self, request):
-        return not AdmissionApplySettings.objects.exists()
+        return super().has_add_permission(request) and not AdmissionApplySettings.objects.exists()
 
     def has_delete_permission(self, request, obj=None):
         return False

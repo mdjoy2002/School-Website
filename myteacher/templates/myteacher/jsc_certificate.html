@@ -1,0 +1,119 @@
+{% extends 'myteacher/base.html' %}
+
+{% block title %}JSC Certificate Generator{% endblock %}
+
+{% block extra_head %}
+<style>
+    .jsc-page { max-width: 1180px; margin: 0 auto; padding: 28px 20px 40px; }
+    .jsc-hero, .jsc-panel {
+        border: 1px solid var(--pt-line); border-radius: 20px; background: var(--pt-glass);
+        box-shadow: 0 16px 38px rgba(15, 50, 35, .08); backdrop-filter: blur(14px);
+    }
+    .jsc-hero { display: flex; align-items: center; gap: 18px; padding: 24px; margin-bottom: 20px; }
+    .jsc-hero-icon {
+        flex: 0 0 58px; width: 58px; height: 58px; display: grid; place-items: center;
+        border-radius: 18px; color: #fff; font-size: 1.45rem;
+        background: linear-gradient(135deg, #176b4a, #b18a36);
+    }
+    .jsc-hero h1 { margin: 0 0 6px; color: var(--pt-ink); font-size: clamp(1.35rem, 3vw, 1.9rem); font-weight: 800; }
+    .jsc-hero p { margin: 0; color: var(--pt-muted); line-height: 1.65; }
+    .jsc-panel { padding: 22px; }
+    .jsc-toolbar { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+    .jsc-toolbar h2 { margin: 0 0 5px; color: var(--pt-ink); font-size: 1.1rem; font-weight: 750; }
+    .jsc-toolbar p { margin: 0; color: var(--pt-muted); font-size: .9rem; }
+    .jsc-filter { display: flex; align-items: center; gap: 9px; color: var(--pt-ink); font-size: .9rem; font-weight: 650; }
+    .jsc-filter select {
+        min-width: 130px; padding: 9px 34px 9px 12px; border: 1px solid var(--pt-line);
+        border-radius: 11px; background: var(--pt-solid); color: var(--pt-ink); font: inherit;
+    }
+    .jsc-table-wrap { overflow-x: auto; border: 1px solid var(--pt-line); border-radius: 14px; }
+    .jsc-table { width: 100%; border-collapse: collapse; min-width: 650px; color: var(--pt-ink); }
+    .jsc-table th, .jsc-table td { padding: 13px 15px; border-bottom: 1px solid var(--pt-line); text-align: left; }
+    .jsc-table th { background: var(--pt-tint); color: var(--pt-ink); font-size: .8rem; letter-spacing: .04em; text-transform: uppercase; }
+    .jsc-table tr:last-child td { border-bottom: 0; }
+    .jsc-student-name { font-weight: 750; }
+    .jsc-muted { color: var(--pt-muted); font-size: .86rem; }
+    .jsc-button {
+        display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 9px 13px;
+        border-radius: 10px; background: linear-gradient(135deg, #176b4a, #23865c); color: #fff;
+        font-size: .85rem; font-weight: 700; text-decoration: none; white-space: nowrap;
+    }
+    .jsc-button:hover { color: #fff; filter: brightness(1.06); }
+    .jsc-empty { padding: 34px 16px; color: var(--pt-muted); text-align: center; }
+    .jsc-empty i { display: block; margin-bottom: 10px; color: #b18a36; font-size: 1.8rem; }
+    @media (max-width: 600px) {
+        .jsc-page { padding: 18px 12px 28px; }
+        .jsc-hero { align-items: flex-start; padding: 18px; }
+        .jsc-hero-icon { flex-basis: 46px; width: 46px; height: 46px; border-radius: 14px; font-size: 1.15rem; }
+        .jsc-panel { padding: 15px; }
+        .jsc-toolbar { align-items: stretch; }
+        .jsc-filter { justify-content: space-between; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="jsc-page">
+    <header class="jsc-hero">
+        <div class="jsc-hero-icon"><i class="fas fa-award" aria-hidden="true"></i></div>
+        <div>
+            <h1>JSC / Class 8 Certificate Generator</h1>
+            <p>Class 8 Annual (final) examination-এর রেকর্ড করা ফলাফল থেকে school-issued academic certificate তৈরি করুন।</p>
+        </div>
+    </header>
+
+    <section class="jsc-panel" aria-labelledby="jsc-student-list-title">
+        <div class="jsc-toolbar">
+            <div>
+                <h2 id="jsc-student-list-title">Annual Examination Results</h2>
+                <p>শুধু active Class 8 শিক্ষার্থী যাদের নির্বাচিত বছরে Annual marks আছে, তারাই তালিকায় দেখাবে।</p>
+            </div>
+            {% if exam_years %}
+            <form method="get" class="jsc-filter">
+                <label for="exam-year">Exam year</label>
+                <select id="exam-year" name="exam_year" onchange="this.form.submit()">
+                    {% for year in exam_years %}
+                    <option value="{{ year }}" {% if year == selected_year %}selected{% endif %}>{{ year }}</option>
+                    {% endfor %}
+                </select>
+            </form>
+            {% endif %}
+        </div>
+
+        {% if students %}
+        <div class="jsc-table-wrap">
+            <table class="jsc-table">
+                <thead>
+                    <tr>
+                        <th>Roll</th>
+                        <th>Student</th>
+                        <th>Student ID</th>
+                        <th>Guardian</th>
+                        <th>Certificate</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for student in students %}
+                    <tr>
+                        <td>{{ student.class_roll|default:"—" }}</td>
+                        <td class="jsc-student-name">{{ student.full_name }}</td>
+                        <td class="jsc-muted">{{ student.student_id|default:"—" }}</td>
+                        <td class="jsc-muted">{{ student.father_name|default:"—" }}</td>
+                        <td>
+                            <a class="jsc-button" href="{% url 'myteacher:jsc_certificate_print' student.id %}?exam_year={{ selected_year }}">
+                                <i class="fas fa-certificate" aria-hidden="true"></i>Generate / Print
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% elif exam_years %}
+        <div class="jsc-empty"><i class="fas fa-user-graduate" aria-hidden="true"></i>No active Class 8 students have Annual marks for {{ selected_year }}.</div>
+        {% else %}
+        <div class="jsc-empty"><i class="fas fa-calendar-xmark" aria-hidden="true"></i>No Class 8 Annual examination marks are available yet.</div>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}

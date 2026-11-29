@@ -1,0 +1,96 @@
+{% extends 'main_app/admin_panel/base.html' %}
+
+{% block title %}{{ model_label }}{% endblock %}
+{% block page_title %}{{ model_label }}{% endblock %}
+{% block page_subtitle %}Content records দেখুন, তৈরি করুন এবং হালনাগাদ করুন।{% endblock %}
+{% block top_actions %}
+    {% if permissions.can_add %}<a class="ap-btn ap-btn-primary" href="{{ urls.add }}"><i class="fas fa-plus"></i>Add new</a>{% endif %}
+{% endblock %}
+
+{% block extra_head %}
+<style>
+    .ap-list-tools { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+    .ap-search { display: flex; align-items: center; gap: 8px; max-width: 440px; width: 100%; }
+    .ap-search input { width: 100%; padding: 10px 12px; border: 1px solid var(--ap-line); border-radius: 10px; color: var(--ap-ink); background: #fff; font: inherit; font-size: .84rem; }
+    .ap-search button { padding: 10px 13px; border: 0; border-radius: 10px; color: #fff; background: var(--ap-green); font-weight: 700; cursor: pointer; }
+    .ap-table-wrap { overflow-x: auto; }
+    .ap-table { width: 100%; border-collapse: collapse; min-width: 680px; }
+    .ap-table th, .ap-table td { padding: 13px 14px; border-bottom: 1px solid var(--ap-line); text-align: left; vertical-align: middle; }
+    .ap-table th { color: #718177; background: #f8faf8; font-size: .7rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+    .ap-table td { color: #405248; font-size: .84rem; }
+    .ap-table tr:last-child td { border-bottom: 0; }
+    .ap-record-title { color: var(--ap-ink); font-weight: 800; text-decoration: none; }
+    .ap-record-title:hover { color: #18704e; }
+    .ap-record-id { display: block; margin-top: 3px; color: #8a9890; font-size: .7rem; }
+    .ap-summary-items { display: flex; flex-wrap: wrap; gap: 5px 12px; }
+    .ap-summary-item { color: #718177; font-size: .74rem; }
+    .ap-summary-item strong { color: #42564a; font-weight: 700; }
+    .ap-row-actions { display: flex; gap: 6px; }
+    .ap-row-actions a { padding: 7px 9px; border: 1px solid var(--ap-line); border-radius: 8px; color: var(--ap-green); font-size: .72rem; font-weight: 750; text-decoration: none; white-space: nowrap; }
+    .ap-row-actions a:hover { background: #f0f7f2; }
+    .ap-row-actions a.delete { color: #a8332c; border-color: #f1d7d4; }
+    .ap-empty-list { padding: 40px 18px; color: var(--ap-muted); text-align: center; }
+    .ap-empty-list i { display: block; margin-bottom: 10px; color: var(--ap-gold); font-size: 1.7rem; }
+    .ap-pagination { display: flex; align-items: center; justify-content: space-between; padding-top: 15px; color: var(--ap-muted); font-size: .8rem; }
+    .ap-pagination a { color: var(--ap-green); font-weight: 750; text-decoration: none; }
+    @media (max-width: 580px) { .ap-list-tools { align-items: stretch; flex-direction: column; } }
+</style>
+{% endblock %}
+
+{% block panel_content %}
+<div class="ap-list-tools">
+    {% if can_search %}
+    <form class="ap-search" method="get">
+        <input type="search" name="q" value="{{ search_query }}" placeholder="Search {{ model_label|lower }}..." aria-label="Search {{ model_label }}">
+        <button type="submit"><i class="fas fa-search"></i> Search</button>
+    </form>
+    {% else %}<span></span>{% endif %}
+    {% if request.user.is_superuser %}
+    <a class="ap-btn" href="{{ django_admin_url }}"><i class="fas fa-arrow-up-right-from-square"></i>Open Django Admin</a>
+    {% endif %}
+</div>
+<section class="ap-panel">
+    <div class="ap-panel-head">
+        <div><h2>{{ model_label }}</h2><p>{% if page_obj %}{{ page_obj.paginator.count }} record{{ page_obj.paginator.count|pluralize }}{% else %}Create and manage records{% endif %}</p></div>
+    </div>
+    {% if rows %}
+    <div class="ap-table-wrap">
+        <table class="ap-table">
+            <thead><tr><th>Content</th><th>Details</th><th>Actions</th></tr></thead>
+            <tbody>
+                {% for row in rows %}
+                <tr>
+                    <td>
+                        {% if row.can_change %}
+                        <a class="ap-record-title" href="{% url 'website_admin_model_change' app_label model_name row.object_id %}">{{ row.title }}</a>
+                        {% else %}<span class="ap-record-title">{{ row.title }}</span>{% endif %}
+                        <span class="ap-record-id">ID: {{ row.object_id }}</span>
+                    </td>
+                    <td><div class="ap-summary-items">
+                        {% for item in row.summary %}<span class="ap-summary-item"><strong>{{ item.label }}:</strong> {{ item.value }}</span>{% empty %}<span class="ap-summary-item">—</span>{% endfor %}
+                    </div></td>
+                    <td><div class="ap-row-actions">
+                        {% if row.can_change %}<a href="{% url 'website_admin_model_change' app_label model_name row.object_id %}"><i class="fas fa-pen"></i> Edit</a>{% endif %}
+                        {% if row.can_delete %}<a class="delete" href="{% url 'website_admin_model_delete' app_label model_name row.object_id %}"><i class="fas fa-trash"></i> Delete</a>{% endif %}
+                    </div></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% elif not permissions.can_view and not permissions.can_change %}
+    <div class="ap-empty-list"><i class="fas fa-circle-plus"></i><p>You can add new records, but this account does not have permission to view existing records.</p></div>
+    {% else %}
+    <div class="ap-empty-list"><i class="fas fa-folder-open"></i><p>No records found{% if search_query %} for “{{ search_query }}”{% endif %}.</p></div>
+    {% endif %}
+</section>
+{% if page_obj and page_obj.paginator.num_pages > 1 %}
+<nav class="ap-pagination" aria-label="Pagination">
+    <span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+    <span>
+        {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}">Previous</a>{% endif %}
+        {% if page_obj.has_next %}<a style="margin-left:14px" href="?page={{ page_obj.next_page_number }}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}">Next</a>{% endif %}
+    </span>
+</nav>
+{% endif %}
+{% endblock %}

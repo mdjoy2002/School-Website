@@ -1,8 +1,11 @@
 from decimal import Decimal
 from types import SimpleNamespace
 import datetime
+from urllib.parse import urlsplit
+from unittest.mock import patch
 
 from django.contrib.messages.storage.fallback import FallbackStorage
+from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.signing import TimestampSigner
@@ -15,8 +18,405 @@ from django.contrib import admin
 
 from myteacher.admin import ExamRoutineAdminForm, SubjectAdmin, SubjectAdminForm
 from myteacher.models import ExamRoutine, Mark, Subject, Teacher, TeacherSubjectAssignment, Testimonial
-from myteacher.views import get_student_result_summary, mark_entry_view
+from myteacher.views import (
+    _result_card_verification_url,
+    get_student_result_summary,
+    mark_entry_view,
+    pisa,
+    render_to_pdf,
+)
 from students.models import ManualASRBatch, Student, StudentResultPublication
+
+
+class TeacherProfilePageTests(TestCase):
+    def test_profile_uses_shared_portal_layout_and_handles_missing_photo(self):
+        user = get_user_model().objects.create_user(
+            username='profile-teacher',
+            password='test-password',
+        )
+        Teacher.objects.create(
+            user=user,
+            teacher_id='PROFILE-1',
+            teacher_name='Profile Teacher',
+            designation='Assistant Teacher',
+            mobile='01700000000',
+            email='profile-teacher@example.com',
+            teacher_img='',
+            assigned_class='6',
+        )
+        self.client.force_login(user)
+
+        response = self.client.get(reverse('myteacher:profile'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'MyTeacher Portal')
+        self.assertContains(response, 'Teacher Profile')
+        self.assertContains(response, 'Profile Teacher')
+        self.assertContains(response, 'profile-teacher@example.com')
+        self.assertContains(response, 'teacher-profile-photo-fallback')
+        self.assertContains(response, 'Administrator Contact')
+        self.assertEqual(response.content.decode().count('<footer'), 1)
+
+
+class JSCCertificateTests(TestCase):
+    def setUp(self):
+        user = get_user_model().objects.create_user(
+            username='jsc-headmaster',
+            password='test-password',
+        )
+        Teacher.objects.create(
+            user=user,
+            teacher_id='JSC-HM-1',
+            teacher_name='JSC Headmaster',
+            designation='Headmaster',
+            mobile='01700000000',
+            email='jsc-headmaster@example.com',
+            teacher_img='teachers/headmaster.png',
+            assigned_class='8',
+        )
+        self.client.force_login(user)
+        self.student = self.create_student('JSC Student', 'JSC0001', '8', 1)
+        self.subject = Subject.objects.create(
+            subject_name='Mathematics',
+            subject_code='M801',
+            subject_type='1',
+            religion='None',
+            class_level='8',
+            full_mark=Decimal('100.00'),
+        )
+        self.add_annual_mark(self.student)
+
+    def create_student(self, name, student_id, class_level, roll):
+        return Student.objects.create(
+            photo='',
+            full_name=name,
+            father_name='Test Father',
+            mother_name='Test Mother',
+            student_id=student_id,
+            gender='Male',
+            date_of_birth='2010-01-01',
+            current_class=class_level,
+            class_roll=roll,
+            shift='Day',
+            mobile_num='01700000000',
+            group=None,
+            religion='Islam',
+        )
+
+    def add_annual_mark(self, student):
+        Mark.objects.create(
+            student=student,
+            subject=self.subject,
+            exam_type='Annual',
+            exam_year=2025,
+            objective_mark=Decimal('30.00'),
+            subjective_mark=Decimal('40.00'),
+            class_test_mark=Decimal('10.00'),
+            practical_mark=Decimal('0.00'),
+        )
+
+    def test_dashboard_links_to_jsc_certificate_generator_for_headmaster(self):
+        response = self.client.get(reverse('myteacher:dashboard'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'JSC / Class 8 Result Certificates')
+        self.assertContains(response, reverse('myteacher:jsc_certificate'))
+
+    def test_certificate_list_filters_to_class_eight_annual_results_for_selected_year(self):
+        half_yearly_student = self.create_student('Half Yearly Student', 'JSC0002', '8', 2)
+        class_seven_student = self.create_student('Class Seven Student', 'JSC0003', '7', 1)
+        class_seven_subject = Subject.objects.create(
+            subject_name='Mathematics',
+            subject_code='M701',
+            subject_type='1',
+            religion='None',
+            class_level='7',
+            full_mark=Decimal('100.00'),
+        )
+        Mark.objects.create(
+            student=half_yearly_student,
+            subject=self.subject,
+            exam_type='Half Yearly',
+            exam_year=2025,
+            objective_mark=Decimal('30.00'),
+            subjective_mark=Decimal('40.00'),
+            class_test_mark=Decimal('10.00'),
+            practical_mark=Decimal('0.00'),
+        )
+        Mark.objects.create(
+            student=class_seven_student,
+            subject=class_seven_subject,
+            exam_type='Annual',
+            exam_year=2025,
+            objective_mark=Decimal('30.00'),
+            subjective_mark=Decimal('40.00'),
+            class_test_mark=Decimal('10.00'),
+            practical_mark=Decimal('0.00'),
+        )
+
+        response = self.client.get(reverse('myteacher:jsc_certificate'), {'exam_year': '2025'})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'JSC Student')
+        self.assertNotContains(response, 'Half Yearly Student')
+        self.assertNotContains(response, 'Class Seven Student')
+
+    def test_certificate_shows_annual_result_and_print_controls(self):
+        response = self.client.get(
+            reverse('myteacher:jsc_certificate_print', args=[self.student.pk]),
+            {'exam_year': '2025'},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'JSC Annual Examination Certificate')
+        self.assertContains(response, 'Annual (Final)')
+        self.assertContains(response, 'Mathematics')
+        self.assertContains(response, '80.00 / 100.00')
+        self.assertContains(response, 'Print / Save as PDF')
+        self.assertContains(response, 'not a Bangladesh Education Board certificate')
+
+    def test_certificate_is_unavailable_without_annual_marks(self):
+        student_without_annual_result = self.create_student('No Result Student', 'JSC0004', '8', 3)
+
+        response = self.client.get(
+            reverse('myteacher:jsc_certificate_print', args=[student_without_annual_result.pk]),
+            {'exam_year': '2025'},
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_non_headmaster_cannot_access_certificate_generator(self):
+        self.client.logout()
+        user = get_user_model().objects.create_user(
+            username='jsc-teacher',
+            password='test-password',
+        )
+        Teacher.objects.create(
+            user=user,
+            teacher_id='JSC-T-1',
+            teacher_name='Regular Teacher',
+            designation='Assistant Teacher',
+            mobile='01700000001',
+            email='regular-jsc-teacher@example.com',
+            teacher_img='teachers/teacher.png',
+            assigned_class='8',
+        )
+        self.client.force_login(user)
+
+        response = self.client.get(reverse('myteacher:jsc_certificate'))
+
+        self.assertEqual(response.status_code, 403)
+
+
+class TeacherPortalFooterTests(TestCase):
+    def test_shared_footer_has_admin_contact_and_facebook(self):
+        request = RequestFactory().get('/')
+        request.user = AnonymousUser()
+        html = render_to_string('myteacher/base.html', {}, request=request)
+
+        self.assertIn('tel:01736712955', html)
+        self.assertIn('mailto:mdimtiazsarderjoy@gmail.com', html)
+        self.assertIn('https://www.facebook.com/mdimtiaz.joy.50', html)
+        self.assertIn('/static/images/logo.png', html)
+        self.assertIn('alt="School logo"', html)
+
+    def test_student_results_header_and_footer_include_help_and_contact(self):
+        request = RequestFactory().get('/myteacher/student-results/')
+        request.user = AnonymousUser()
+        html = render_to_string('myteacher/student_results.html', {
+            'allowed_classes': ['6'],
+            'exam_choices': ['Annual'],
+            'exam_years': [2026],
+            'selected_class': '6',
+            'selected_exam': 'Annual',
+            'selected_year': 2026,
+            'result_published': False,
+            'is_head_teacher': False,
+            'result_data': None,
+            'class_summary': [],
+            'class_students': Student.objects.none(),
+            'search_query': '',
+            'can_download': False,
+            'publication': None,
+        }, request=request)
+
+        self.assertIn('QR code থেকে login ছাড়াই web preview', html)
+        self.assertIn('class="rc-layout"', html)
+        self.assertIn('class="rc-filter-column"', html)
+        self.assertIn('class="rc-preview-column"', html)
+        self.assertIn('tel:01736712955', html)
+        self.assertIn('mailto:mdimtiazsarderjoy@gmail.com', html)
+        self.assertIn('Md Imtiaz Sarder Joy', html)
+
+
+class StudentResultPDFTests(TestCase):
+    def test_result_card_pdf_renders_without_invalid_table_row_heights(self):
+        if pisa is None:
+            self.skipTest('xhtml2pdf is not installed')
+
+        result_data = {
+            'student': SimpleNamespace(
+                photo=None,
+                full_name='Test Student',
+                current_class='6',
+                father_name='Test Father',
+                mother_name='Test Mother',
+                group='Science',
+                class_roll=1,
+                student_id='1234567',
+                shift='Day',
+            ),
+            'marks': [{
+                'subject_code': 'B101',
+                'subject_name': 'Bangla 1st',
+                'full_mark': Decimal('100.00'),
+                'subjective_mark': Decimal('40.00'),
+                'objective_mark': Decimal('30.00'),
+                'practical_mark': Decimal('0.00'),
+                'class_test_mark': Decimal('10.00'),
+                'total_mark': Decimal('80.00'),
+                'combined_total_mark': Decimal('80.00'),
+                'gpa': '0.00',
+                'combined_gpa': '0.00',
+                'grade': 'F',
+                'combined_grade': 'F',
+                'group_rowspan': 1,
+                'show_combined': True,
+                'optional': False,
+            }],
+            'total_possible_marks': Decimal('100.00'),
+            'total_marks': Decimal('80.00'),
+            'overall_gpa': '0.00',
+            'overall_grade': 'F',
+            'result_status': 'Fail',
+            'position_display': '1st',
+            'highest_total_mark_in_class': Decimal('80.00'),
+            'verification_url': 'https://example.test/myteacher/student-results/verify/signed-result/',
+        }
+
+        pdf = render_to_pdf('myteacher/student_result_pdf.html', {
+            'results': [result_data],
+            'selected_exam': 'Annual',
+            'exam_year': '2026',
+        })
+
+        self.assertTrue(pdf)
+        self.assertTrue(pdf.startswith(b'%PDF-'))
+
+
+class ResultCardVerificationTests(TestCase):
+    def test_signed_result_page_and_plain_text_show_published_marks(self):
+        student = Student.objects.create(
+            photo='',
+            full_name='QR Test Student',
+            father_name='Test Father',
+            mother_name='Test Mother',
+            student_id='1234567',
+            gender='Male',
+            date_of_birth='2008-01-01',
+            current_class='6',
+            class_roll=1,
+            shift='Day',
+            mobile_num='01700000000',
+            group=None,
+            religion='Islam',
+        )
+        subject = Subject.objects.create(
+            subject_name='Bangla 1st',
+            subject_code='B101',
+            subject_type='1',
+            religion='None',
+            class_level='6',
+            has_practical=False,
+            full_mark=Decimal('100.00'),
+        )
+        Mark.objects.create(
+            student=student,
+            subject=subject,
+            exam_type='Annual',
+            exam_year=2026,
+            objective_mark=Decimal('30.00'),
+            subjective_mark=Decimal('40.00'),
+            class_test_mark=Decimal('10.00'),
+            practical_mark=Decimal('0.00'),
+        )
+        request = RequestFactory().get('/')
+        url = _result_card_verification_url(request, student, 'Annual', '2026')
+        path = urlsplit(url).path
+        self.assertTrue(path.startswith('/published/student-result-online/'))
+
+        response = self.client.get(path)
+        self.assertEqual(response.status_code, 404)
+
+        StudentResultPublication.objects.create(
+            class_level='6',
+            exam_type='Annual',
+            exam_year=2026,
+            is_published=True,
+        )
+        top_scorer = Student.objects.create(
+            photo='',
+            full_name='Top Score Student',
+            father_name='Top Father',
+            mother_name='Top Mother',
+            student_id='7654321',
+            gender='Male',
+            date_of_birth='2008-02-02',
+            current_class='6',
+            class_roll=2,
+            shift='Day',
+            mobile_num='01700000001',
+            group=None,
+            religion='Islam',
+        )
+        Mark.objects.create(
+            student=top_scorer,
+            subject=subject,
+            exam_type='Annual',
+            exam_year=2026,
+            objective_mark=Decimal('35.00'),
+            subjective_mark=Decimal('45.00'),
+            class_test_mark=Decimal('10.00'),
+            practical_mark=Decimal('0.00'),
+        )
+        response = self.client.get(path)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'QR Test Student')
+        self.assertContains(response, 'Student ID')
+        self.assertContains(response, 'Annual')
+        self.assertContains(response, 'Bangla 1st')
+        self.assertContains(response, 'marks-table')
+        self.assertContains(response, 'marks-mobile')
+        self.assertContains(response, 'EIIN: 117407')
+        self.assertContains(response, 'About this result')
+        self.assertContains(response, 'Visit the school website')
+        self.assertContains(response, 'Md Imtiaz Sarder Joy')
+        self.assertContains(response, 'https://www.facebook.com/mdimtiaz.joy.50')
+        self.assertContains(response, 'Highest total')
+        self.assertContains(response, 'Top Score Student')
+        self.assertContains(response, '90')
+        self.assertNotContains(response, 'Show plain text here')
+        self.assertNotContains(response, 'Bangla 1st 1st')
+        self.assertContains(response, 'Open plain-text result')
+
+        text_response = self.client.get(path, {'format': 'text'})
+        self.assertEqual(text_response.status_code, 200)
+        self.assertEqual(text_response['Content-Type'], 'text/plain; charset=utf-8')
+        self.assertContains(text_response, 'SUBJECT-WISE RESULT')
+        self.assertContains(text_response, 'Bangla 1st [B101]')
+        self.assertContains(text_response, 'Total obtained:')
+        self.assertContains(text_response, 'Highest scorer(s): Top Score Student (Roll 2)')
+
+        token = path.split('/')[-2]
+        for legacy_path in (
+            f'/myteacher/published/student-result-online/{token}/',
+            f'/myteacher/student-results/verify/{token}/',
+        ):
+            legacy_response = self.client.get(legacy_path, {'format': 'text'})
+            self.assertEqual(legacy_response.status_code, 302)
+            self.assertEqual(urlsplit(legacy_response['Location']).path, path)
+            self.assertEqual(urlsplit(legacy_response['Location']).query, 'format=text')
 
 
 class DashboardWithoutTeacherProfileTests(TestCase):
@@ -33,6 +433,36 @@ class DashboardWithoutTeacherProfileTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'School Administration')
         self.assertContains(response, reverse('sms_management:dashboard'))
+        self.assertContains(response, 'Back to Website')
+        self.assertContains(response, f'href="{reverse("home")}"')
+        self.assertContains(response, 'class="pt-home-link"')
+        self.assertContains(response, f'action="{reverse("myteacher:logout")}"')
+        self.assertContains(response, 'Logout')
+        self.assertContains(response, 'MyTeacher Portal')
+        self.assertContains(response, 'Administrator Contact')
+        self.assertContains(response, 'id="headerClock"')
+        self.assertContains(response, '/static/images/logo.png')
+        self.assertContains(response, 'Hazi Foyez Uddin Cross Road')
+        self.assertNotContains(response, '<nav class="pt-nav"')
+        self.assertEqual(response.content.decode().count('<footer'), 1)
+
+    def test_teacher_portal_logout_requires_post_and_ends_the_session(self):
+        user = get_user_model().objects.create_superuser(
+            username='logout-school-admin',
+            email='logout-admin@example.com',
+            password='test-password',
+        )
+        self.client.force_login(user)
+        logout_url = reverse('myteacher:logout')
+
+        get_response = self.client.get(logout_url)
+        self.assertEqual(get_response.status_code, 405)
+        self.assertIn('_auth_user_id', self.client.session)
+
+        post_response = self.client.post(logout_url)
+
+        self.assertRedirects(post_response, reverse('login'))
+        self.assertNotIn('_auth_user_id', self.client.session)
 
     def test_regular_user_without_teacher_profile_is_forbidden(self):
         user = get_user_model().objects.create_user(
@@ -44,6 +474,95 @@ class DashboardWithoutTeacherProfileTests(TestCase):
         response = self.client.get(reverse('myteacher:dashboard'))
 
         self.assertEqual(response.status_code, 403)
+
+
+class DashboardGreetingTests(TestCase):
+    @patch('myteacher.views.timezone.localtime')
+    def test_teacher_greeting_uses_local_time_and_sir_honorific(self, localtime):
+        user = get_user_model().objects.create_user(
+            username='greeting-teacher',
+            password='test-password',
+        )
+        Teacher.objects.create(
+            user=user,
+            teacher_id='GREETING-1',
+            teacher_name='Imtiaz',
+            designation='Assistant Teacher',
+            mobile='01700000000',
+            email='greeting-teacher@example.com',
+            teacher_img='teachers/greeting-teacher.jpg',
+            assigned_class='6',
+        )
+        self.client.force_login(user)
+
+        for hour, greeting in ((8, 'Good morning'), (13, 'Good afternoon'), (18, 'Good evening')):
+            with self.subTest(hour=hour):
+                localtime.return_value = datetime.datetime(2026, 11, 29, hour)
+                response = self.client.get(reverse('myteacher:dashboard'))
+
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, f'{greeting}, Imtiaz Sir')
+                self.assertContains(response, 'Use your dashboard to manage assigned classes, routines, and student information all in one place.')
+                self.assertContains(response, 'Every lesson you teach can spark curiosity, build confidence, and shape a brighter future.')
+                self.assertContains(response, 'ID: GREETING-1')
+
+
+class DashboardStudentFilterTests(TestCase):
+    def test_headmaster_can_auto_filter_students_by_class_with_photos(self):
+        user = get_user_model().objects.create_user(
+            username='dashboard-headmaster',
+            password='test-password',
+        )
+        Teacher.objects.create(
+            user=user,
+            teacher_id='DASH-HM-1',
+            teacher_name='Dashboard Headmaster',
+            designation='Headmaster',
+            mobile='01700000000',
+            email='dashboard-headmaster@example.com',
+            teacher_img='teachers/dashboard-headmaster.jpg',
+            assigned_class='6',
+        )
+        class_six_student = Student.objects.create(
+            photo='students/dashboard-class-6.jpg',
+            full_name='Class Six Student',
+            father_name='Father',
+            mother_name='Mother',
+            student_id='DASH001',
+            current_class='6',
+            class_roll=1,
+            shift='Day',
+            mobile_num='01700000001',
+        )
+        class_seven_student = Student.objects.create(
+            photo='students/dashboard-class-7.jpg',
+            full_name='Class Seven Student',
+            father_name='Father',
+            mother_name='Mother',
+            student_id='DASH002',
+            current_class='7',
+            class_roll=1,
+            shift='Day',
+            mobile_num='01700000002',
+        )
+        self.client.force_login(user)
+
+        response = self.client.get(
+            reverse('myteacher:dashboard'),
+            {'student_class': '7'},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['selected_student_class'], '7')
+        self.assertEqual(
+            list(response.context['class_students'].values_list('pk', flat=True)),
+            [class_seven_student.pk],
+        )
+        self.assertContains(response, 'onchange="this.form.submit()"')
+        self.assertContains(response, f'src="{class_seven_student.photo.url}"')
+        self.assertContains(response, 'Class 7 Students')
+        self.assertNotContains(response, class_six_student.full_name)
+        self.assertContains(response, 'option value="7" selected')
 
 
 class TestimonialSavedRecordsTests(TestCase):
@@ -881,6 +1400,7 @@ class ResultSummarySubjectCodeTests(TestCase):
         )
         result_data = {
             'student': student,
+            'verification_url': 'https://example.test/verify/signed-result/',
             'marks': [
                 {
                     'subject_code': 'B101',
@@ -932,6 +1452,8 @@ class ResultSummarySubjectCodeTests(TestCase):
         })
 
         self.assertIn('<tr class="failing-row">', html)
+        self.assertIn('Open web preview', html)
+        self.assertIn('https://example.test/verify/signed-result/?format=text', html)
 
     def test_optional_subject_failure_does_not_change_pass_status_or_bonus(self):
         student = Student.objects.create(

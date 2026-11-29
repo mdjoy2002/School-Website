@@ -1,0 +1,12 @@
+<div class="ap-hidden-fields">{% for hidden in inline_form.hidden_fields %}{{ hidden }}{% endfor %}</div>
+{% if inline_form.non_field_errors %}<div class="ap-error-list">{{ inline_form.non_field_errors }}</div>{% endif %}
+<div class="ap-field-grid">
+    {% for field in inline_form.visible_fields %}
+    <div class="ap-field {% if field.field.widget.input_type == 'checkbox' %}checkbox-field{% endif %}">
+        <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span aria-hidden="true">*</span>{% endif %}</label>
+        {{ field }}
+        {% if field.help_text %}<div class="ap-help">{{ field.help_text|safe }}</div>{% endif %}
+        {% for error in field.errors %}<div class="ap-error">{{ error }}</div>{% endfor %}
+    </div>
+    {% endfor %}
+</div>

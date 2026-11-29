@@ -1,0 +1,31 @@
+{% extends 'main_app/admin_panel/base.html' %}
+
+{% block title %}Delete {{ model_label }}{% endblock %}
+{% block page_title %}Delete {{ model_label }}{% endblock %}
+{% block page_subtitle %}এই record মুছে ফেলার আগে নিশ্চিত করুন।{% endblock %}
+{% block top_actions %}<a class="ap-btn" href="{{ list_url }}"><i class="fas fa-arrow-left"></i>Back to list</a>{% endblock %}
+
+{% block panel_content %}
+<section class="ap-panel ap-delete-panel">
+    <div class="ap-delete-icon"><i class="fas fa-triangle-exclamation"></i></div>
+    <h2>আপনি কি এই record মুছে ফেলতে চান?</h2>
+    <p class="ap-delete-object">{{ object_title }}</p>
+    <p class="ap-delete-note">এই কাজটি ফিরিয়ে নেওয়া যাবে না। সম্পর্কিত content-ও মুছে যেতে পারে।</p>
+    <form method="post">
+        {% csrf_token %}
+        <div class="ap-delete-actions">
+            <a class="ap-btn" href="{{ list_url }}">Cancel</a>
+            <button type="submit" class="ap-btn ap-btn-danger"><i class="fas fa-trash"></i>Delete permanently</button>
+        </div>
+    </form>
+</section>
+<style>
+    .ap-delete-panel { max-width: 620px; margin: 30px auto; padding: 32px; text-align: center; }
+    .ap-delete-icon { width: 58px; height: 58px; display: grid; place-items: center; margin: 0 auto 15px; border-radius: 18px; color: #a8332c; background: #fff0ee; font-size: 1.35rem; }
+    .ap-delete-panel h2 { margin: 0 0 10px; font-size: 1.15rem; }
+    .ap-delete-object { margin: 0; color: var(--ap-green); font-size: 1rem; font-weight: 800; }
+    .ap-delete-note { margin: 10px 0 22px; color: var(--ap-muted); font-size: .83rem; line-height: 1.6; }
+    .ap-delete-actions { display: flex; justify-content: center; gap: 9px; }
+    .ap-delete-actions button { cursor: pointer; }
+</style>
+{% endblock %}

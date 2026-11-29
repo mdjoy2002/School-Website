@@ -1,0 +1,176 @@
+{% extends 'myteacher/base.html' %}
+{% load static %}
+
+{% block title %}Class 8 Annual Certificate · {{ student.full_name }}{% endblock %}
+
+{% block extra_head %}
+<link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Pinyon+Script&display=swap" rel="stylesheet">
+<style>
+    @page { size: A4 landscape; margin: 0; }
+    .jsc-print-page { max-width: 1250px; margin: 0 auto; padding: 18px 20px 34px; }
+    .jsc-print-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; margin: 0 auto 16px; }
+    .jsc-print-actions a, .jsc-print-actions button {
+        display: inline-flex; align-items: center; gap: 8px; padding: 10px 15px; border: 0;
+        border-radius: 10px; background: #176b4a; color: #fff; font: inherit; font-size: .9rem;
+        font-weight: 700; text-decoration: none; cursor: pointer;
+    }
+    .jsc-print-actions .jsc-back { background: #263b32; }
+    .jsc-certificate {
+        position: relative; isolation: isolate; box-sizing: border-box; width: 100%; aspect-ratio: 297 / 210;
+        display: flex; flex-direction: column; padding: 3.6% 5.2%; overflow: hidden;
+        border: 9px double #b08a3c; outline: 1px solid rgba(176, 138, 60, .4); outline-offset: -17px;
+        background: radial-gradient(ellipse at center, #fff 0%, #fffdf7 72%, #f8f2e4 100%);
+        color: #17231b; box-shadow: 0 14px 40px rgba(0, 0, 0, .16);
+        font-family: Georgia, "Times New Roman", serif; print-color-adjust: exact; -webkit-print-color-adjust: exact;
+    }
+    .jsc-certificate::before {
+        position: absolute; z-index: -1; inset: 14px; border: 1px solid rgba(176, 138, 60, .42);
+        content: ""; pointer-events: none;
+    }
+    .jsc-cert-meta { display: flex; justify-content: space-between; color: #665b43; font-size: clamp(9px, 1vw, 12px); letter-spacing: .04em; }
+    .jsc-school-head { display: flex; align-items: center; justify-content: center; gap: 16px; margin: 4px 0 8px; text-align: center; }
+    .jsc-school-logo { width: clamp(42px, 6vw, 72px); height: clamp(42px, 6vw, 72px); object-fit: contain; }
+    .jsc-school-name-bn { margin: 0 0 3px; color: #174e34; font-size: clamp(17px, 2.2vw, 27px); font-weight: 800; }
+    .jsc-school-name-en { margin: 0; color: #34443a; font-family: Arial, sans-serif; font-size: clamp(10px, 1.3vw, 15px); font-weight: 700; letter-spacing: .08em; }
+    .jsc-school-address { margin: 3px 0 0; color: #6a6e68; font-family: Arial, sans-serif; font-size: clamp(8px, .9vw, 11px); }
+    .jsc-title {
+        width: fit-content; margin: 3px auto 8px; padding: 4px 24px; border-top: 1px solid #b08a3c;
+        border-bottom: 1px solid #b08a3c; color: #946c20; font-size: clamp(18px, 2.5vw, 31px);
+        font-weight: 700; letter-spacing: .06em; text-align: center; text-transform: uppercase;
+    }
+    .jsc-cert-intro { margin: 1px 0 4px; color: #525c54; font-size: clamp(10px, 1.15vw, 14px); font-style: italic; text-align: center; }
+    .jsc-student-name { margin: 0 0 5px; color: #174e34; font-size: clamp(20px, 3.1vw, 38px); font-weight: 700; text-align: center; }
+    .jsc-cert-description { max-width: 930px; margin: 0 auto 12px; color: #343c36; font-size: clamp(10px, 1.15vw, 14px); line-height: 1.55; text-align: center; }
+    .jsc-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 9px; margin-bottom: 12px; }
+    .jsc-stat { padding: 8px 7px; border: 1px solid rgba(176, 138, 60, .42); background: rgba(255, 255, 255, .7); text-align: center; }
+    .jsc-stat-label { display: block; margin-bottom: 3px; color: #6d6759; font-family: Arial, sans-serif; font-size: clamp(8px, .85vw, 10px); letter-spacing: .04em; text-transform: uppercase; }
+    .jsc-stat-value { color: #174e34; font-size: clamp(12px, 1.35vw, 17px); font-weight: 700; }
+    .jsc-subject-heading { margin: 0 0 5px; color: #174e34; font-family: Arial, sans-serif; font-size: clamp(9px, 1vw, 12px); font-weight: 700; }
+    .jsc-subject-table { width: 100%; border-collapse: collapse; font-family: Arial, sans-serif; font-size: clamp(8px, .95vw, 11px); }
+    .jsc-subject-table th, .jsc-subject-table td { padding: 4px 7px; border: 1px solid #d5c9a9; text-align: left; }
+    .jsc-subject-table th { background: #f3ead4; color: #3c493f; }
+    .jsc-subject-table td:nth-child(n+2), .jsc-subject-table th:nth-child(n+2) { text-align: center; }
+    .jsc-cert-bottom { display: flex; justify-content: space-between; align-items: end; gap: 22px; margin-top: auto; padding-top: 12px; }
+    .jsc-disclaimer { max-width: 62%; margin: 0; color: #696a63; font-family: Arial, sans-serif; font-size: clamp(8px, .85vw, 10px); line-height: 1.45; }
+    .jsc-signatures { display: flex; justify-content: flex-end; gap: clamp(30px, 7vw, 92px); }
+    .jsc-signature { min-width: clamp(90px, 13vw, 145px); padding-top: 5px; border-top: 1px solid #536257; color: #36443b; font-family: Arial, sans-serif; font-size: clamp(8px, .9vw, 11px); text-align: center; }
+    .jsc-signature-headmaster { padding-top: 0; border-top: 0; }
+    .jsc-signature-name {
+        display: block; margin-bottom: 4px; color: #174e34;
+        font-family: "Great Vibes", "Pinyon Script", "Brush Script MT", cursive;
+        font-size: clamp(22px, 2.4vw, 30px); font-weight: 400; line-height: 1;
+        white-space: nowrap;
+    }
+    .jsc-signature-role { display: block; padding-top: 4px; border-top: 1px solid #536257; }
+    @media (max-width: 700px) {
+        .jsc-print-page { padding: 14px 10px 24px; }
+        .jsc-certificate { aspect-ratio: auto; min-height: 760px; padding: 34px 24px; }
+        .jsc-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .jsc-cert-bottom { align-items: stretch; flex-direction: column; }
+        .jsc-disclaimer { max-width: none; }
+        .jsc-signatures { justify-content: space-around; }
+    }
+    @media print {
+        html, body, body.pt-body { width: 297mm !important; height: 210mm !important; margin: 0 !important; padding: 0 !important; background: #fff !important; }
+        .pt-main { width: 297mm !important; margin: 0 !important; padding: 0 !important; }
+        .jsc-print-page { width: 297mm; max-width: none; margin: 0; padding: 0; }
+        .jsc-print-actions { display: none !important; }
+        .jsc-certificate {
+            width: 297mm; height: 210mm; min-height: 0; aspect-ratio: auto; margin: 0; padding: 10mm 15mm;
+            border-width: 2mm; outline-offset: -4mm; box-shadow: none; page-break-after: avoid; break-after: avoid;
+        }
+        .jsc-cert-meta { font-size: 8pt; }
+        .jsc-school-head { margin: 1mm 0 2mm; }
+        .jsc-school-logo { width: 17mm; height: 17mm; }
+        .jsc-school-name-bn { font-size: 18pt; }
+        .jsc-school-name-en { font-size: 10pt; }
+        .jsc-school-address { font-size: 7pt; }
+        .jsc-title { margin: 1mm auto 2mm; padding: 1mm 7mm; font-size: 17pt; }
+        .jsc-cert-intro { margin-bottom: 1mm; font-size: 9pt; }
+        .jsc-student-name { margin-bottom: 1mm; font-size: 22pt; }
+        .jsc-cert-description { max-width: 240mm; margin-bottom: 3mm; font-size: 9pt; }
+        .jsc-stats { gap: 2mm; margin-bottom: 3mm; }
+        .jsc-stat { padding: 1.5mm; }
+        .jsc-stat-label { font-size: 6.5pt; }
+        .jsc-stat-value { font-size: 10pt; }
+        .jsc-subject-heading { margin-bottom: 1mm; font-size: 8pt; }
+        .jsc-subject-table { font-size: 7pt; }
+        .jsc-subject-table th, .jsc-subject-table td { padding: 1mm 2mm; }
+        .jsc-cert-bottom { padding-top: 3mm; }
+        .jsc-disclaimer, .jsc-signature { font-size: 6.5pt; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="jsc-print-page">
+    <div class="jsc-print-actions no-print">
+        <a class="jsc-back" href="{% url 'myteacher:jsc_certificate' %}?exam_year={{ exam_year }}"><i class="fas fa-arrow-left" aria-hidden="true"></i>Back to students</a>
+        <button type="button" onclick="window.print()"><i class="fas fa-print" aria-hidden="true"></i>Print / Save as PDF</button>
+    </div>
+
+    <article class="jsc-certificate" aria-label="Class 8 Annual examination certificate">
+        <div class="jsc-cert-meta">
+            <span>School-issued academic certificate</span>
+            <span>Certificate No. {{ certificate_number }}</span>
+        </div>
+        <header class="jsc-school-head">
+            <img class="jsc-school-logo" src="{% static 'images/logo.png' %}" alt="">
+            <div>
+                <p class="jsc-school-name-bn">খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়</p>
+                <p class="jsc-school-name-en">KHONDOKER NASER UDDIN HIGH SCHOOL</p>
+                <p class="jsc-school-address">Hazi Foyez Uddin Cross Road, Boyra, GPO-9000, Khulna</p>
+            </div>
+        </header>
+
+        <h1 class="jsc-title">JSC Annual Examination Certificate</h1>
+        <p class="jsc-cert-intro">This is to certify that</p>
+        <h2 class="jsc-student-name">{{ student.full_name }}</h2>
+        <p class="jsc-cert-description">
+            child of <strong>{{ student.father_name|default:"—" }}</strong> and <strong>{{ student.mother_name|default:"—" }}</strong>,
+            Roll <strong>{{ student.class_roll|default:"—" }}</strong>, was a student of Class 8 and appeared in the Annual (Final)
+            Examination, {{ exam_year }}, at this institution.
+        </p>
+
+        <div class="jsc-stats" aria-label="Overall result summary">
+            <div class="jsc-stat"><span class="jsc-stat-label">Total Marks</span><strong class="jsc-stat-value">{{ result_data.total_marks|floatformat:2 }} / {{ result_data.total_possible_marks|floatformat:2 }}</strong></div>
+            <div class="jsc-stat"><span class="jsc-stat-label">Percentage</span><strong class="jsc-stat-value">{{ result_data.percentage|floatformat:2 }}%</strong></div>
+            <div class="jsc-stat"><span class="jsc-stat-label">GPA / Grade</span><strong class="jsc-stat-value">{{ result_data.overall_gpa|floatformat:2 }} / {{ result_data.overall_grade }}</strong></div>
+            <div class="jsc-stat"><span class="jsc-stat-label">Result</span><strong class="jsc-stat-value">{{ result_data.result_status }}</strong></div>
+            <div class="jsc-stat"><span class="jsc-stat-label">Class Position</span><strong class="jsc-stat-value">{{ result_data.position_display }}</strong></div>
+        </div>
+
+        <h3 class="jsc-subject-heading">Subject-wise result</h3>
+        <table class="jsc-subject-table">
+            <thead>
+                <tr><th>Subject</th><th>Marks</th><th>Grade</th></tr>
+            </thead>
+            <tbody>
+                {% for subject in result_data.marks %}
+                <tr>
+                    <td>{{ subject.subject_name }}</td>
+                    <td>{{ subject.total_mark|floatformat:2 }} / {{ subject.full_mark|floatformat:2 }}</td>
+                    <td>{{ subject.grade }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        <footer class="jsc-cert-bottom">
+            <p class="jsc-disclaimer">
+                This is a school-issued academic certificate based on the institution's recorded Annual examination marks.
+                It is not a Bangladesh Education Board certificate. Issued on {{ generated_on|date:"F j, Y" }}.
+            </p>
+            <div class="jsc-signatures">
+                <div class="jsc-signature">Class Teacher</div>
+                <div class="jsc-signature jsc-signature-headmaster">
+                    <span class="jsc-signature-name">MD. SALIM SARDER</span>
+                    <span class="jsc-signature-role">Headmaster</span>
+                </div>
+            </div>
+        </footer>
+    </article>
+</div>
+{% endblock %}
+
+{% block portal_footer %}{% endblock %}

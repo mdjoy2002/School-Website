@@ -1,0 +1,161 @@
+{% extends 'main_app/admin_panel/base.html' %}
+
+{% block title %}{% if is_change %}Edit{% else %}Add{% endif %} {{ model_label }}{% endblock %}
+{% block page_title %}{% if is_change %}Edit {{ model_label }}{% else %}Add {{ model_label }}{% endif %}{% endblock %}
+{% block page_subtitle %}এই form-এ পরিবর্তন সংরক্ষণ করলে ওয়েবসাইটের content হালনাগাদ হবে।{% endblock %}
+{% block top_actions %}<a class="ap-btn" href="{{ list_url }}"><i class="fas fa-arrow-left"></i>Back to list</a>{% endblock %}
+
+{% block extra_head %}
+{{ media }}
+<style>
+    .ap-form-wrap { max-width: 1000px; }
+    .ap-form { padding: 23px; }
+    .ap-form-section { margin-bottom: 22px; }
+    .ap-form-section:last-child { margin-bottom: 0; }
+    .ap-form-section h2 { margin: 0 0 15px; padding-bottom: 10px; border-bottom: 1px solid var(--ap-line); font-size: .96rem; font-weight: 800; }
+    .ap-field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px 18px; }
+    .ap-field { min-width: 0; }
+    .ap-field.full-width { grid-column: 1 / -1; }
+    .ap-field > label { display: block; margin-bottom: 6px; color: #3a5044; font-size: .81rem; font-weight: 750; }
+    .ap-field input:not([type="checkbox"]):not([type="file"]), .ap-field select, .ap-field textarea {
+        width: 100%; padding: 10px 11px; border: 1px solid #dce6df; border-radius: 9px;
+        color: var(--ap-ink); background: #fff; font: inherit; font-size: .84rem;
+    }
+    .ap-field textarea { min-height: 110px; resize: vertical; }
+    .ap-field input[type="file"] { max-width: 100%; padding: 8px; border: 1px dashed #bdcfc2; border-radius: 9px; background: #f8fbf9; font-size: .78rem; }
+    .ap-field input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--ap-green); vertical-align: middle; }
+    .ap-field .file-upload { margin: 0 0 8px; font-size: .76rem; }
+    .ap-field .file-upload a { color: var(--ap-green); overflow-wrap: anywhere; }
+    .ap-field .clearable-file-input label { display: inline; margin: 0; font-size: .75rem; font-weight: 600; }
+    .ap-field :focus { outline: 3px solid rgba(23,78,56,.12); border-color: #7aa48b !important; }
+    .ap-readonly { min-height: 20px; color: #53675b; font-size: .82rem; }
+    .ap-readonly img { max-width: 180px; max-height: 120px; object-fit: contain; }
+    .ap-help { margin-top: 5px; color: #849289; font-size: .73rem; line-height: 1.5; }
+    .ap-error { margin-top: 5px; color: #a8332c; font-size: .75rem; }
+    .ap-error-list { margin: 0 0 16px; padding: 12px 16px; border: 1px solid #f1d0cc; border-radius: 10px; color: #a8332c; background: #fff5f4; font-size: .82rem; }
+    .ap-inline-card { margin-bottom: 14px; padding: 16px; border: 1px solid var(--ap-line); border-radius: 12px; background: #fbfdfb; }
+    .ap-inline-card h3 { margin: 0 0 14px; color: var(--ap-green); font-size: .85rem; font-weight: 800; }
+    .ap-inline-entry { padding: 14px 0; border-top: 1px solid var(--ap-line); }
+    .ap-inline-entry:first-of-type { padding-top: 0; border-top: 0; }
+    .ap-hidden-fields { display: none; }
+    .ap-inline-actions { display: flex; justify-content: flex-end; margin-top: 12px; }
+    .ap-inline-actions button { cursor: pointer; }
+    .ap-form-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--ap-line); }
+    .ap-form-buttons { display: flex; gap: 8px; }
+    .ap-form-buttons button { cursor: pointer; }
+    @media (max-width: 620px) {
+        .ap-form { padding: 16px; }
+        .ap-field-grid { grid-template-columns: 1fr; }
+        .ap-field.full-width { grid-column: auto; }
+        .ap-form-footer { align-items: stretch; flex-direction: column-reverse; }
+        .ap-form-buttons { justify-content: flex-end; }
+    }
+</style>
+{% endblock %}
+
+{% block panel_content %}
+<div class="ap-form-wrap ap-panel ap-form">
+    <form method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        {% if form.non_field_errors %}<div class="ap-error-list">{{ form.non_field_errors }}</div>{% endif %}
+        {% for hidden in form.hidden_fields %}{{ hidden }}{% endfor %}
+        {% for fieldset in admin_form %}
+        <section class="ap-form-section">
+            {% if fieldset.name %}<h2>{{ fieldset.name }}</h2>{% endif %}
+            {% if fieldset.description %}<p class="ap-help">{{ fieldset.description|safe }}</p>{% endif %}
+            {% for line in fieldset %}
+                {% if line.has_visible_field %}
+                <div class="ap-field-grid">
+                    {% for field in line %}
+                    {% if field.is_readonly %}
+                    <div class="ap-field">
+                        {{ field.label_tag }}
+                        <div class="ap-readonly">{{ field.contents }}</div>
+                        {% if field.field.help_text %}<div class="ap-help">{{ field.field.help_text|safe }}</div>{% endif %}
+                    </div>
+                    {% elif field.field.field.widget.is_hidden %}
+                        {{ field.field }}
+                    {% else %}
+                    <div class="ap-field {% if field.is_checkbox %}checkbox-field{% endif %}">
+                        {{ field.label_tag }}
+                        {{ field.field }}
+                        {% if field.field.help_text %}<div class="ap-help">{{ field.field.help_text|safe }}</div>{% endif %}
+                        {% for error in field.field.errors %}<div class="ap-error">{{ error }}</div>{% endfor %}
+                    </div>
+                    {% endif %}
+                    {% endfor %}
+                </div>
+                {% endif %}
+            {% endfor %}
+        </section>
+        {% endfor %}
+
+        {% for entry in inline_formsets %}
+        {% with inline_index=forloop.counter0 %}
+        <section class="ap-form-section ap-inline-card">
+            <h3>{{ entry.title }}</h3>
+            {{ entry.formset.management_form }}
+            {% if entry.formset.non_form_errors %}<div class="ap-error-list">{{ entry.formset.non_form_errors }}</div>{% endif %}
+            <div class="ap-inline-entries" id="inline-entries-{{ inline_index }}">
+                {% for inline_form in entry.formset %}
+                <div class="ap-inline-entry">
+                    {% include 'main_app/admin_panel/inline_form_fields.html' with inline_form=inline_form %}
+                </div>
+                {% endfor %}
+            </div>
+            <template id="inline-template-{{ inline_index }}">
+                <div class="ap-inline-entry">
+                    {% include 'main_app/admin_panel/inline_form_fields.html' with inline_form=entry.empty_form %}
+                </div>
+            </template>
+            <div class="ap-inline-actions">
+                <button class="ap-btn" type="button" data-add-inline
+                        data-total-id="id_{{ entry.prefix }}-TOTAL_FORMS"
+                        data-template-id="inline-template-{{ inline_index }}"
+                        data-container-id="inline-entries-{{ inline_index }}">
+                    <i class="fas fa-plus"></i>Add another
+                </button>
+            </div>
+        </section>
+        {% endwith %}
+        {% endfor %}
+
+        <footer class="ap-form-footer">
+            {% if can_delete %}<a class="ap-btn ap-btn-danger" href="{{ delete_url }}"><i class="fas fa-trash"></i>Delete record</a>{% else %}<span></span>{% endif %}
+            <div class="ap-form-buttons">
+                <a class="ap-btn" href="{{ list_url }}">Cancel</a>
+                <button class="ap-btn ap-btn-primary" type="submit"><i class="fas fa-check"></i>Save changes</button>
+            </div>
+        </footer>
+    </form>
+</div>
+<script>
+    document.querySelectorAll('[data-add-inline]').forEach(function (button) {
+        button.addEventListener('click', function () {
+            var totalInput = document.getElementById(button.dataset.totalId);
+            var emptyTemplate = document.getElementById(button.dataset.templateId);
+            var entries = document.getElementById(button.dataset.containerId);
+            if (!totalInput || !emptyTemplate || !entries) {
+                return;
+            }
+
+            var formIndex = Number(totalInput.value);
+            if (!Number.isInteger(formIndex)) {
+                return;
+            }
+
+            var newForm = emptyTemplate.content.cloneNode(true);
+            newForm.querySelectorAll('[name], [id], [for]').forEach(function (element) {
+                ['name', 'id', 'for'].forEach(function (attribute) {
+                    var value = element.getAttribute(attribute);
+                    if (value) {
+                        element.setAttribute(attribute, value.replace(/__prefix__/g, formIndex));
+                    }
+                });
+            });
+            entries.appendChild(newForm);
+            totalInput.value = String(formIndex + 1);
+        });
+    });
+</script>
+{% endblock %}

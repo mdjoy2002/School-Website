@@ -49,6 +49,79 @@ p, li, td, th, .card, .dropdown-item, footer a {
     overflow-wrap: anywhere;
 }
 
+/* Shared school-site navigation theme */
+.navbar.navbar-expand-lg.navbar-dark {
+    background: linear-gradient(112deg, #102f4b 0%, #17496d 52%, #0e304d 100%) !important;
+    border-bottom: 3px solid #d6a32a !important;
+    box-shadow: 0 8px 22px rgba(12, 38, 62, .18) !important;
+}
+
+.navbar.navbar-expand-lg.navbar-dark .navbar-brand {
+    color: #fff !important;
+    font-weight: 700;
+    letter-spacing: .01em;
+}
+
+.navbar.navbar-expand-lg.navbar-dark .navbar-brand img {
+    border: 2px solid #e8c66d !important;
+    background: #fff;
+    box-shadow: 0 0 0 3px rgba(255, 255, 255, .1), 0 5px 14px rgba(0, 0, 0, .2);
+}
+
+.navbar.navbar-expand-lg.navbar-dark .navbar-nav .nav-link {
+    border-radius: 9px;
+    color: rgba(255, 255, 255, .9) !important;
+    font-weight: 600;
+    transition: color .18s ease, background-color .18s ease;
+}
+
+.navbar.navbar-expand-lg.navbar-dark .navbar-nav .nav-link i {
+    color: #e8c66d !important;
+}
+
+.navbar.navbar-expand-lg.navbar-dark .navbar-nav .nav-link:hover,
+.navbar.navbar-expand-lg.navbar-dark .navbar-nav .nav-link:focus-visible,
+.navbar.navbar-expand-lg.navbar-dark .navbar-nav .nav-link.active {
+    color: #fff !important;
+    background: rgba(255, 255, 255, .12);
+}
+
+.navbar.navbar-expand-lg.navbar-dark .navbar-toggler {
+    border: 1px solid rgba(232, 198, 109, .75);
+    border-radius: 9px;
+    color: #fff;
+}
+
+.navbar.navbar-expand-lg.navbar-dark .dropdown-menu {
+    background: #fff;
+    border: 1px solid rgba(16, 47, 75, .12);
+    border-top: 2px solid #d6a32a;
+    border-radius: 11px;
+    box-shadow: 0 14px 30px rgba(12, 38, 62, .18);
+}
+
+.navbar.navbar-expand-lg.navbar-dark .dropdown-item {
+    color: #18324f;
+    transition: background-color .16s ease, color .16s ease;
+}
+
+.navbar.navbar-expand-lg.navbar-dark .dropdown-item i {
+    color: #b4861e;
+}
+
+.navbar.navbar-expand-lg.navbar-dark .dropdown-item:hover,
+.navbar.navbar-expand-lg.navbar-dark .dropdown-item:focus-visible {
+    color: #102f4b;
+    background: #eef4fa;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .navbar.navbar-expand-lg.navbar-dark .navbar-nav .nav-link,
+    .navbar.navbar-expand-lg.navbar-dark .dropdown-item {
+        transition: none;
+    }
+}
+
 .table-responsive {
     width: 100%;
     overflow-x: auto;

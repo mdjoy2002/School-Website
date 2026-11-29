@@ -14,6 +14,17 @@ from django.contrib.auth import views as auth_views  # Auth views import korlam
 from django.views.static import serve
 from django.urls import re_path
 from sms_management.views import webhook as sms_webhook
+from myteacher.views import student_result_verification_view
+from main_app.admin_panel import (
+    admin_panel_dashboard,
+    admin_panel_login,
+    admin_panel_logout,
+    admin_panel_model_delete,
+    admin_panel_model_form,
+    admin_panel_model_list,
+    upload_permission_edit,
+    upload_permission_list,
+)
 
 # সাইটম্যাপের জন্য প্রয়োজনীয় ইমপোর্ট
 from django.contrib.sitemaps.views import sitemap
@@ -40,8 +51,42 @@ def google_verify(request):
 
 urlpatterns = [
     path('sms/webhook/', sms_webhook, name='httpsms_webhook'),
+    path('published/student-result-online/<str:token>/', student_result_verification_view, name='public_result_card_verify'),
     path('knu2026/sms/', include('sms_management.urls')),
+    path(
+        'knu2026/upload-permission/',
+        admin.site.admin_view(upload_permission_list),
+        name='admin_upload_permission_list',
+    ),
+    path(
+        'knu2026/upload-permission/<int:user_id>/',
+        admin.site.admin_view(upload_permission_edit),
+        name='admin_upload_permission_edit',
+    ),
     path('knu2026/', admin.site.urls),
+    path('admin-panel/login/', admin_panel_login, name='website_admin_login'),
+    path('admin-panel/logout/', admin_panel_logout, name='website_admin_logout'),
+    path('admin-panel/', admin_panel_dashboard, name='website_admin_panel'),
+    path(
+        'admin-panel/<str:app_label>/<str:model_name>/add/',
+        admin_panel_model_form,
+        name='website_admin_model_add',
+    ),
+    path(
+        'admin-panel/<str:app_label>/<str:model_name>/<str:object_id>/change/',
+        admin_panel_model_form,
+        name='website_admin_model_change',
+    ),
+    path(
+        'admin-panel/<str:app_label>/<str:model_name>/<str:object_id>/delete/',
+        admin_panel_model_delete,
+        name='website_admin_model_delete',
+    ),
+    path(
+        'admin-panel/<str:app_label>/<str:model_name>/',
+        admin_panel_model_list,
+        name='website_admin_model_list',
+    ),
     path('', views.home, name='home'), # হোম পেজের রুট
     
     # নোটিশ সেকশন

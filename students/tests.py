@@ -74,6 +74,27 @@ class StudentPortalTests(TestCase):
         self.assertEqual(self.student.user.username, self.student.student_id)
         self.assertTrue(self.student.user.check_password(self.student.generated_password))
 
+    def test_student_profile_has_post_logout_and_ends_the_session(self):
+        self.student.ensure_login_credentials()
+        self.student.refresh_from_db()
+        self.client.force_login(self.student.user)
+        logout_url = reverse('student_logout')
+
+        response = self.client.get(reverse('student_profile', args=[self.student.student_id]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, f'action="{logout_url}"')
+        self.assertContains(response, 'Logout')
+
+        get_response = self.client.get(logout_url)
+        self.assertEqual(get_response.status_code, 405)
+        self.assertIn('_auth_user_id', self.client.session)
+
+        post_response = self.client.post(logout_url)
+
+        self.assertRedirects(post_response, reverse('student_login'))
+        self.assertNotIn('_auth_user_id', self.client.session)
+
     def test_student_id_is_generated_when_blank_and_is_unique(self):
         student_data = {
             'photo': '',

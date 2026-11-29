@@ -68,8 +68,8 @@
                 <div class="ticker-content">
                     {% include 'includes/news_ticker_items.html' %}
                 </div>
-                <div class="ticker-content" aria-hidden="true" inert>
-                    {% include 'includes/news_ticker_items.html' %}
+                <div class="ticker-content" aria-hidden="true">
+                    {% include 'includes/news_ticker_items.html' with ticker_clone=True %}
                 </div>
             </div>
         </div>

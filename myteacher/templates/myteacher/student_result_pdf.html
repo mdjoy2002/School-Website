@@ -3,256 +3,329 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Academic Transcript</title>
+    <title>Academic Result</title>
     <style>
-        @page { size: A4 portrait; margin: 10mm; }
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { font-family: 'Times New Roman', 'Kalpurush', serif; background: #fff; color: #000; font-size: 12px; line-height: 1.35; }
-        
-        /* প্রতিটি রেজাল্ট কার্ডের জন্য পেজ ব্রেক */
-        .pdf-wrapper { 
-            width: 100%; 
-            max-width: 190mm; 
-            margin: 0 auto; 
-            page-break-after: always; 
+        @page { size: A4 portrait; margin: 6mm; }
+        body {
+            margin: 0;
+            color: #141414;
+            background: #fff;
+            font-family: "Times New Roman", serif;
+            font-size: 9pt;
+            line-height: 1.2;
         }
-        
-        .card { 
-            width: 100%; 
-            max-width: 190mm; 
-            margin: 0 auto; 
-            background: white; 
-            position: relative; 
-            border: 1px solid #000; 
-            padding: 1.6rem;
+        .pdf-wrapper {
+            page-break-inside: avoid;
+            page-break-after: always;
         }
-
-        /* শেষ কার্ডের পর যেন বাড়তি পেজ না আসে */
         .pdf-wrapper:last-child { page-break-after: auto; }
-
-        @media print {
-            @page { size: A4 portrait; margin: 5mm; }
-            body { background: #fff !important; margin: 0; padding: 0; }
-            .pdf-wrapper {
-                width: 100%;
-                max-width: 100%;
-                margin: 0;
-                padding: 0;
-                page-break-after: always;
-                page-break-inside: avoid !important;
-                break-inside: avoid-page !important;
-            }
-            .card {
-                padding: 0.5rem !important;
-                border: 1px solid #000 !important;
-                border-radius: 0 !important;
-                page-break-inside: avoid !important;
-                break-inside: avoid-page !important;
-                margin: 0 !important;
-            }
-            .subject-table {
-                font-size: 12px !important;
-                margin-bottom: 0.3rem !important;
-            }
-            .subject-table th, .subject-table td {
-                padding: 3px 2px !important;
-                font-size: 15px !important;
-                height: 22px !important;
-            }
-            .info-table, .summary-table {
-                font-size: 16px !important;
-                margin-bottom: 0.3rem !important;
-            }
-            .info-table td, .summary-table td {
-                padding: 4px 4px !important;
-                font-size: 16px !important;
-            }
-            .signature-row {
-                margin-top: 12px !important;
-            }
+        .tc-sheet {
+            border: 1.5px solid #124734;
+            padding: 4mm;
+            background: #fff;
         }
+        table { border-collapse: collapse; }
+        .tc-head { width: 100%; margin-bottom: 3mm; }
+        .tc-head td { vertical-align: middle; }
+        .photo-cell { width: 27mm; }
+        .student-photo {
+            width: 24mm;
+            height: 31mm;
+            border: 1px solid #2b2b2b;
+            text-align: center;
+            vertical-align: middle;
+        }
+        .student-photo img { width: 22mm; height: 29mm; }
+        .photo-placeholder { padding-top: 12mm; color: #888; font-size: 8pt; }
+        .school-cell { text-align: center; }
+        .school-logo { width: 13mm; height: 13mm; }
+        .school-name {
+            margin: 1mm 0;
+            color: #124734;
+            font-size: 17pt;
+            line-height: 1.1;
+        }
+        .school-address { margin: 1mm 0; font-size: 9pt; font-weight: bold; }
+        .school-code { margin: 1mm 0 0; font-size: 8.5pt; }
+        .scale-cell { width: 43mm; }
+        .scale { width: 100%; font-size: 7.5pt; }
+        .scale th, .scale td {
+            border: 0.6px solid #2b2b2b;
+            padding: 1mm .6mm;
+            text-align: center;
+        }
+        .scale th { background: #124734; color: #fff; }
+        .scale .failing-grade { color: #b3261e; font-weight: bold; }
+        .tc-band {
+            width: 100%;
+            margin: 2mm 0 3mm;
+            border-top: 1.3px solid #124734;
+            border-bottom: 1.3px solid #124734;
+        }
+        .tc-band td { padding: 2mm 1mm; font-size: 9pt; font-weight: bold; }
+        .tc-band .exam { width: 25%; }
+        .tc-band .title {
+            width: 50%;
+            color: #124734;
+            text-align: center;
+            font-size: 15pt;
+            letter-spacing: 1px;
+        }
+        .tc-band .session { width: 25%; text-align: right; }
+        .tc-info { width: 100%; margin-bottom: 3mm; }
+        .tc-info td {
+            border: .7px solid #2b2b2b;
+            padding: 1.2mm 1.5mm;
+            background: #fff;
+        }
+        .tc-info .label {
+            width: 16%;
+            color: #124734;
+            background: #e8efea;
+            font-weight: bold;
+            white-space: nowrap;
+        }
+        .tc-info .value { width: 34%; font-weight: bold; }
+        .tc-marks {
+            width: 100%;
+            table-layout: fixed;
+            font-size: 8pt;
+        }
+        .tc-marks th, .tc-marks td {
+            border: .7px solid #2b2b2b;
+            padding: 1.1mm .5mm;
+            text-align: center;
+            vertical-align: middle;
+        }
+        .tc-marks thead th {
+            color: #fff;
+            background: #124734;
+            font-weight: bold;
+        }
+        .tc-marks thead tr.sub th { background: #1f6a4f; }
+        .tc-marks tbody tr:nth-child(even) td { background: #f6f9f7; }
+        .tc-marks td.subject { text-align: left; font-weight: bold; }
+        .tc-marks td.result { color: #124734; background: #e8efea; font-weight: bold; }
+        .tc-marks tr.failing-row td { color: #b3261e; font-weight: bold; }
+        .tc-marks.compact th, .tc-marks.compact td {
+            padding: .8mm .4mm;
+            font-size: 7.2pt;
+        }
+        .tc-strip { width: 100%; margin-top: 3mm; table-layout: fixed; }
+        .tc-strip td {
+            width: 16.66%;
+            border: .8px solid #124734;
+            padding: 1.5mm .7mm;
+            text-align: center;
+            vertical-align: top;
+        }
+        .tc-strip .label { display: block; color: #444; font-size: 7pt; }
+        .tc-strip .value { display: block; margin-top: .8mm; color: #124734; font-size: 12pt; font-weight: bold; }
+        .tc-strip .value.fail { color: #b3261e; }
+        .tc-lower { width: 100%; margin-top: 3mm; }
+        .tc-comment { vertical-align: top; }
+        .tc-comment-box {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        .tc-comment-box td {
+            padding: 2mm 3mm;
+            border: .8px solid #2b2b2b;
+            vertical-align: top;
+        }
+        .tc-comment-title { color: #124734; font-size: 9pt; font-weight: bold; }
+        .tc-comment p { margin: 1mm 0; font-size: 8.5pt; font-style: italic; }
+        .tc-qr {
+            width: 34mm;
+            padding: 1.5mm;
+            border: .8px solid #2b2b2b;
+            text-align: center;
+            vertical-align: middle;
+        }
+        .tc-qr-note { margin: 1mm 0 0; font-size: 7pt; }
+        .tc-sign { width: 100%; margin-top: 4mm; }
+        .tc-sign td { width: 50%; padding: 0 12mm; text-align: center; vertical-align: bottom; }
+        .signature-space { height: 13mm; }
+        .signature-image { width: 30mm; height: 11mm; }
+        .signature-line { border-top: 1px solid #141414; padding-top: 1mm; font-weight: bold; }
+        .tc-foot { width: 100%; margin-top: 3mm; border-top: 1px solid #124734; }
+        .tc-foot td { width: 50%; padding-top: 1.5mm; color: #444; font-size: 7pt; }
+        .tc-foot .designer { text-align: right; }
     </style>
-    <link rel="stylesheet" href="{% static 'css/global-fonts.css' %}">
 </head>
 <body>
-
 {% for result_data in results %}
-    <div class="pdf-wrapper">
-        <div class="card">
-            <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); opacity: 0.09; z-index: 0; pointer-events: none;">
-                <img src="/static/images/logo.png" style="width: 400px; height: 400px; object-fit: contain;">
-            </div>
-
-            <div style="position: relative; z-index: 1;">
-                
-                <div style="display: flex; flex-wrap: wrap; gap: 1rem; margin-bottom: 1rem; border-bottom: 2px solid #000; padding-bottom: 1rem; align-items: center;">
-                    <div style="width: 90px; height: 110px; border: 1px solid #000; flex-shrink: 0; overflow: hidden;">
+<div class="pdf-wrapper">
+    <div class="tc-sheet">
+        <table class="tc-head">
+            <tr>
+                <td class="photo-cell">
+                    <div class="student-photo">
                         {% if result_data.student.photo %}
-                            <img src="{{ result_data.student.photo.url }}" style="width: 100%; height: 100%; object-fit: cover;">
+                            <img src="{{ result_data.student.photo.url }}" alt="Student photo">
                         {% else %}
-                            <div style="padding: 45px 10px; text-align: center; font-size: 12px; color: #999;">Photo</div>
+                            <div class="photo-placeholder">Photo</div>
                         {% endif %}
                     </div>
-
-                    <div style="flex: 1; text-align: center;">
-                        <img src="/static/images/logo.png" style="width: 50px; height: 50px; margin-bottom: 5px; display: block; margin-left: auto; margin-right: auto;" alt="Logo">
-                        <h2 style="margin: 0; font-size: 22px; font-weight: bold;">Khandaker Naser Uddin High School</h2>
-                        <p style="margin: 2px 0; font-size: 13px; font-weight: 700;">Boyra, Khulna | EIIN: 117407</p>
-                        <div style="margin-top: 5px;">
-                            <h3 style="margin: 0; font-size: 16px; text-decoration: underline;">ACADEMIC TRANSCRIPT</h3>
-                            <p style="margin: 3px 0; font-size: 12px; font-weight: 700;"><strong>Exam:</strong> {{ selected_exam }} | <strong>Session:</strong> {{ selected_year }}</p>
-                        </div>
-                    </div>
-
-                    <table style="font-size: 10px; border-collapse: collapse; margin-left: auto; flex-shrink: 0;">
-                        <tr><th style="border: 1px solid #000; padding: 2px;">Mark</th><th style="border: 1px solid #000; padding: 2px;">Grade</th><th style="border: 1px solid #000; padding: 2px;">GPA</th></tr>
-                        <tr><td style="border: 1px solid #000; padding: 2px; text-align: center;">80-100</td><td style="border: 1px solid #000; padding: 2px; text-align: center;">A+</td><td style="border: 1px solid #000; padding: 2px; text-align: center;">5.00</td></tr>
-                        <tr><td style="border: 1px solid #000; padding: 2px; text-align: center;">70-79</td><td style="border: 1px solid #000; padding: 2px; text-align: center;">A</td><td style="border: 1px solid #000; padding: 2px; text-align: center;">4.00</td></tr>
-                        <tr><td style="border: 1px solid #000; padding: 2px; text-align: center;">60-69</td><td style="border: 1px solid #000; padding: 2px; text-align: center;">A-</td><td style="border: 1px solid #000; padding: 2px; text-align: center;">3.50</td></tr>
-                        <tr><td style="border: 1px solid #000; padding: 2px; text-align: center;">50-59</td><td style="border: 1px solid #000; padding: 2px; text-align: center;">B</td><td style="border: 1px solid #000; padding: 2px; text-align: center;">3.00</td></tr>
-                        <tr><td style="border: 1px solid #000; padding: 2px; text-align: center;">40-49</td><td style="border: 1px solid #000; padding: 2px; text-align: center;">C</td><td style="border: 1px solid #000; padding: 2px; text-align: center;">2.00</td></tr>
-                        <tr><td style="border: 1px solid #000; padding: 2px; text-align: center;">33-39</td><td style="border: 1px solid #000; padding: 2px; text-align: center;">D</td><td style="border: 1px solid #000; padding: 2px; text-align: center;">1.00</td></tr>
-                        <tr><td style="border: 1px solid #000; padding: 2px; text-align: center;">0-32</td><td style="border: 1px solid #000; padding: 2px; text-align: center;">F</td><td style="border: 1px solid #000; padding: 2px; text-align: center;">0.00</td></tr>
+                </td>
+                <td class="school-cell">
+                    <img class="school-logo" src="{% static 'images/logo.png' %}" alt="School logo">
+                    <h1 class="school-name">Khondoker Naser Uddin High School</h1>
+                    <p class="school-address">Hazi Foyez Uddin Cross Road Boyra, GPO-9000, Khulna</p>
+                    <p class="school-code">EIIN: 117407 &nbsp;|&nbsp; School Code: 3574</p>
+                </td>
+                <td class="scale-cell">
+                    <table class="scale">
+                        <tr><th>Mark</th><th>Grade</th><th>GPA</th></tr>
+                        <tr><td>80-100</td><td>A+</td><td>5.00</td></tr>
+                        <tr><td>70-79</td><td>A</td><td>4.00</td></tr>
+                        <tr><td>60-69</td><td>A-</td><td>3.50</td></tr>
+                        <tr><td>50-59</td><td>B</td><td>3.00</td></tr>
+                        <tr><td>40-49</td><td>C</td><td>2.00</td></tr>
+                        <tr><td>33-39</td><td>D</td><td>1.00</td></tr>
+                        <tr><td>0-32</td><td class="failing-grade">F</td><td>0.00</td></tr>
                     </table>
-                </div>
+                </td>
+            </tr>
+        </table>
 
-                <table style="width: 100%; border-collapse: collapse; margin-bottom: 0.85rem; font-size: 12px;">
-                    <tr>
-                        <td style="padding: 3px; border: 1px solid #000; font-size: 11px; font-weight: bold; width: 12%;">Name:</td>
-                        <td style="padding: 3px; border: 1px solid #000; font-size: 11px; width: 38%;">{{ result_data.student.full_name }}</td>
-                        <td style="padding: 3px; border: 1px solid #000; font-size: 11px; font-weight: bold; width: 12%;">Class:</td>
-                        <td style="padding: 3px; border: 1px solid #000; font-size: 11px; width: 38%;">Class {{ result_data.student.current_class }}</td>
-                    </tr>
-                    <tr>
-                        <td style="padding: 3px; border: 1px solid #000; font-size: 11px; font-weight: bold;">Father:</td>
-                        <td style="padding: 3px; border: 1px solid #000; font-size: 11px;">{{ result_data.student.father_name }}</td>
-                        <td style="padding: 3px; border: 1px solid #000; font-size: 11px; font-weight: bold;">Group:</td>
-                        <td style="padding: 3px; border: 1px solid #000; font-size: 11px;">{{ result_data.student.group|default:'N/A' }}</td>
-                    </tr>
-                    <tr>
-                        <td style="padding: 3px; border: 1px solid #000; font-size: 11px; font-weight: bold;">Mother:</td>
-                        <td style="padding: 3px; border: 1px solid #000; font-size: 11px;">{{ result_data.student.mother_name }}</td>
-                        <td style="padding: 3px; border: 1px solid #000; font-size: 11px; font-weight: bold;">Roll:</td>
-                        <td style="padding: 3px; border: 1px solid #000; font-size: 11px;">{{ result_data.student.class_roll }}</td>
-                    </tr>
-                    <tr>
-                        <td style="padding: 3px; border: 1px solid #000; font-size: 11px; font-weight: bold;">Student ID:</td>
-                        <td style="padding: 3px; border: 1px solid #000; font-size: 11px;">{{ result_data.student.student_id }}</td>
-                        <td style="padding: 3px; border: 1px solid #000; font-size: 11px; font-weight: bold;">Shift:</td>
-                        <td style="padding: 3px; border: 1px solid #000; font-size: 11px;">{{ result_data.student.shift }}</td>
-                    </tr>
-                </table>
+        <table class="tc-band">
+            <tr>
+                <td class="exam">Exam: {{ selected_exam }}</td>
+                <td class="title">ACADEMIC TRANSCRIPT</td>
+                <td class="session">Session: {{ exam_year }}</td>
+            </tr>
+        </table>
 
-                <table class="subject-table" style="width: 100%; border-collapse: collapse; table-layout: fixed; margin-bottom: 0.85rem; font-size: 12px; border: 1px solid #000;">
-                    <colgroup>
-                        <col style="width: 10%;">
-                        <col style="width: 24%;">
-                        <col style="width: 8%;">
-                        <col style="width: 7%;">
-                        <col style="width: 7%;">
-                        <col style="width: 7%;">
-                        <col style="width: 7%;">
-                        <col style="width: 10%;">
-                        <col style="width: 10%;">
-                        <col style="width: 10%;">
-                    </colgroup>
-                    <thead>
-                        <tr style="background: #f2f2f2;">
-                            <th rowspan="2" style="border: 1px solid #000; padding: 4px; text-align: center; vertical-align: middle; height: 32px; font-size: 12px;">Subject Code</th>
-                            <th rowspan="2" style="border: 1px solid #000; padding: 4px; text-align: center; vertical-align: middle; height: 32px; font-size: 12px;">Subject</th>
-                            <th rowspan="2" style="border: 1px solid #000; padding: 4px; text-align: center; vertical-align: middle; height: 32px; font-size: 12px;">Full</th>
-                            <th colspan="4" style="border: 1px solid #000; padding: 4px; text-align: center; vertical-align: middle; height: 32px; font-size: 12px;">Obtained Marks</th>
-                            <th rowspan="2" style="border: 1px solid #000; padding: 4px; text-align: center; vertical-align: middle; height: 32px; font-size: 12px;">Total</th>
-                            <th rowspan="2" style="border: 1px solid #000; padding: 4px; text-align: center; vertical-align: middle; height: 32px; font-size: 12px;">GPA</th>
-                            <th rowspan="2" style="border: 1px solid #000; padding: 4px; text-align: center; vertical-align: middle; height: 32px; font-size: 12px;">Grade</th>
-                        </tr>
-                        <tr style="background: #f2f2f2;">
-                            <th style="border: 1px solid #000; padding: 4px; text-align: center; vertical-align: middle; height: 30px; font-size: 12px;">CQ</th>
-                            <th style="border: 1px solid #000; padding: 4px; text-align: center; vertical-align: middle; height: 30px; font-size: 12px;">MCQ</th>
-                            <th style="border: 1px solid #000; padding: 4px; text-align: center; vertical-align: middle; height: 30px; font-size: 12px;">Prac</th>
-                            <th style="border: 1px solid #000; padding: 4px; text-align: center; vertical-align: middle; height: 30px; font-size: 12px;">CA</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for mark in result_data.marks %}
-                        <tr{% if not mark.optional %}{% if mark.grade == 'F' or mark.combined_grade == 'F' %} style="color:#b91c1c; font-weight: 600;"{% endif %}{% endif %}>
-                            <td style="border: 1px solid #000; padding: 4px; text-align: center; vertical-align: middle; height: 30px; font-size: 12px;">
-                                {{ mark.subject_code|default:'-' }}
+        <table class="tc-info">
+            <tr>
+                <td class="label">Name</td><td class="value">{{ result_data.student.full_name }}</td>
+                <td class="label">Class</td><td class="value">Class {{ result_data.student.current_class }}</td>
+            </tr>
+            <tr>
+                <td class="label">Father</td><td class="value">{{ result_data.student.father_name }}</td>
+                <td class="label">Group</td><td class="value">{{ result_data.student.group|default:'N/A' }}</td>
+            </tr>
+            <tr>
+                <td class="label">Mother</td><td class="value">{{ result_data.student.mother_name }}</td>
+                <td class="label">Roll</td><td class="value">{{ result_data.student.class_roll }}</td>
+            </tr>
+            <tr>
+                <td class="label">Student ID</td><td class="value">{{ result_data.student.student_id }}</td>
+                <td class="label">Shift</td><td class="value">{{ result_data.student.shift }}</td>
+            </tr>
+            <tr>
+                <td class="label">Religion</td><td class="value" colspan="3">{{ result_data.student.religion|default:'N/A' }}</td>
+            </tr>
+        </table>
+
+        <table class="tc-marks{% if result_data.marks|length > 12 %} compact{% endif %}">
+            <colgroup>
+                <col style="width:9%"><col style="width:25%"><col style="width:8%">
+                <col style="width:7%"><col style="width:7%"><col style="width:7%"><col style="width:7%">
+                <col style="width:10%"><col style="width:10%"><col style="width:10%">
+            </colgroup>
+            <thead>
+                <tr>
+                    <th rowspan="2">Code</th>
+                    <th rowspan="2">Subject</th>
+                    <th rowspan="2">Full Marks</th>
+                    <th colspan="4">Obtained Marks</th>
+                    <th rowspan="2">Total</th>
+                    <th rowspan="2">GPA</th>
+                    <th rowspan="2">Grade</th>
+                </tr>
+                <tr class="sub"><th>CQ</th><th>MCQ</th><th>Prac</th><th>CA</th></tr>
+            </thead>
+            <tbody>
+                {% for mark in result_data.marks %}
+                <tr{% if not mark.optional %}{% if mark.grade == 'F' or mark.combined_grade == 'F' %} class="failing-row"{% endif %}{% endif %}>
+                    <td>{{ mark.subject_code|default:'-' }}</td>
+                    <td class="subject">{{ mark.subject_name }}{% if mark.optional %} (Optional){% endif %}</td>
+                    <td>{{ mark.full_mark|floatformat:0 }}</td>
+                    <td>{{ mark.subjective_mark|floatformat:0 }}</td>
+                    <td>{{ mark.objective_mark|floatformat:0 }}</td>
+                    <td>{{ mark.practical_mark|floatformat:0 }}</td>
+                    <td>{{ mark.class_test_mark|floatformat:0 }}</td>
+                    {% if mark.show_combined %}
+                        <td class="result" rowspan="{{ mark.group_rowspan }}">{{ mark.combined_total_mark|default:mark.total_mark|floatformat:0 }}</td>
+                        <td class="result" rowspan="{{ mark.group_rowspan }}">{{ mark.combined_gpa|default:mark.gpa }}</td>
+                        <td class="result" rowspan="{{ mark.group_rowspan }}">{{ mark.combined_grade|default:mark.grade }}</td>
+                    {% else %}
+                        <td></td><td></td><td></td>
+                    {% endif %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        <table class="tc-strip">
+            <tr>
+                <td><span class="label">Total Mark</span><span class="value">{{ result_data.total_possible_marks|floatformat:0 }}</span></td>
+                <td><span class="label">Total Obtained</span><span class="value">{{ result_data.total_marks|floatformat:0 }}</span></td>
+                <td><span class="label">Total GPA</span><span class="value">{{ result_data.overall_gpa }}</span></td>
+                <td><span class="label">Final Grade</span><span class="value{% if result_data.result_status == 'Fail' %} fail{% endif %}">{{ result_data.overall_grade }}</span></td>
+                <td><span class="label">Position</span><span class="value">{{ result_data.position_display|default:'-' }}</span></td>
+                <td><span class="label">Highest Total in Class</span><span class="value">{{ result_data.highest_total_mark_in_class|floatformat:0 }}</span></td>
+            </tr>
+        </table>
+
+        <table class="tc-lower">
+            <tr>
+                <td class="tc-comment">
+                    <table class="tc-comment-box">
+                        <tr>
+                            <td>
+                                <span class="tc-comment-title">Comments</span>
+                                {% if result_data.overall_grade == 'A+' %}
+                                    <p>A+ (80-100): Excellent! Keep up the brilliant work.</p>
+                                {% elif result_data.overall_grade == 'A' %}
+                                    <p>A (70-79): Very good! You are doing a great job.</p>
+                                {% elif result_data.overall_grade == 'A-' %}
+                                    <p>A- (60-69): Good progress! Keep striving for more.</p>
+                                {% elif result_data.overall_grade == 'B' %}
+                                    <p>B (50-59): Satisfactory! Try to focus more on your studies.</p>
+                                {% elif result_data.overall_grade == 'C' %}
+                                    <p>C (40-49): Needs improvement. Work harder to achieve better results.</p>
+                                {% elif result_data.overall_grade == 'D' %}
+                                    <p>D (33-39): Try harder! You have the potential to do better.</p>
+                                {% elif result_data.overall_grade == 'F' %}
+                                    <p>F (0-32): Failure! Do not lose hope; dedicate more time to your studies.</p>
+                                {% endif %}
                             </td>
-                            <td style="border: 1px solid #000; padding: 4px; font-weight: bold; vertical-align: middle; height: 30px; font-size: 12px;">
-                                {{ mark.subject_name }}{% if mark.optional %} (Optional){% endif %}
-                            </td>
-                            <td style="border: 1px solid #000; padding: 4px; text-align: center; vertical-align: middle; height: 30px; font-size: 12px;">{{ mark.full_mark|floatformat:0 }}</td>
-                            <td style="border: 1px solid #000; padding: 4px; text-align: center; vertical-align: middle; height: 30px; font-size: 12px;">{{ mark.subjective_mark|floatformat:0 }}</td>
-                            <td style="border: 1px solid #000; padding: 4px; text-align: center; vertical-align: middle; height: 30px; font-size: 12px;">{{ mark.objective_mark|floatformat:0 }}</td>
-                            <td style="border: 1px solid #000; padding: 4px; text-align: center; vertical-align: middle; height: 30px; font-size: 12px;">{{ mark.practical_mark|floatformat:0 }}</td>
-                            <td style="border: 1px solid #000; padding: 4px; text-align: center; vertical-align: middle; height: 30px; font-size: 12px;">{{ mark.class_test_mark|floatformat:0 }}</td>
-                            {% if mark.show_combined %}
-                                <td rowspan="{{ mark.group_rowspan }}" style="border: 1px solid #000; padding: 4px; text-align: center; vertical-align: middle; height: 30px; font-size: 12px;"><strong>{{ mark.combined_total_mark|default:mark.total_mark|floatformat:0 }}</strong></td>
-                                <td rowspan="{{ mark.group_rowspan }}" style="border: 1px solid #000; padding: 4px; text-align: center; vertical-align: middle; height: 30px; font-size: 12px;">{{ mark.combined_gpa|default:mark.gpa }}</td>
-                                <td rowspan="{{ mark.group_rowspan }}" style="border: 1px solid #000; padding: 4px; text-align: center; vertical-align: middle; height: 30px; font-size: 12px; font-weight: bold;">{{ mark.combined_grade|default:mark.grade }}</td>
-                            {% else %}
-                                <td style="border: 1px solid #000; vertical-align: middle; height: 30px;"></td><td style="border: 1px solid #000; vertical-align: middle; height: 30px;"></td><td style="border: 1px solid #000; vertical-align: middle; height: 30px;"></td>
-                            {% endif %}
                         </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-
-                <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem; margin-top: 0.5rem; align-items: flex-start;">
-                    <table class="summary-table" style="width: 48%; min-width: 180px; border-collapse: collapse; font-size: 13px;">
-                        <tr><td style="border: 1px solid #000; padding: 5px; font-size: 13px; font-weight: bold;">Total Mark:</td><td style="border: 1px solid #000; padding: 5px; font-size: 13px;">{{ result_data.total_possible_marks|floatformat:0 }}</td></tr>
-                        <tr><td style="border: 1px solid #000; padding: 5px; font-size: 13px; font-weight: bold;">Total Obtained:</td><td style="border: 1px solid #000; padding: 5px; font-size: 13px;">{{ result_data.total_marks|floatformat:0 }}</td></tr>
-                        <tr><td style="border: 1px solid #000; padding: 5px; font-size: 13px; font-weight: bold;">Total GPA:</td><td style="border: 1px solid #000; padding: 5px; font-size: 13px;">{{ result_data.overall_gpa }}</td></tr>
-                        <tr><td style="border: 1px solid #000; padding: 5px; font-size: 13px; font-weight: bold;">Final Grade:</td><td style="border: 1px solid #000; padding: 5px; font-size: 13px;"><strong{% if result_data.overall_grade == 'F' %} style="color:#b91c1c;"{% endif %}>{{ result_data.overall_grade }}</strong></td></tr>
-                        <tr><td style="border: 1px solid #000; padding: 5px; font-size: 13px; font-weight: bold;">Position:</td><td style="border: 1px solid #000; padding: 5px; font-size: 13px;">{{ result_data.position_display|default:'-' }}</td></tr>
-                        <tr><td style="border: 1px solid #000; padding: 5px; font-size: 13px; font-weight: bold;">Highest Total in Class:</td><td style="border: 1px solid #000; padding: 5px; font-size: 13px;">{{ result_data.highest_total_mark_in_class|floatformat:0 }}</td></tr>
                     </table>
-                    <div style="flex: 1; border: 1px solid #000; padding: 6px; font-size: 12px;">
-                        <strong style="font-size: 15px;">Comments:</strong>
-                        <div style="margin-top:4px;">
-                            {% if result_data.overall_grade == 'A+' %}
-                                <p style="margin:0; font-size:16px;"><strong>A+ (80-100):</strong> Excellent! Keep up the brilliant work.</p>
-                            {% elif result_data.overall_grade == 'A' %}
-                                <p style="margin:0; font-size:16px;"><strong>A (70-79):</strong> Very good! You are doing a great job.</p>
-                            {% elif result_data.overall_grade == 'A-' %}
-                                <p style="margin:0; font-size:16px;"><strong>A- (60-69):</strong> Good progress! Keep striving for more.</p>
-                            {% elif result_data.overall_grade == 'B' %}
-                                <p style="margin:0; font-size:16px;"><strong>B (50-59):</strong> Satisfactory! Try to focus more on your studies.</p>
-                            {% elif result_data.overall_grade == 'C' %}
-                                <p style="margin:0; font-size:16px;"><strong>C (40-49):</strong> Needs improvement. Work harder to achieve better results.</p>
-                            {% elif result_data.overall_grade == 'D' %}
-                                <p style="margin:0; font-size:16px;"><strong>D (33-39):</strong> Try harder! You have the potential to do better.</p>
-                            {% elif result_data.overall_grade == 'F' %}
-                                <p style="margin:0; font-size:16px;"><strong>F (0-32):</strong> Failure! Do not lose hope; dedicate more time to your studies.</p>
-                            {% endif %}
-                        </div>
-                    </div>
-                </div>
+                </td>
+                <td class="tc-qr">
+                    <pdf:barcode type="qr" value="{{ result_data.verification_url }}" barwidth="23mm" barheight="23mm" />
+                    <p class="tc-qr-note">Scan to verify &middot; ID: {{ result_data.student.student_id }}</p>
+                </td>
+            </tr>
+        </table>
 
-                <div class="signature-row" style="display: flex; justify-content: space-between; align-items: flex-end; margin-top: 60px;">
-                    <div style="width: 160px; text-align: center;">
-                        <div style="border-top: 1.5px solid #000; width: 100%; margin-bottom: 5px;"></div>
-                        <div style="font-weight: bold; font-size: 11px;">Class Teacher</div>
+        <table class="tc-sign">
+            <tr>
+                <td>
+                    <div class="signature-space">&nbsp;</div>
+                    <div class="signature-line">Class Teacher</div>
+                </td>
+                <td>
+                    <div class="signature-space">
+                        <img class="signature-image" src="{% static 'images/sign.png' %}" alt="Headmaster signature">
                     </div>
-                    <div style="width: 160px; text-align: center;">
-                        <img src="/static/images/sign.png" alt="Signature" style="width: 100%; max-width: 120px; height: auto; display: block; margin: 0 auto 5px;">
-                        <div style="border-top: 1.5px solid #000; width: 100%; margin-bottom: 5px;"></div>
-                        <div style="font-weight: bold; font-size: 11px;">Head Teacher</div>
-                    </div>
-                </div>
+                    <div class="signature-line">Headmaster</div>
+                </td>
+            </tr>
+        </table>
 
-                <div style="margin-top: 12px; padding-top: 6px; border-top: 1px dotted #999; text-align: center; font-size: 11px; line-height: 1.3; color: #555;">
-                    <div style="margin-bottom: 2px;">
-                        <span style="color: #333; font-weight: 600;">Website:</span>
-                        <a href="https://knuhighschool.pythonanywhere.com/" style="color: #0066cc; text-decoration: none; font-weight: 500;">https://knuhighschool.pythonanywhere.com/</a>
-                    </div>
-                    <div>Designed by: Md. Imtiaz Sarder</div>
-                </div>
-            </div>
-        </div>
+        <table class="tc-foot">
+            <tr>
+                <td>Website: knuhighschool.pythonanywhere.com</td>
+                <td class="designer">Designed by: Md. Imtiaz Sarder</td>
+            </tr>
+        </table>
     </div>
+</div>
 {% endfor %}
-
 </body>
 </html>

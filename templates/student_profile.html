@@ -74,6 +74,7 @@
         .portal-header img { height: 58px; filter: drop-shadow(0 2px 6px rgba(0,0,0,0.15)); }
         .portal-header .title-text { font-size: 1.4rem; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 0; }
         .portal-header small { color: #ffd700; font-size: 1.05rem; font-weight: 600; text-shadow: 0 1px 2px rgba(0,0,0,0.2); }
+        .portal-header-actions { display: flex; align-items: center; justify-content: flex-end; gap: .6rem; flex-wrap: wrap; }
 
         .theme-toggle-btn {
             background: rgba(255, 255, 255, 0.15);
@@ -227,10 +228,16 @@
             <small class="bangla-text">খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়</small>
         </div>
     </div>
-    <div>
+    <div class="portal-header-actions">
         <button type="button" class="theme-toggle-btn" id="themeToggleBtn" onclick="toggleTheme()">
             <span id="themeIcon">🌙</span> <span id="themeText" class="english-text">Dark Mode</span>
         </button>
+        {% if is_student_account %}
+        <form method="post" action="{% url 'student_logout' %}" class="m-0">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-outline-light rounded-pill fw-semibold">Logout</button>
+        </form>
+        {% endif %}
     </div>
 </div>
 <div class="container-fluid py-3 py-md-4 px-3 px-md-4">

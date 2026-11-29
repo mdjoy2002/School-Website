@@ -5,6 +5,7 @@ from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
 from django.db import models
 from django.shortcuts import redirect, render
+from django.views.decorators.http import require_POST
 
 from .models import Student, StudentPromotionHistory, StudentTicker, StudentResultPublication
 from django.shortcuts import get_object_or_404
@@ -45,6 +46,7 @@ def student_login(request):
     return render(request, 'student_login.html')
 
 
+@require_POST
 def student_logout(request):
     logout(request)
     return redirect('student_login')
@@ -117,6 +119,7 @@ def student_profile(request, student_id):
     user = request.user
     allowed = False
     can_view_sensitive = False
+    is_student_account = False
     if user.is_authenticated:
         # Allow only the student themself or superuser to view full profile
         if user.is_superuser:
@@ -125,6 +128,7 @@ def student_profile(request, student_id):
         elif hasattr(user, 'student_profile') and user.student_profile == student:
             allowed = True
             can_view_sensitive = True
+            is_student_account = True
 
     if not allowed:
         return HttpResponseForbidden("You are not authorized to view this student's profile.")
@@ -229,6 +233,7 @@ def student_profile(request, student_id):
     return render(request, 'student_profile.html', {
         'student': student,
         'can_view_sensitive': can_view_sensitive,
+        'is_student_account': is_student_account,
         'prev_student_id': prev_student_id,
         'next_student_id': next_student_id,
         'result_cards': grouped_results,

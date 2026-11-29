@@ -1,0 +1,88 @@
+{% extends "admin/base_site.html" %}
+
+{% block title %}Upload permission | {{ site_title }}{% endblock %}
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+    <a href="{% url 'admin:index' %}">Home</a>
+    &rsaquo; <a href="{% url 'admin_upload_permission_list' %}">Upload permission</a>
+    &rsaquo; {{ display_name }}
+</div>
+{% endblock %}
+
+{% block extrastyle %}
+{{ block.super }}
+<style>
+    .upload-permission-person { margin-bottom:16px; }
+    .upload-permission-person th { width:180px; }
+    .upload-permission-grid { width:100%; }
+    .upload-permission-grid th, .upload-permission-grid td { vertical-align:middle; }
+    .upload-permission-grid td { text-align:center; }
+    .upload-permission-grid input { margin:0; }
+    .upload-permission-actions { display:flex; justify-content:space-between; gap:10px; margin-top:16px; }
+    .upload-permission-notice { margin:12px 0; padding:10px 12px; border-left:4px solid #e0a000; background:#fff8e5; }
+    .upload-permission-inherited { display:block; color:#666; font-size:11px; }
+    @media (max-width: 700px) {
+        .upload-permission-grid { display:block; overflow-x:auto; }
+        .upload-permission-actions { flex-wrap:wrap; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div id="content-main">
+    <div class="module upload-permission-person">
+        <h2>{{ display_name }}</h2>
+        <table>
+            <tbody>
+                <tr><th>Username</th><td>{{ target_user.username }}</td></tr>
+                {% if target_user.email %}<tr><th>Email</th><td>{{ target_user.email }}</td></tr>{% endif %}
+                {% if teacher %}<tr><th>Teacher ID</th><td>{{ teacher.teacher_id }}</td></tr>{% endif %}
+            </tbody>
+        </table>
+    </div>
+
+    <p>নিচে website upload section-এর view, upload ও edit permission এবং শিক্ষার্থী যোগের permission দেওয়া যাবে। শিক্ষার্থী section থেকে শুধু নতুন শিক্ষার্থী যোগ করা যাবে; delete permission এখানে দেওয়া হয় না।</p>
+    {% if has_inherited_delete_permissions %}
+    <p class="upload-permission-notice">এই account-এর কোনো group থেকে delete permission পাওয়া আছে; group permission আলাদা করে পরিবর্তন করতে হবে।</p>
+    {% endif %}
+
+    <form method="post">
+        {% csrf_token %}
+        {% for section in sections %}
+        <div class="module">
+            <h2>{{ section.label }}</h2>
+            <table class="upload-permission-grid">
+                <thead>
+                    <tr>
+                        <th scope="col">Permission section</th>
+                        <th scope="col">দেখতে</th>
+                        <th scope="col">Upload / যোগ</th>
+                        <th scope="col">Edit</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for model in section.models %}
+                    <tr>
+                        <th scope="row">{{ model.label }}</th>
+                        {% for permission in model.permissions %}
+                        <td>
+                            <label>
+                                <input type="checkbox" name="permissions" value="{{ permission.id }}" {% if permission.checked %}checked{% endif %} {% if not permission.enabled or permission.group_granted %}disabled{% endif %}>
+                                {% if permission.group_granted %}<span class="upload-permission-inherited">Group permission</span>{% endif %}
+                            </label>
+                        </td>
+                        {% endfor %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endfor %}
+
+        <div class="upload-permission-actions">
+            <a href="{% url 'admin_upload_permission_list' %}" class="button">Back to people</a>
+            <input type="submit" value="Save upload permissions" class="default">
+        </div>
+    </form>
+</div>
+{% endblock %}

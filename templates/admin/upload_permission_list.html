@@ -1,0 +1,80 @@
+{% extends "admin/base_site.html" %}
+
+{% block title %}Upload permission | {{ site_title }}{% endblock %}
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+    <a href="{% url 'admin:index' %}">Home</a>
+    &rsaquo; Upload permission
+</div>
+{% endblock %}
+
+{% block extrastyle %}
+{{ block.super }}
+<style>
+    .upload-permission-search { display:flex; gap:8px; margin:0 0 16px; }
+    .upload-permission-search input { width:min(100%, 360px); }
+    .upload-permission-table { width:100%; }
+    .upload-permission-table td, .upload-permission-table th { vertical-align:top; }
+    .upload-permission-badges { display:flex; flex-wrap:wrap; gap:5px; max-width:540px; }
+    .upload-permission-badge { display:inline-block; padding:3px 7px; border-radius:12px; color:#245b3a; background:#e8f4eb; font-size:11px; }
+    .upload-permission-empty { color:#666; }
+    @media (max-width: 700px) {
+        .upload-permission-search { flex-wrap:wrap; }
+        .upload-permission-table { display:block; overflow-x:auto; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div id="content-main">
+    <p>শুধু নোটিশ, ছবি ও ওয়েবসাইটের PDF upload/edit permission এখানে নির্ধারণ করুন। প্রতিটি ব্যক্তির পাশে বর্তমানে অনুমোদিত section দেখা যাবে।</p>
+    <form method="get" class="upload-permission-search">
+        <input type="search" name="q" value="{{ search_query }}" placeholder="নাম, username, email বা পদবি দিয়ে খুঁজুন" aria-label="Search staff and teachers">
+        <button type="submit" class="button">Search</button>
+    </form>
+
+    <div class="module">
+        <table class="upload-permission-table">
+            <thead>
+                <tr>
+                    <th scope="col">Person</th>
+                    <th scope="col">Username</th>
+                    <th scope="col">Upload permissions</th>
+                    <th scope="col">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in user_rows %}
+                <tr>
+                    <th scope="row">
+                        {{ row.display_name }}
+                        {% if row.teacher_name %}<br><small>{{ row.teacher_name }} · {{ row.designation }}</small>{% endif %}
+                    </th>
+                    <td>{{ row.user.username }}</td>
+                    <td>
+                        {% if row.upload_sections %}
+                        <div class="upload-permission-badges">
+                            {% for section in row.upload_sections %}<span class="upload-permission-badge">{{ section }}</span>{% endfor %}
+                        </div>
+                        {% else %}
+                        <span class="upload-permission-empty">No upload access assigned</span>
+                        {% endif %}
+                    </td>
+                    <td><a class="button" href="{{ row.access_url }}">Set permissions</a></td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="4">কোনো teacher বা staff account পাওয়া যায়নি।</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if page_obj.paginator.num_pages > 1 %}
+    <p class="paginator">
+        Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}.
+        {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}">Previous</a>{% endif %}
+        {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}">Next</a>{% endif %}
+    </p>
+    {% endif %}
+</div>
+{% endblock %}

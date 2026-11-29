@@ -18,10 +18,10 @@
 
 {% if ticker_notices %}
     {% for notice in ticker_notices %}
-        • <a href="{% url 'notice_detail' notice.pk %}">{{ notice.title }}</a> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+        • <a href="{% url 'notice_detail' notice.pk %}"{% if ticker_clone %} tabindex="-1"{% endif %}>{{ notice.title }}</a> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
     {% endfor %}
 {% endif %}
 
 {% if admission_apply_settings %}
-    • <a href="{% url 'admission_application_form' %}">{{ admission_apply_settings.ticker_text }}</a> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+    • <a href="{% url 'admission_application_form' %}"{% if ticker_clone %} tabindex="-1"{% endif %}>{{ admission_apply_settings.ticker_text }}</a> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
 {% endif %}

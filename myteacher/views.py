@@ -1,5 +1,7 @@
 from itertools import groupby
+from django.contrib.auth import logout
 from django.contrib.auth.decorators import login_required
+from django.views.decorators.http import require_POST
 
 from django.core.signing import BadSignature, SignatureExpired, TimestampSigner
 from django.contrib import messages
@@ -7,16 +9,22 @@ from django.shortcuts import render, redirect, get_object_or_404
 from .models import Student, TeacherSubjectAssignment, Mark, Subject, ExamRoutine, TeacherClassAssignment, Teacher, Testimonial
 from students.models import StudentAdmitCard, StudentResultPublication
 from sms_management.access import user_can_access_sms
-from django.http import HttpResponse, HttpResponseBadRequest, HttpResponseForbidden
+from django.http import Http404, HttpResponse, HttpResponseBadRequest, HttpResponseForbidden
 from django.template.loader import get_template
 from django.urls import reverse
 from django.db.models import Max, Q
 from django.db import transaction
+from django.conf import settings
+from django.contrib.staticfiles import finders
+from django.utils import timezone
+from django.utils._os import safe_join
 from decimal import Decimal, InvalidOperation
 from io import BytesIO
 from types import SimpleNamespace
 import datetime
+import os
 import secrets
+from urllib.parse import unquote, urlparse
 
 from django.contrib import messages
 from django.shortcuts import render, redirect, get_object_or_404
@@ -102,6 +110,14 @@ CLASS_PROMOTION_MAP = {
 def home(request):
     # শিক্ষক লগইন করা থাকলে তাকে ড্যাশবোর্ডে পাঠান
     return redirect('myteacher:dashboard') 
+
+
+@require_POST
+def teacher_logout_view(request):
+    logout(request)
+    return redirect('login')
+
+
 @login_required
 def teacher_profile(request):
     teacher = request.user.teacher
@@ -140,8 +156,16 @@ def dashboard_view(request):
 
     # Determine dashboard student list
     class_students = None
+    selected_student_class = request.GET.get('student_class', 'all')
+    valid_student_classes = {class_level for class_level, _ in Student.CLASS_CHOICES}
+    if selected_student_class != 'all' and selected_student_class not in valid_student_classes:
+        selected_student_class = 'all'
+
     if is_head_teacher:
-        class_students = Student.objects.filter(old_student_year__isnull=True).order_by('current_class', 'class_roll')
+        class_students = Student.objects.filter(old_student_year__isnull=True)
+        if selected_student_class != 'all':
+            class_students = class_students.filter(current_class=selected_student_class)
+        class_students = class_students.order_by('current_class', 'class_roll')
     elif teacher.is_class_teacher and teacher.class_teacher_of:
         class_students = Student.objects.filter(
             current_class=teacher.class_teacher_of,
@@ -153,10 +177,21 @@ def dashboard_view(request):
             old_student_year__isnull=True,
         ).order_by('current_class', 'class_roll')
 
+    current_hour = timezone.localtime().hour
+    if current_hour < 12:
+        time_greeting = 'Good morning'
+    elif current_hour < 17:
+        time_greeting = 'Good afternoon'
+    else:
+        time_greeting = 'Good evening'
+
     return render(request, 'myteacher/dashboard.html', {
         'teacher': teacher,
+        'time_greeting': time_greeting,
         'assignments': assignments,
         'class_students': class_students,
+        'student_class_choices': Student.CLASS_CHOICES,
+        'selected_student_class': selected_student_class,
         'assigned_classes': assigned_classes,
         'can_manage_routine': teacher.is_class_teacher or is_head_teacher,
         'is_head_teacher': is_head_teacher,
@@ -1274,6 +1309,11 @@ def get_student_result_summary(student, exam_type, exam_year=None):
         routine_codes[cache_key] = code
         return code
 
+    def add_paper_label(subject_name, label):
+        if label and not subject_name.lower().endswith(f' {label.lower()}'):
+            return f'{subject_name} {label}'
+        return subject_name
+
     # Group Bangla/English papers into one combined subject grade
     grouped_marks = {}
     for mark in marks:
@@ -1343,7 +1383,7 @@ def get_student_result_summary(student, exam_type, exam_year=None):
                 subject_type_label = '4th'
             subject_name = mark.subject.subject_name
             if subject_type_label and subject_type != '4':
-                subject_name = f"{subject_name} {subject_type_label}"
+                subject_name = add_paper_label(subject_name, subject_type_label)
 
             subject_results.append({
                 'subject_name': subject_name,
@@ -1378,9 +1418,7 @@ def get_student_result_summary(student, exam_type, exam_year=None):
 
             for index, mark in enumerate(grouped):
                 subject_type_label = '1st' if mark.subject.subject_type == '1' else '2nd' if mark.subject.subject_type == '2' else ''
-                subject_name = mark.subject.subject_name
-                if subject_type_label:
-                    subject_name = f"{subject_name} {subject_type_label}"
+                subject_name = add_paper_label(mark.subject.subject_name, subject_type_label)
 
                 row = {
                     'subject_name': subject_name,
@@ -1428,7 +1466,7 @@ def get_student_result_summary(student, exam_type, exam_year=None):
                 subject_type_label = '2nd'
             subject_name = mark.subject.subject_name
             if subject_type_label:
-                subject_name = f"{subject_name} {subject_type_label}"
+                subject_name = add_paper_label(subject_name, subject_type_label)
 
             subject_results.append({
                 'subject_name': subject_name,
@@ -1492,7 +1530,7 @@ def get_student_result_summary(student, exam_type, exam_year=None):
 
     def get_total_marks_for_candidate(candidate_student):
         if not published_subject_ids:
-            return Decimal('0.00')
+            return Decimal('0.00'), False
 
         candidate_marks = Mark.objects.filter(
             student=candidate_student,
@@ -1516,7 +1554,7 @@ def get_student_result_summary(student, exam_type, exam_year=None):
         candidate_total = Decimal('0.00')
         for mark in filtered_candidate_marks:
             candidate_total += mark.total_mark
-        return candidate_total
+        return candidate_total, bool(filtered_candidate_marks)
 
     def get_candidate_result_status(candidate_student):
         candidate_marks = Mark.objects.filter(student=candidate_student, exam_type=exam_type).select_related('subject').order_by('subject__subject_name')
@@ -1591,12 +1629,13 @@ def get_student_result_summary(student, exam_type, exam_year=None):
 
     ranked_results = []
     for candidate_student in ranked_students:
-        candidate_total_marks = get_total_marks_for_candidate(candidate_student)
+        candidate_total_marks, candidate_has_marks = get_total_marks_for_candidate(candidate_student)
         candidate_result_status = get_candidate_result_status(candidate_student)
         ranked_results.append({
             'student': candidate_student,
             'total_marks': candidate_total_marks,
             'result_status': candidate_result_status,
+            'has_marks': candidate_has_marks,
         })
 
     passed_results = [entry for entry in ranked_results if entry['result_status'] == 'Pass']
@@ -1608,6 +1647,14 @@ def get_student_result_summary(student, exam_type, exam_year=None):
     ranked_results = passed_results + failed_results
 
     highest_total_mark_in_class = max((entry['total_marks'] for entry in ranked_results), default=Decimal('0.00'))
+    highest_scorers = [
+        {
+            'full_name': entry['student'].full_name,
+            'class_roll': entry['student'].class_roll,
+        }
+        for entry in ranked_results
+        if entry['has_marks'] and entry['total_marks'] == highest_total_mark_in_class
+    ]
     position = None
     previous_total = None
     previous_position = 0
@@ -1640,7 +1687,92 @@ def get_student_result_summary(student, exam_type, exam_year=None):
         'position': position,
         'position_display': get_ordinal_suffix(position) if position else '-',
         'highest_total_mark_in_class': highest_total_mark_in_class,
+        'highest_scorers': highest_scorers,
+        'highest_total_scope': (
+            f"Class {student.current_class}"
+            + (f" · {group_value} group" if group_value else '')
+        ),
     }
+
+
+@login_required
+def jsc_certificate_view(request):
+    teacher = getattr(request.user, 'teacher', None)
+    if not is_head_or_admin(teacher, request.user):
+        return HttpResponseForbidden("Only headmaster or assistant headmaster can generate JSC certificates.")
+
+    annual_class_eight_marks = Mark.objects.filter(
+        student__current_class='8',
+        student__old_student_year__isnull=True,
+        exam_type='Annual',
+    )
+    exam_years = list(
+        annual_class_eight_marks.values_list('exam_year', flat=True)
+        .distinct()
+        .order_by('-exam_year')
+    )
+
+    requested_year = request.GET.get('exam_year')
+    try:
+        requested_year = int(requested_year) if requested_year else None
+    except (TypeError, ValueError):
+        requested_year = None
+    selected_year = requested_year if requested_year in exam_years else (exam_years[0] if exam_years else None)
+
+    students = Student.objects.none()
+    if selected_year is not None:
+        student_ids = annual_class_eight_marks.filter(
+            exam_year=selected_year,
+        ).values_list('student_id', flat=True).distinct()
+        students = Student.objects.filter(
+            pk__in=student_ids,
+            current_class='8',
+            old_student_year__isnull=True,
+        ).order_by('class_roll', 'full_name')
+
+    return render(request, 'myteacher/jsc_certificate.html', {
+        'exam_years': exam_years,
+        'selected_year': selected_year,
+        'students': students,
+    })
+
+
+@login_required
+def jsc_certificate_print_view(request, student_id):
+    teacher = getattr(request.user, 'teacher', None)
+    if not is_head_or_admin(teacher, request.user):
+        return HttpResponseForbidden("Only headmaster or assistant headmaster can generate JSC certificates.")
+
+    try:
+        exam_year = int(request.GET.get('exam_year', ''))
+    except (TypeError, ValueError) as exc:
+        raise Http404 from exc
+
+    student = get_object_or_404(
+        Student,
+        pk=student_id,
+        current_class='8',
+        old_student_year__isnull=True,
+    )
+    has_annual_marks = Mark.objects.filter(
+        student=student,
+        exam_type='Annual',
+        exam_year=exam_year,
+    ).exists()
+    if not has_annual_marks:
+        raise Http404
+
+    result_data = get_student_result_summary(student, 'Annual', exam_year)
+    if not result_data['has_marks']:
+        raise Http404
+
+    return render(request, 'myteacher/jsc_certificate_print.html', {
+        'student': student,
+        'result_data': result_data,
+        'exam_year': exam_year,
+        'certificate_number': f"JSC-{exam_year}-{student.student_id or student.pk}",
+        'generated_on': timezone.localdate(),
+    })
 
 
 def render_to_pdf(template_src, context_dict):
@@ -1650,10 +1782,163 @@ def render_to_pdf(template_src, context_dict):
     template = get_template(template_src)
     html = template.render(context_dict)
     result = BytesIO()
-    pdf_status = pisa.CreatePDF(html, dest=result)
+    pdf_status = pisa.CreatePDF(html, dest=result, link_callback=_pdf_link_callback)
     if pdf_status.err:
         return None
     return result.getvalue()
+
+
+def _pdf_link_callback(uri, rel):
+    path = unquote(urlparse(uri).path)
+    static_prefix = '/' + urlparse(settings.STATIC_URL).path.lstrip('/')
+    media_prefix = '/' + urlparse(settings.MEDIA_URL).path.lstrip('/')
+
+    if path.startswith(static_prefix):
+        resolved = finders.find(path[len(static_prefix):].lstrip('/'))
+        if isinstance(resolved, (list, tuple)):
+            resolved = resolved[0] if resolved else None
+        if resolved and os.path.isfile(resolved):
+            return resolved
+    elif path.startswith(media_prefix):
+        relative_path = path[len(media_prefix):].lstrip('/')
+        resolved = safe_join(settings.MEDIA_ROOT, relative_path)
+        if os.path.isfile(resolved):
+            return resolved
+
+    return uri
+
+
+_RESULT_CARD_SIGNER = TimestampSigner(salt='myteacher.result-card')
+
+
+def _result_card_verification_url(request, student, exam_type, exam_year):
+    token = _RESULT_CARD_SIGNER.sign_object({
+        'student_id': student.pk,
+        'exam_type': exam_type,
+        'exam_year': str(exam_year),
+    })
+    return request.build_absolute_uri(reverse(
+        'public_result_card_verify',
+        kwargs={'token': token},
+    ))
+
+
+def _format_result_card_plain_text(result_data, exam_type, exam_year):
+    student = result_data['student']
+    lines = [
+        'KHONDOKER NASER UDDIN HIGH SCHOOL',
+        'ACADEMIC RESULT',
+        '=' * 32,
+        f"Student: {student.full_name}",
+        f"Student ID: {student.student_id}",
+        f"Class: {student.current_class}",
+        f"Roll: {student.class_roll}",
+        f"Exam: {exam_type}",
+        f"Session: {exam_year}",
+        '',
+        'SUBJECT-WISE RESULT',
+        '-' * 32,
+    ]
+
+    for index, mark in enumerate(result_data['marks'], start=1):
+        code = mark.get('subject_code') or '-'
+        lines.extend([
+            f"{index}. {mark['subject_name']} [{code}]",
+            f"   Full marks: {mark['full_mark']}",
+            (
+                f"   CQ: {mark['subjective_mark']} | MCQ: {mark['objective_mark']} | "
+                f"Practical: {mark['practical_mark']} | Class test: {mark['class_test_mark']}"
+            ),
+        ])
+        if mark.get('show_combined'):
+            total = mark.get('combined_total_mark', mark['total_mark'])
+            gpa = mark.get('combined_gpa', mark['gpa'])
+            grade = mark.get('combined_grade', mark['grade'])
+            if mark.get('group_rowspan', 1) > 1:
+                lines.append(f"   Combined total: {total} | GPA: {gpa} | Grade: {grade}")
+            else:
+                lines.append(
+                    f"   Total: {total}/{mark['full_mark']} | GPA: {gpa} | Grade: {grade}"
+                )
+        else:
+            lines.append('   Combined result: shown with the first paper')
+        lines.append('')
+
+    lines.extend([
+        'OVERALL RESULT',
+        '-' * 32,
+        f"Total obtained: {result_data['total_marks']}/{result_data['total_possible_marks']}",
+        f"Percentage: {result_data['percentage']}%",
+        f"GPA: {result_data['overall_gpa']}",
+        f"Grade: {result_data['overall_grade']}",
+        f"Status: {result_data['result_status']}",
+        f"Position: {result_data['position_display']}",
+        f"Highest total in class: {result_data['highest_total_mark_in_class']}",
+        'Highest scorer(s): ' + (
+            ', '.join(
+                f"{scorer['full_name']} (Roll {scorer['class_roll']})"
+                for scorer in result_data['highest_scorers']
+            ) or '-'
+        ),
+        '',
+        'This result has been published by the school.',
+    ])
+    return '\n'.join(lines)
+
+
+def student_result_verification_legacy_redirect(request, token):
+    target_url = reverse('public_result_card_verify', kwargs={'token': token})
+    query_string = request.GET.urlencode()
+    if query_string:
+        target_url = f'{target_url}?{query_string}'
+    return redirect(target_url)
+
+
+def student_result_verification_view(request, token):
+    try:
+        payload = _RESULT_CARD_SIGNER.unsign_object(token)
+    except BadSignature as exc:
+        raise Http404 from exc
+
+    if not isinstance(payload, dict):
+        raise Http404
+
+    student_id = payload.get('student_id')
+    exam_type = payload.get('exam_type')
+    try:
+        exam_year = int(payload.get('exam_year'))
+    except (TypeError, ValueError) as exc:
+        raise Http404 from exc
+
+    if type(student_id) is not int or not isinstance(exam_type, str) or not exam_type:
+        raise Http404
+
+    student = get_object_or_404(Student, pk=student_id)
+    publication = StudentResultPublication.objects.filter(
+        class_level=student.current_class,
+        exam_type=exam_type,
+        exam_year=exam_year,
+        is_published=True,
+    ).first()
+    if not publication:
+        raise Http404
+
+    result_data = get_student_result_summary(student, exam_type, exam_year)
+    if not result_data['has_marks']:
+        raise Http404
+
+    if request.GET.get('format') == 'text':
+        plain_text_result = _format_result_card_plain_text(result_data, exam_type, exam_year)
+        response = HttpResponse(plain_text_result, content_type='text/plain; charset=utf-8')
+        response['Content-Disposition'] = 'inline; filename="student-result.txt"'
+        return response
+
+    return render(request, 'myteacher/result_card_verification.html', {
+        'result_data': result_data,
+        'selected_exam': exam_type,
+        'selected_year': exam_year,
+        'plain_text_url': f'{request.build_absolute_uri(request.path)}?format=text',
+    })
 
 
 @login_required
@@ -1770,6 +2055,9 @@ def student_results_view(request):
 
         for student in class_students:
             summary = get_student_result_summary(student, selected_exam, selected_year)
+            summary['verification_url'] = _result_card_verification_url(
+                request, student, selected_exam, selected_year
+            )
             class_summary.append(summary)
 
         if student_pk and student_pk.isdigit():
@@ -1780,6 +2068,9 @@ def student_results_view(request):
                 id__in=result_student_ids
             )
             student_summary = get_student_result_summary(selected_student, selected_exam, selected_year)
+            student_summary['verification_url'] = _result_card_verification_url(
+                request, selected_student, selected_exam, selected_year
+            )
 
     can_download = is_head_teacher or (teacher.is_class_teacher and selected_class == teacher.class_teacher_of)
 
@@ -1809,6 +2100,9 @@ def student_results_pdf_view(request, student_id):
     student = get_object_or_404(Student, id=student_id)
 
     student_summary = get_student_result_summary(student, selected_exam, selected_year)
+    student_summary['verification_url'] = _result_card_verification_url(
+        request, student, selected_exam, selected_year
+    )
     is_head_teacher = is_head_or_admin(teacher, request.user)
     if not is_head_teacher and not (teacher.is_class_teacher and student.current_class == teacher.class_teacher_of):
         return HttpResponseForbidden("Download permission denied.")
