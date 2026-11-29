@@ -48,7 +48,7 @@
 
         [lang="bn"] { font-family: 'Times New Roman', 'Kalpurush', serif; }
 
-        html { scroll-behavior: smooth; overflow-x: visible; }
+        html { scroll-behavior: smooth; overflow-x: clip; }
 
         .site-sticky-header {
             position: sticky;
@@ -500,7 +500,7 @@ footer {
             --home-shadow: 0 12px 34px rgba(24, 50, 79, 0.08);
         }
 
-        html { scroll-padding-top: 76px; overflow-x: visible; }
+        html { scroll-padding-top: 76px; overflow-x: clip; }
         body {
             overflow-x: clip;
             background: var(--home-page);
@@ -1034,22 +1034,75 @@ footer {
             #notice-section .col-lg-4 > .card { margin-top: 0; }
             .container.my-5.py-5 { padding: 24px 14px !important; }
         }
+        @media (max-width: 991.98px) {
+            .site-sticky-header { position: relative; top: auto; }
+            footer .row { --bs-gutter-x: 1rem; }
+            .homepage-navbar .navbar-collapse {
+                max-height: calc(100vh - 64px);
+                max-height: calc(100dvh - 64px);
+                overflow-y: auto;
+                overscroll-behavior: contain;
+            }
+            .homepage-navbar .navbar .dropdown-menu,
+            .homepage-navbar .dropdown-menu {
+                position: static !important;
+                float: none;
+                width: 100%;
+                margin: 4px 0 8px;
+            }
+            .header-top-main .brand-info { width: 100%; min-width: 0; }
+            .header-top-main .brand-info p { overflow-wrap: anywhere; }
+            .footer-emergency-area { min-width: 0; }
+        }
         @media (max-width: 767px) {
             .header-top-main { padding: 12px 0; }
             .header-top-main .col-lg-9 {
                 align-items: center;
                 text-align: center !important;
             }
+            .header-top-main .col-lg-9,
+            .header-top-main .col-lg-3 {
+                flex: 0 0 100%;
+                max-width: 100%;
+            }
             .header-logo { width: 82px; height: 82px; margin-right: 0 !important; }
             .brand-info p { font-size: 0.76rem; }
-            .header-clock { min-width: 104px; }
+            .header-clock { min-width: 0; }
+            .header-top-main .col-lg-3 .d-inline-flex {
+                display: flex !important;
+                width: min(100%, 380px);
+                margin: 0 auto;
+                align-items: stretch !important;
+                gap: 10px !important;
+            }
+            .header-top-main .col-lg-3 .dropdown { flex: 1 1 0; }
+            .header-top-main .col-lg-3 .login-btn {
+                width: 100%;
+                min-height: 48px;
+                margin: 0;
+                padding: 8px 10px !important;
+                white-space: normal;
+            }
+            .header-clock {
+                flex: 1 1 0;
+                display: flex;
+                justify-content: center;
+                min-height: 48px;
+                padding: 6px 8px;
+            }
+            .header-clock .clock-label { line-height: 1.35; }
             .notice-rows-viewport.is-scrolling { height: 390px; }
             .container-fluid.px-lg-5.my-4[data-aos="zoom-in"] {
                 margin-top: 14px !important;
                 padding: 0 14px !important;
             }
-            .auto-gallery-slider .carousel-item img { height: 300px !important; }
-            .gallery-overlay-title { padding: 54px 16px 18px; }
+            .auto-gallery-slider .carousel-item img { height: clamp(190px, 52vw, 320px) !important; }
+            .gallery-overlay-title { padding: 48px 16px 16px; }
+            .gallery-overlay-title h2 {
+                font-size: clamp(1.05rem, 4vw, 1.5rem);
+                line-height: 1.4;
+                overflow-wrap: anywhere;
+            }
             #notice-section { margin-top: 18px !important; }
             #notice-section .col-lg-4 { margin-top: 0; }
             .notice-board-header { padding: 12px 14px; }
@@ -1078,14 +1131,18 @@ footer {
             .school-name-bn { font-size: 1.45rem; }
             .school-name-en { font-size: 1rem; }
             .brand-info p { font-size: 0.86rem; }
-            .header-top-main .d-inline-flex { gap: 8px !important; }
-            .login-btn { width: auto; margin-top: 0; padding: 8px 12px !important; }
+            .header-top-main .col-lg-3 .d-inline-flex { gap: 8px !important; }
             .container-fluid.px-lg-5.my-4[data-aos="zoom-in"] { padding: 0 10px !important; }
-            .auto-gallery-slider .carousel-item img { height: 230px !important; }
+            .auto-gallery-slider .carousel-item img { height: clamp(180px, 58vw, 260px) !important; }
             .auto-gallery-slider .carousel-control-prev,
             .auto-gallery-slider .carousel-control-next { width: 12%; }
-            .gallery-overlay-title h2 { font-size: 1.15rem; }
+            .gallery-overlay-title { padding: 40px 13px 12px; }
+            .gallery-overlay-title h2 { font-size: clamp(1rem, 4.5vw, 1.25rem); }
             .notice-board-header .btn { padding: 6px 10px !important; font-size: 0.75rem; }
+            .notice-board-header { align-items: flex-start !important; gap: 10px; }
+            .notice-board-title { min-width: 0; }
+            .notice-board-title h4 { line-height: 1.35; }
+            .notice-board-header > .btn { flex: 0 0 auto; }
             .notice-table { table-layout: fixed; }
             .notice-table thead th:first-child { width: 42px !important; }
             .notice-table .notice-number-column { width: 50px; }
@@ -1097,6 +1154,10 @@ footer {
             .notice-text { font-size: 0.75rem; }
             .teacher-card .teacher-img { width: 100px; height: 100px; }
             .footer-emergency-img { max-width: 100%; }
+            .container.my-5.py-5 { padding: 22px 14px !important; }
+            footer .footer-logo { font-size: 1rem; }
+            footer .fs-5 { font-size: 1rem !important; }
+            .footer-copy { overflow-wrap: anywhere; }
         }
         @media (prefers-reduced-motion: reduce) {
             *, *::before, *::after {
@@ -1422,18 +1483,13 @@ footer {
                     <h5 class="footer-logo mb-4">খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়</h5>
                     <p class="opacity-75 fs-5">আমাদের লক্ষ্য সুশিক্ষা ও সুন্দর ভবিষ্যৎ।</p>
                     <div class="social-links mt-4">
-                       <div class="social-links mt-4">
-    <a href="https://www.facebook.com/profile.php?id=61555308809098" target="_blank">
-        <i class="fab fa-facebook-f"></i>
-    </a>
-    
-    <a href="{{ school_info.youtube_url|default:'#' }}" target="_blank">
-        <i class="fab fa-youtube"></i>
-    </a>
-    
-    <a href="#"><i class="fab fa-twitter"></i></a>
-</div>
-                       
+                        <a href="https://www.facebook.com/profile.php?id=61555308809098" target="_blank" rel="noopener noreferrer">
+                            <i class="fab fa-facebook-f"></i>
+                        </a>
+                        <a href="{{ school_info.youtube_url|default:'#' }}" target="_blank" rel="noopener noreferrer">
+                            <i class="fab fa-youtube"></i>
+                        </a>
+                        <a href="#"><i class="fab fa-twitter"></i></a>
                     </div>
                 </div>
                 <div class="col-lg-4 ps-lg-5">
@@ -1445,18 +1501,19 @@ footer {
                     </ul>
                 </div>
                <div class="col-lg-4">
-    <h5 class="mb-4 text-warning fw-bold">যোগাযোগ করুন</h5>
-    <p><i class="fas fa-map-marker-alt me-2 text-warning"></i> বয়রা, খুলনা</p>
-    <p><i class="fas fa-phone-alt me-2 text-warning"></i> +৮৮০ ১৩০৬ ১১৭৪০৭</p>
-    <p><i class="fas fa-envelope me-2 text-warning"></i> knuhighschool1994@gmail.com</p>
-</div>
+                    <h5 class="mb-4 text-warning fw-bold">যোগাযোগ করুন</h5>
+                    <p><i class="fas fa-map-marker-alt me-2 text-warning"></i> বয়রা, খুলনা</p>
+                    <p><i class="fas fa-phone-alt me-2 text-warning"></i> +৮৮০ ১৩০৬ ১১৭৪০৭</p>
+                    <p><i class="fas fa-envelope me-2 text-warning"></i> knuhighschool1994@gmail.com</p>
+                </div>
+            </div>
             <hr class="my-5 opacity-25">
             <div class="footer-emergency-area text-center mb-4">
                 <div class="footer-emergency-title mb-3">জরুরী হটলাইন নাম্বার</div>
                 <img src="{% static 'images/emergency.png' %}" alt="Emergency" class="footer-emergency-img">
                 {% include 'includes/visitor_footer_stats.html' %}
                 {% include 'includes/footer_last_updated.html' %}
-            </div>
+             </div>
             <div class="footer-copy text-center">
                 <p class="small opacity-75 mb-1">© ২০২৬ সর্বস্বত্ব সংরক্ষিত | খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়</p>
                 <p class="mb-0">Designed & Developed by <a href="https://www.facebook.com/mdimtiaz.joy.50" target="_blank" class="text-warning fw-bold text-decoration-none">Md Imtiaz Sarder Joy</a></p>

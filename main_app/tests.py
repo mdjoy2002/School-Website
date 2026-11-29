@@ -856,6 +856,12 @@ class WebsiteAdminPanelTests(TestCase):
         media_settings.enable()
         self.addCleanup(media_settings.disable)
 
+    def login_to_panel(self, user):
+        self.client.force_login(user)
+        session = self.client.session
+        session['website_admin_authenticated'] = True
+        session.save()
+
     def create_staff_with_notice_add_permission(self):
         user = get_user_model().objects.create_user(
             username='content-editor',
@@ -898,26 +904,38 @@ class WebsiteAdminPanelTests(TestCase):
         self.client.force_login(user)
 
         homepage = self.client.get(reverse('home'))
-        response = self.client.get(reverse('website_admin_panel'))
+        login_page = self.client.get(reverse('website_admin_login'))
+        panel_response = self.client.get(reverse('website_admin_panel'))
 
         self.assertContains(homepage, reverse('website_admin_login'))
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'নোটিশ আপলোড')
-        self.assertContains(response, 'id="ap-menu-toggle"')
-        self.assertContains(response, 'class="ap-footer"')
-        self.assertContains(response, f'action="{reverse("website_admin_logout")}"')
-        self.assertContains(response, 'Add new')
-        self.assertNotContains(
-            response,
-            reverse(
-                'website_admin_model_add',
-                kwargs={'app_label': 'main_app', 'model_name': 'admissionapplysettings'},
-            ),
+        self.assertEqual(login_page.status_code, 200)
+        self.assertContains(login_page, 'Admin login')
+        self.assertRedirects(
+            panel_response,
+            f'{reverse("website_admin_login")}?next={reverse("website_admin_panel")}',
+            fetch_redirect_response=False,
         )
+
+        response = self.client.post(reverse('website_admin_login'), {
+            'username': 'content-editor',
+            'password': 'secret123',
+        })
+        self.assertRedirects(response, reverse('website_admin_panel'), fetch_redirect_response=False)
+        panel = self.client.get(reverse('website_admin_panel'))
+        self.assertEqual(panel.status_code, 200)
+        self.assertContains(panel, 'নোটিশ আপলোড')
+        self.assertContains(panel, 'id="ap-menu-toggle"')
+        self.assertContains(panel, 'class="ap-footer"')
+        self.assertContains(panel, f'action="{reverse("website_admin_logout")}"')
+        self.assertContains(panel, 'Add new')
+        self.assertNotContains(panel, reverse(
+            'website_admin_model_add',
+            kwargs={'app_label': 'main_app', 'model_name': 'admissionapplysettings'},
+        ))
 
     def test_custom_admin_logout_requires_post_and_ends_the_session(self):
         user = self.create_staff_with_notice_add_permission()
-        self.client.force_login(user)
+        self.login_to_panel(user)
         logout_url = reverse('website_admin_logout')
 
         dashboard = self.client.get(reverse('website_admin_panel'))
@@ -938,7 +956,7 @@ class WebsiteAdminPanelTests(TestCase):
             'upload-scope@example.com',
             'secret123',
         )
-        self.client.force_login(manager)
+        self.login_to_panel(manager)
 
         response = self.client.get(reverse('website_admin_panel'))
 
@@ -970,7 +988,7 @@ class WebsiteAdminPanelTests(TestCase):
             'upload-route@example.com',
             'secret123',
         )
-        self.client.force_login(manager)
+        self.login_to_panel(manager)
 
         response = self.client.get(reverse(
             'website_admin_model_add',
@@ -1029,7 +1047,7 @@ class WebsiteAdminPanelTests(TestCase):
             password='secret123',
             is_staff=True,
         )
-        self.client.force_login(user)
+        self.login_to_panel(user)
 
         response = self.client.get(reverse('website_admin_panel'))
 
@@ -1039,7 +1057,7 @@ class WebsiteAdminPanelTests(TestCase):
 
     def test_only_superuser_can_open_upload_permission_admin(self):
         user = self.create_staff_with_notice_add_permission()
-        self.client.force_login(user)
+        self.login_to_panel(user)
 
         response = self.client.get(reverse('admin_upload_permission_list'))
 
@@ -1054,7 +1072,7 @@ class WebsiteAdminPanelTests(TestCase):
             'upload-permission-sidebar@example.com',
             'secret123',
         )
-        self.client.force_login(manager)
+        self.login_to_panel(manager)
         admin_index = self.client.get(reverse('admin:index'))
         self.assertContains(admin_index, 'Filter navigation items')
         self.assertTrue(admin_index.context['user'].is_superuser)
@@ -1078,7 +1096,7 @@ class WebsiteAdminPanelTests(TestCase):
             'access-manager@example.com',
             'secret123',
         )
-        self.client.force_login(manager)
+        self.login_to_panel(manager)
         access_url = reverse('admin_upload_permission_edit', args=(target_user.pk,))
 
         staff_list = self.client.get(reverse('admin_upload_permission_list'))
@@ -1139,7 +1157,7 @@ class WebsiteAdminPanelTests(TestCase):
             'student-add-permission-manager@example.com',
             'secret123',
         )
-        self.client.force_login(manager)
+        self.login_to_panel(manager)
         access_url = reverse('admin_upload_permission_edit', args=(target_user.pk,))
         student_add_permission = Permission.objects.get(
             content_type__app_label='students',
@@ -1173,7 +1191,7 @@ class WebsiteAdminPanelTests(TestCase):
         self.assertFalse(target_user.has_perm('students.change_student'))
         self.assertFalse(target_user.has_perm('students.delete_student'))
 
-        self.client.force_login(target_user)
+        self.login_to_panel(target_user)
         dashboard = self.client.get(reverse('website_admin_panel'))
         self.assertEqual(dashboard.status_code, 200)
         student_models = [
@@ -1253,7 +1271,7 @@ class WebsiteAdminPanelTests(TestCase):
             'gallery-permission-manager@example.com',
             'secret123',
         )
-        self.client.force_login(manager)
+        self.login_to_panel(manager)
         access_url = reverse('admin_upload_permission_edit', args=(target_user.pk,))
         category_add_permission = Permission.objects.get(
             content_type__app_label='main_app',
@@ -1293,7 +1311,7 @@ class WebsiteAdminPanelTests(TestCase):
         self.assertTrue(target_user.has_perm('main_app.change_gallerycategory'))
         self.assertTrue(target_user.has_perm('main_app.change_galleryimage'))
 
-        self.client.force_login(target_user)
+        self.login_to_panel(target_user)
         dashboard = self.client.get(reverse('website_admin_panel'))
         self.assertEqual(dashboard.status_code, 200)
         self.assertEqual(
@@ -1325,7 +1343,7 @@ class WebsiteAdminPanelTests(TestCase):
             'group-manager@example.com',
             'secret123',
         )
-        self.client.force_login(manager)
+        self.login_to_panel(manager)
         access_url = reverse('admin_upload_permission_edit', args=(target_user.pk,))
 
         response = self.client.get(access_url)
@@ -1344,7 +1362,7 @@ class WebsiteAdminPanelTests(TestCase):
 
     def test_notice_uploaded_through_custom_panel_is_published_on_homepage(self):
         user = self.create_staff_with_notice_add_permission()
-        self.client.force_login(user)
+        self.login_to_panel(user)
         add_url = reverse(
             'website_admin_model_add',
             kwargs={'app_label': 'main_app', 'model_name': 'notice'},
@@ -1375,7 +1393,7 @@ class WebsiteAdminPanelTests(TestCase):
             'panel-admin@example.com',
             'secret123',
         )
-        self.client.force_login(user)
+        self.login_to_panel(user)
         notice = Notice.objects.create(
             title='Original Panel Notice',
             description='Original description',
@@ -1423,7 +1441,7 @@ class WebsiteAdminPanelTests(TestCase):
             'gallery-panel@example.com',
             'secret123',
         )
-        self.client.force_login(user)
+        self.login_to_panel(user)
         add_url = reverse(
             'website_admin_model_add',
             kwargs={'app_label': 'main_app', 'model_name': 'gallerycategory'},
@@ -1445,7 +1463,7 @@ class WebsiteAdminPanelTests(TestCase):
             'gallery-upload@example.com',
             'secret123',
         )
-        self.client.force_login(manager)
+        self.login_to_panel(manager)
         add_url = reverse(
             'website_admin_model_add',
             kwargs={'app_label': 'main_app', 'model_name': 'gallerycategory'},
@@ -1482,7 +1500,7 @@ class WebsiteAdminPanelTests(TestCase):
             'welcome-upload@example.com',
             'secret123',
         )
-        self.client.force_login(manager)
+        self.login_to_panel(manager)
         image = EntryPopupImage.objects.create(
             title='Welcome preview',
             image=self.make_panel_image_upload('welcome-preview.jpg'),
@@ -1505,7 +1523,7 @@ class WebsiteAdminPanelTests(TestCase):
 
     def test_staff_notice_permission_does_not_grant_slider_access(self):
         user = self.create_staff_with_notice_add_permission()
-        self.client.force_login(user)
+        self.login_to_panel(user)
         slider_add_url = reverse(
             'website_admin_model_add',
             kwargs={'app_label': 'main_app', 'model_name': 'slider'},

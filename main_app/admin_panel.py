@@ -1,4 +1,5 @@
 from collections import OrderedDict
+from functools import wraps
 
 from django.apps import apps
 from django.contrib import admin, messages
@@ -6,6 +7,7 @@ from django.contrib.admin.helpers import AdminForm
 from django.contrib.auth import get_user_model, login, logout
 from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.models import Permission
+from django.contrib.auth.views import redirect_to_login
 from django.contrib.admin.views.decorators import staff_member_required
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
@@ -88,6 +90,20 @@ def _staff_or_teacher_users():
 def _require_superuser(request):
     if not request.user.is_superuser:
         raise PermissionDenied
+
+
+def admin_panel_required(view_func):
+    @staff_member_required(login_url='website_admin_login')
+    @wraps(view_func)
+    def wrapped_view(request, *args, **kwargs):
+        if not request.session.get('website_admin_authenticated'):
+            return redirect_to_login(
+                request.get_full_path(),
+                reverse('website_admin_login'),
+            )
+        return view_func(request, *args, **kwargs)
+
+    return wrapped_view
 
 
 def _access_permission_rows(request, target_user):
@@ -254,9 +270,6 @@ def _model_urls(model):
 
 
 def admin_panel_login(request):
-    if request.user.is_authenticated and request.user.is_staff:
-        return redirect('website_admin_panel')
-
     next_url = request.POST.get('next') or request.GET.get('next', '')
     form = AuthenticationForm(
         request=request,
@@ -268,6 +281,7 @@ def admin_panel_login(request):
             form.add_error(None, 'এই account-এ Admin Panel access দেওয়া নেই। Superuser-এর সঙ্গে যোগাযোগ করুন।')
         else:
             login(request, user)
+            request.session['website_admin_authenticated'] = True
             if next_url and url_has_allowed_host_and_scheme(
                 next_url,
                 allowed_hosts={request.get_host()},
@@ -284,6 +298,7 @@ def admin_panel_login(request):
 
 @require_POST
 def admin_panel_logout(request):
+    request.session.pop('website_admin_authenticated', None)
     logout(request)
     return redirect('website_admin_login')
 
@@ -315,7 +330,7 @@ def _object_summary(obj):
     return summary
 
 
-@staff_member_required(login_url='website_admin_login')
+@admin_panel_required
 def admin_panel_dashboard(request):
     grouped_models = OrderedDict((key, []) for key, _, _ in SECTION_DETAILS)
 
@@ -498,8 +513,7 @@ def upload_permission_edit(request, user_id):
     return render(request, 'admin/upload_permission_edit.html', context)
 
 
-@staff_member_required(login_url='website_admin_login')
-@staff_member_required(login_url='website_admin_login')
+@admin_panel_required
 def admin_panel_model_list(request, app_label, model_name):
     model, model_admin = _get_model_admin(request, app_label, model_name)
     if _is_add_only_panel_model(model):
@@ -563,7 +577,7 @@ def _build_inline_formsets(model_admin, request, obj):
     return inline_formsets
 
 
-@staff_member_required(login_url='website_admin_login')
+@admin_panel_required
 def admin_panel_model_form(request, app_label, model_name, object_id=None):
     model, model_admin = _get_model_admin(request, app_label, model_name)
     is_change = object_id is not None
@@ -638,7 +652,7 @@ def admin_panel_model_form(request, app_label, model_name, object_id=None):
     })
 
 
-@staff_member_required(login_url='website_admin_login')
+@admin_panel_required
 def admin_panel_model_delete(request, app_label, model_name, object_id):
     model, model_admin = _get_model_admin(request, app_label, model_name)
     if _is_add_only_panel_model(model):
