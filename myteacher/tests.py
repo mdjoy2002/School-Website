@@ -43,6 +43,16 @@ class TeacherProfilePageTests(TestCase):
             email='profile-teacher@example.com',
             teacher_img='',
             assigned_class='6',
+            teacher_name_bangla='শিক্ষকের নাম',
+            subject='Bangla',
+            permanent_address='Permanent address',
+            current_address='Present address',
+            blood_group='A+',
+            date_of_birth=datetime.date(1980, 1, 2),
+            father_name_bangla='পিতার নাম',
+            father_name_english='Father Name',
+            mother_name_bangla='মাতার নাম',
+            mother_name_english='Mother Name',
         )
         self.client.force_login(user)
 
@@ -54,8 +64,121 @@ class TeacherProfilePageTests(TestCase):
         self.assertContains(response, 'Profile Teacher')
         self.assertContains(response, 'profile-teacher@example.com')
         self.assertContains(response, 'teacher-profile-photo-fallback')
+        self.assertContains(response, 'teacher-profile-print-photo-fallback')
+        self.assertContains(response, 'শিক্ষকের নাম')
+        self.assertContains(response, 'Bangla')
+        self.assertContains(response, 'Permanent address')
+        self.assertContains(response, 'Present address')
+        self.assertContains(response, 'A+')
+        self.assertContains(response, '02 Jan 1980')
+        self.assertContains(response, 'পিতার নাম')
+        self.assertContains(response, 'Father Name')
+        self.assertContains(response, 'মাতার নাম')
+        self.assertContains(response, 'Mother Name')
+        self.assertContains(response, 'Index Number')
+        self.assertNotContains(response, 'Teacher ID')
+        self.assertContains(response, 'Print / Download A4 PDF')
+        self.assertContains(response, '@page { size: A4 portrait; margin: 8mm; }')
+        self.assertContains(response, '<table class="teacher-profile-table">')
+        self.assertEqual(response.content.decode().count('<table'), 1)
+        self.assertContains(response, '/static/images/logo.png')
+        self.assertContains(response, 'sign-cropped.png')
+        self.assertNotContains(response, 'Assigned Class')
+        self.assertNotContains(response, 'Class teacher')
         self.assertContains(response, 'Administrator Contact')
         self.assertEqual(response.content.decode().count('<footer'), 1)
+
+    def test_profile_pdf_includes_the_logged_in_teachers_photo(self):
+        user = get_user_model().objects.create_user(
+            username='profile-photo-teacher',
+            password='test-password',
+        )
+        teacher = Teacher.objects.create(
+            user=user,
+            teacher_id='PROFILE-PHOTO-1',
+            teacher_name='Photo Profile Teacher',
+            designation='Assistant Teacher',
+            mobile='01700000000',
+            email='profile-photo-teacher@example.com',
+            teacher_img='teachers/profile-photo.png',
+            assigned_class='6',
+        )
+        self.client.force_login(user)
+
+        response = self.client.get(reverse('myteacher:profile'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(
+            response,
+            f'<img class="teacher-profile-print-photo" src="{teacher.teacher_img.url}" alt="Photo Profile Teacher profile photo">',
+        )
+
+
+class TeacherAdminPersonalDetailsTests(TestCase):
+    def setUp(self):
+        self.admin_user = get_user_model().objects.create_superuser(
+            username='teacher-details-admin',
+            email='teacher-details-admin@example.com',
+            password='test-password',
+        )
+        teacher_user = get_user_model().objects.create_user(
+            username='teacher-details-user',
+            password='test-password',
+        )
+        self.teacher = Teacher.objects.create(
+            user=teacher_user,
+            teacher_id='DETAILS-1',
+            teacher_name='Teacher Details',
+            teacher_name_bangla='শিক্ষকের নাম',
+            designation='Assistant Teacher',
+            mobile='01700000000',
+            email='teacher-details@example.com',
+            teacher_img='',
+            assigned_class='6',
+            subject='Bangla',
+            permanent_address='Permanent address',
+            current_address='Present address',
+            blood_group='A+',
+            date_of_birth=datetime.date(1980, 1, 2),
+            father_name_bangla='পিতার নাম',
+            father_name_english='Father Name',
+            mother_name_bangla='মাতার নাম',
+            mother_name_english='Mother Name',
+        )
+        self.client.force_login(self.admin_user)
+
+    def test_teacher_add_and_edit_forms_include_manual_subject_and_personal_details(self):
+        add_response = self.client.get(reverse('admin:myteacher_teacher_add'))
+
+        self.assertEqual(add_response.status_code, 200)
+        add_form = add_response.context['adminform'].form
+        expected_labels = {
+            'subject': 'Subject',
+            'teacher_name_bangla': 'Teacher Name (Bangla)',
+            'permanent_address': 'Permanent Address',
+            'current_address': 'Present Address',
+            'blood_group': 'Blood Group',
+            'date_of_birth': 'Date of Birth',
+            'father_name_bangla': "Father's Name (Bangla)",
+            'father_name_english': "Father's Name (English)",
+            'mother_name_bangla': "Mother's Name (Bangla)",
+            'mother_name_english': "Mother's Name (English)",
+        }
+        for field_name, label in expected_labels.items():
+            self.assertEqual(add_form.fields[field_name].label, label)
+        self.assertEqual(add_form.fields['subject'].widget.input_type, 'text')
+
+        edit_response = self.client.get(reverse(
+            'admin:myteacher_teacher_change',
+            args=(self.teacher.pk,),
+        ))
+
+        self.assertEqual(edit_response.status_code, 200)
+        edit_form = edit_response.context['adminform'].form
+        self.assertEqual(edit_form.initial['subject'], 'Bangla')
+        self.assertEqual(edit_form.initial['teacher_name_bangla'], 'শিক্ষকের নাম')
+        self.assertEqual(edit_form.initial['permanent_address'], 'Permanent address')
+        self.assertEqual(edit_form.initial['father_name_english'], 'Father Name')
 
 
 class JSCCertificateTests(TestCase):
@@ -592,6 +715,133 @@ class DashboardStudentFilterTests(TestCase):
         self.assertContains(response, 'Class 7 Students')
         self.assertNotContains(response, class_six_student.full_name)
         self.assertContains(response, 'option value="7" selected')
+
+
+class DashboardTeacherDirectoryTests(TestCase):
+    def create_teacher(self, teacher_id, designation, name):
+        user = get_user_model().objects.create_user(
+            username=f'directory-{teacher_id.lower()}',
+            password='test-password',
+        )
+        return Teacher.objects.create(
+            user=user,
+            teacher_id=teacher_id,
+            teacher_name=name,
+            teacher_name_bangla='শিক্ষকের বাংলা নাম',
+            designation=designation,
+            mobile='01700000000',
+            email=f'{teacher_id.lower()}@example.com',
+            teacher_img=f'teachers/{teacher_id.lower()}.png',
+            assigned_class='6',
+            subject='Bangla',
+            permanent_address='Permanent address',
+            current_address='Current address',
+            blood_group='A+',
+            date_of_birth=datetime.date(1980, 1, 2),
+            father_name_bangla='পিতার নাম',
+            father_name_english='Father Name',
+            mother_name_bangla='মাতার নাম',
+            mother_name_english='Mother Name',
+        )
+
+    def setUp(self):
+        self.headmaster = self.create_teacher('DIR-HM', 'Headmaster', 'School Headmaster')
+        self.teacher = self.create_teacher('DIR-T1', 'Assistant Teacher', 'Directory Teacher')
+        self.assistant_headmaster = self.create_teacher(
+            'DIR-AHM',
+            'Assistant Headmaster',
+            'Assistant Headmaster',
+        )
+
+    def test_headmaster_dashboard_has_a_teacher_details_option(self):
+        self.client.force_login(self.headmaster.user)
+
+        response = self.client.get(reverse('myteacher:dashboard'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context['is_headmaster'])
+        self.assertContains(
+            response,
+            f'href="{reverse("myteacher:teacher_directory")}"',
+        )
+        self.assertContains(response, 'Teacher Details')
+        self.assertNotContains(response, 'dir-t1@example.com')
+
+    def test_teacher_profile_link_opens_own_personal_details(self):
+        self.client.force_login(self.teacher.user)
+
+        dashboard_response = self.client.get(reverse('myteacher:dashboard'))
+
+        self.assertEqual(dashboard_response.status_code, 200)
+        self.assertContains(dashboard_response, 'View Full Profile')
+        self.assertContains(
+            dashboard_response,
+            f'href="{reverse("myteacher:profile")}"',
+        )
+        self.assertNotContains(dashboard_response, 'My Details')
+        self.assertNotContains(dashboard_response, 'Teacher Details')
+        self.assertNotContains(dashboard_response, 'dir-hm@example.com')
+
+        details_response = self.client.get(reverse('myteacher:profile'))
+
+        self.assertEqual(details_response.status_code, 200)
+        self.assertContains(details_response, 'dir-t1@example.com')
+        self.assertNotContains(details_response, 'dir-hm@example.com')
+        self.assertNotContains(details_response, 'dir-ahm@example.com')
+
+    def test_teacher_details_page_shows_full_details_and_a4_download(self):
+        self.client.force_login(self.headmaster.user)
+
+        response = self.client.get(reverse('myteacher:teacher_directory'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertSetEqual(
+            set(response.context['teacher_directory'].values_list('pk', flat=True)),
+            {self.headmaster.pk, self.teacher.pk, self.assistant_headmaster.pk},
+        )
+        self.assertContains(response, 'Directory Teacher')
+        self.assertContains(response, 'শিক্ষকের বাংলা নাম')
+        self.assertContains(response, 'Subject')
+        self.assertContains(response, 'Bangla')
+        self.assertContains(response, 'Permanent address')
+        self.assertContains(response, 'Current address')
+        self.assertContains(response, 'A+')
+        self.assertContains(response, '02 Jan 1980')
+        self.assertContains(response, '01700000000')
+        self.assertContains(response, 'dir-t1@example.com')
+        self.assertContains(response, 'Index Number: DIR-T1')
+        self.assertContains(response, 'পিতার নাম')
+        self.assertContains(response, 'Father Name')
+        self.assertContains(response, 'মাতার নাম')
+        self.assertContains(response, 'Mother Name')
+        self.assertContains(response, '@page { size: A4 landscape; margin: 7mm; }')
+        self.assertContains(response, 'teacher-directory-table')
+        self.assertEqual(response.content.decode().count('<table'), 1)
+        self.assertContains(response, '/static/images/logo.png')
+        self.assertContains(response, 'Hazi Foyez Uddin Cross Road, Boyra, GPO-9000, Khulna')
+        self.assertContains(response, 'sign-cropped.png')
+        self.assertContains(response, 'Print / Download A4 PDF')
+        self.assertContains(response, 'onclick="window.print()"')
+        self.assertNotContains(response, 'Assigned Class')
+        self.assertNotContains(response, 'Class Teacher')
+
+    def test_assistant_headmaster_profile_is_private_and_directory_is_forbidden(self):
+        self.client.force_login(self.assistant_headmaster.user)
+
+        dashboard_response = self.client.get(reverse('myteacher:dashboard'))
+
+        self.assertEqual(dashboard_response.status_code, 200)
+        self.assertFalse(dashboard_response.context['is_headmaster'])
+        self.assertContains(dashboard_response, 'View Full Profile')
+        self.assertNotContains(dashboard_response, 'My Details')
+
+        profile_response = self.client.get(reverse('myteacher:profile'))
+        self.assertEqual(profile_response.status_code, 200)
+        self.assertContains(profile_response, 'dir-ahm@example.com')
+        self.assertNotContains(profile_response, 'dir-t1@example.com')
+
+        details_response = self.client.get(reverse('myteacher:teacher_directory'))
+        self.assertEqual(details_response.status_code, 403)
 
 
 class TestimonialSavedRecordsTests(TestCase):

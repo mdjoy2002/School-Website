@@ -139,6 +139,7 @@ def dashboard_view(request):
             'assigned_classes': [],
             'can_manage_routine': False,
             'is_head_teacher': False,
+            'is_headmaster': False,
             'can_manage_sms': True,
         })
 
@@ -185,6 +186,7 @@ def dashboard_view(request):
     else:
         time_greeting = 'Good evening'
 
+    is_headmaster = teacher.designation == 'Headmaster'
     return render(request, 'myteacher/dashboard.html', {
         'teacher': teacher,
         'time_greeting': time_greeting,
@@ -195,8 +197,21 @@ def dashboard_view(request):
         'assigned_classes': assigned_classes,
         'can_manage_routine': teacher.is_class_teacher or is_head_teacher,
         'is_head_teacher': is_head_teacher,
+        'is_headmaster': is_headmaster,
         'can_manage_sms': can_manage_sms,
     })
+
+
+@login_required
+def teacher_directory_view(request):
+    teacher = getattr(request.user, 'teacher', None)
+    if not teacher or teacher.designation != 'Headmaster':
+        return HttpResponseForbidden("Only the Headmaster can view the teacher directory.")
+
+    return render(request, 'myteacher/teacher_directory.html', {
+        'teacher_directory': Teacher.objects.order_by('teacher_name'),
+    })
+
 
 @login_required
 def mark_entry_view(request):

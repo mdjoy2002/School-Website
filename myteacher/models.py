@@ -274,11 +274,57 @@ class Teacher(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, verbose_name="System User")
     teacher_id = models.CharField(max_length=20, unique=True, verbose_name="Teacher ID")
     teacher_name = models.CharField(max_length=100, verbose_name="Teacher Name")
+    teacher_name_bangla = models.CharField(
+        max_length=100,
+        blank=True,
+        default="",
+        verbose_name="Teacher Name (Bangla)",
+    )
     designation = models.CharField(max_length=50, choices=DESIGNATION_CHOICES, verbose_name="Designation")
     mobile = models.CharField(max_length=15, verbose_name="Mobile Number")
     email = models.EmailField(unique=True, verbose_name="Email")
     teacher_img = models.ImageField(upload_to='teachers/', verbose_name="Teacher Photo")
     assigned_class = models.CharField(max_length=2, choices=CLASS_CHOICES, verbose_name="Assigned Class")
+    subject = models.CharField(max_length=150, blank=True, default="", verbose_name="Subject")
+    permanent_address = models.TextField(blank=True, default="", verbose_name="Permanent Address")
+    current_address = models.TextField(blank=True, default="", verbose_name="Present Address")
+    blood_group = models.CharField(
+        max_length=3,
+        choices=[
+            ('A+', 'A+'), ('A-', 'A-'),
+            ('B+', 'B+'), ('B-', 'B-'),
+            ('AB+', 'AB+'), ('AB-', 'AB-'),
+            ('O+', 'O+'), ('O-', 'O-'),
+        ],
+        blank=True,
+        default="",
+        verbose_name="Blood Group",
+    )
+    date_of_birth = models.DateField(null=True, blank=True, verbose_name="Date of Birth")
+    father_name_bangla = models.CharField(
+        max_length=100,
+        blank=True,
+        default="",
+        verbose_name="Father's Name (Bangla)",
+    )
+    father_name_english = models.CharField(
+        max_length=100,
+        blank=True,
+        default="",
+        verbose_name="Father's Name (English)",
+    )
+    mother_name_bangla = models.CharField(
+        max_length=100,
+        blank=True,
+        default="",
+        verbose_name="Mother's Name (Bangla)",
+    )
+    mother_name_english = models.CharField(
+        max_length=100,
+        blank=True,
+        default="",
+        verbose_name="Mother's Name (English)",
+    )
     
     is_class_teacher = models.BooleanField(default=False, verbose_name="Is Class Teacher?")
     class_teacher_of = models.CharField(

@@ -21,7 +21,6 @@ from main_app.models import (
     CommitteeMember,
     DailyVisitor,
     EntryPopupImage,
-    GeneralTeacher,
     GalleryCategory,
     GalleryImage,
     LeadershipProfile,
@@ -1555,68 +1554,6 @@ class WebsiteAdminPanelTests(TestCase):
         response = self.client.get(slider_add_url)
 
         self.assertEqual(response.status_code, 403)
-
-
-class GeneralTeacherProfileAdminTests(TestCase):
-    def test_existing_teacher_can_be_edited_with_profile_details(self):
-        manager = get_user_model().objects.create_superuser(
-            'teacher-profile-admin',
-            'teacher-profile@example.com',
-            'secret123',
-        )
-        teacher = GeneralTeacher.objects.create(
-            name='Existing Teacher',
-            image='teachers/existing-teacher.jpg',
-        )
-        self.client.force_login(manager)
-
-        add_response = self.client.get(reverse('admin:main_app_generalteacher_add'))
-        self.assertEqual(add_response.status_code, 200)
-        for field_name in (
-            'subject',
-            'permanent_address',
-            'present_address',
-            'blood_group',
-            'date_of_birth',
-            'father_name_bn',
-            'father_name_en',
-            'mother_name_bn',
-            'mother_name_en',
-        ):
-            self.assertContains(add_response, f'name="{field_name}"')
-
-        change_response = self.client.post(
-            reverse('admin:main_app_generalteacher_change', args=[teacher.pk]),
-            data={
-                'name': teacher.name,
-                'designation': '',
-                'subject': 'বিজ্ঞান',
-                'phone': '',
-                'email': '',
-                'order': '0',
-                'permanent_address': 'স্থায়ী ঠিকানা',
-                'present_address': 'বর্তমান ঠিকানা',
-                'blood_group': 'B+',
-                'date_of_birth': '1980-04-15',
-                'father_name_bn': 'পিতার নাম',
-                'father_name_en': 'Father Name',
-                'mother_name_bn': 'মাতার নাম',
-                'mother_name_en': 'Mother Name',
-                '_save': 'Save',
-            },
-        )
-
-        self.assertEqual(change_response.status_code, 302)
-        teacher.refresh_from_db()
-        self.assertEqual(teacher.subject, 'বিজ্ঞান')
-        self.assertEqual(teacher.permanent_address, 'স্থায়ী ঠিকানা')
-        self.assertEqual(teacher.present_address, 'বর্তমান ঠিকানা')
-        self.assertEqual(teacher.blood_group, 'B+')
-        self.assertEqual(teacher.date_of_birth.isoformat(), '1980-04-15')
-        self.assertEqual(teacher.father_name_bn, 'পিতার নাম')
-        self.assertEqual(teacher.father_name_en, 'Father Name')
-        self.assertEqual(teacher.mother_name_bn, 'মাতার নাম')
-        self.assertEqual(teacher.mother_name_en, 'Mother Name')
 
 
 class WelcomeSliderTests(TestCase):

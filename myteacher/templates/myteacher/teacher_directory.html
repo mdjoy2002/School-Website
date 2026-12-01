@@ -1,0 +1,198 @@
+{% extends 'myteacher/base.html' %}
+{% load static %}
+
+{% block title %}Teacher Details{% endblock %}
+
+{% block extra_head %}
+<style>
+    .teacher-directory-page { max-width: 1500px; margin: 0 auto; padding: 24px; }
+    .teacher-directory-actions { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+    .teacher-directory-report {
+        position: relative;
+        overflow: hidden;
+        padding: 24px;
+        border: 1px solid #dce5df;
+        border-radius: 16px;
+        background: #fff;
+        box-shadow: 0 12px 30px rgba(20, 45, 34, .1);
+    }
+    .teacher-directory-letterhead {
+        position: relative;
+        z-index: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+        margin-bottom: 12px;
+        text-align: center;
+    }
+    .teacher-directory-logo { width: 68px; height: 68px; object-fit: contain; }
+    .teacher-directory-letterhead h1 { margin: 0; font-size: 1.4rem; font-weight: 800; }
+    .teacher-directory-letterhead p { margin: 4px 0 0; font-size: .88rem; }
+    .teacher-directory-title { margin: 0 0 14px; text-align: center; font-size: 1.15rem; font-weight: 700; }
+    .teacher-directory-table-wrap { overflow-x: auto; }
+    .teacher-directory-table { width: 100%; min-width: 1400px; table-layout: fixed; font-size: .78rem; }
+    .teacher-directory-table th,
+    .teacher-directory-table td { padding: 6px; border: 1px solid #9eaaa2; overflow-wrap: anywhere; vertical-align: top; }
+    .teacher-directory-table th { background: #eaf2ed; color: #17231d; text-align: center; }
+    .teacher-directory-photo { width: 48px; height: 58px; object-fit: cover; border-radius: 3px; }
+    .teacher-directory-watermark,
+    .teacher-directory-signature { display: none; }
+
+    @media print {
+        @page { size: A4 landscape; margin: 7mm; }
+        body.pt-body { min-height: 0; color: #17231d; background: #fff !important; }
+        .pt-main { width: 100%; margin: 0 !important; padding: 0 !important; }
+        .teacher-directory-page { width: 100%; max-width: none; margin: 0; padding: 0; }
+        .teacher-directory-actions,
+        .pt-header,
+        .portal-footer { display: none !important; }
+        .teacher-directory-report {
+            overflow: visible;
+            padding: 0;
+            border: 0;
+            border-radius: 0;
+            background: transparent;
+            box-shadow: none;
+        }
+        .teacher-directory-letterhead,
+        .teacher-directory-title,
+        .teacher-directory-table-wrap { position: relative; z-index: 1; }
+        .teacher-directory-letterhead { gap: 4mm; margin-bottom: 2mm; }
+        .teacher-directory-logo { width: 16mm; height: 16mm; }
+        .teacher-directory-letterhead h1 { font-size: 13pt; }
+        .teacher-directory-letterhead p { margin-top: .5mm; font-size: 7pt; }
+        .teacher-directory-title { margin-bottom: 2mm; font-size: 9pt; }
+        .teacher-directory-table-wrap { overflow: visible; }
+        .teacher-directory-table {
+            width: 100%;
+            min-width: 0;
+            border-collapse: collapse;
+            table-layout: fixed;
+            font-size: 6.8pt;
+        }
+        .teacher-directory-table thead { display: table-header-group; }
+        .teacher-directory-table tr { break-inside: avoid; page-break-inside: avoid; }
+        .teacher-directory-table th,
+        .teacher-directory-table td {
+            padding: 1.2pt;
+            border: .4pt solid #777;
+            background: transparent;
+            color: #111;
+            font-size: 6.8pt;
+            line-height: 1.15;
+            overflow-wrap: anywhere;
+        }
+        .teacher-directory-table th { background: #eaf2ed !important; }
+        .teacher-directory-table th:nth-child(1) { width: 5%; }
+        .teacher-directory-table th:nth-child(2) { width: 13%; }
+        .teacher-directory-table th:nth-child(3) { width: 6%; }
+        .teacher-directory-table th:nth-child(4) { width: 7%; }
+        .teacher-directory-table th:nth-child(5) { width: 10%; }
+        .teacher-directory-table th:nth-child(6),
+        .teacher-directory-table th:nth-child(7) { width: 12%; }
+        .teacher-directory-table th:nth-child(8) { width: 5%; }
+        .teacher-directory-table th:nth-child(9) { width: 7%; }
+        .teacher-directory-table th:nth-child(10) { width: 11%; }
+        .teacher-directory-table th:nth-child(11) { width: 12%; }
+        .teacher-directory-photo { width: 8mm; height: 10mm; }
+        .teacher-directory-watermark {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            display: block;
+            width: 100mm;
+            height: 100mm;
+            transform: translate(-50%, -50%);
+            opacity: .045;
+            pointer-events: none;
+        }
+        .teacher-directory-watermark img { width: 100%; height: 100%; object-fit: contain; }
+        .teacher-directory-signature {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 38mm;
+            margin: 5mm 3mm 0 auto;
+            text-align: center;
+            break-inside: avoid;
+            page-break-inside: avoid;
+        }
+        .teacher-directory-signature img { width: 28mm; height: 10mm; object-fit: contain; }
+        .teacher-directory-signature-line { width: 100%; border-top: .5pt solid #222; }
+        .teacher-directory-signature p { margin: 1mm 0 0; font-size: 7pt; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="teacher-directory-page">
+    <div class="teacher-directory-actions">
+        <a href="{% url 'myteacher:dashboard' %}" class="btn btn-outline-secondary">Back to Dashboard</a>
+        <button type="button" class="btn btn-success" onclick="window.print()">Print / Download A4 PDF</button>
+    </div>
+
+    <section class="teacher-directory-report">
+        <div class="teacher-directory-watermark" aria-hidden="true">
+            <img src="{% static 'images/logo.png' %}" alt="">
+        </div>
+        <header class="teacher-directory-letterhead">
+            <img class="teacher-directory-logo" src="{% static 'images/logo.png' %}" alt="School logo">
+            <div>
+                <h1>Khondoker Naser Uddin High School</h1>
+                <p>Hazi Foyez Uddin Cross Road, Boyra, GPO-9000, Khulna</p>
+            </div>
+        </header>
+        <h2 class="teacher-directory-title">Teacher Details</h2>
+        <div class="teacher-directory-table-wrap">
+            <table class="table table-sm table-bordered align-middle teacher-directory-table">
+                <thead>
+                    <tr>
+                        <th>Photo</th>
+                        <th>Teacher (Bangla / English)</th>
+                        <th>Subject</th>
+                        <th>Designation</th>
+                        <th>Contact</th>
+                        <th>Permanent Address</th>
+                        <th>Current Address</th>
+                        <th>Blood Group</th>
+                        <th>Date of Birth</th>
+                        <th>Father's Name (Bangla / English)</th>
+                        <th>Mother's Name (Bangla / English)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for directory_teacher in teacher_directory %}
+                    <tr>
+                        <td>
+                            {% if directory_teacher.teacher_img.name %}
+                            <img class="teacher-directory-photo" src="{{ directory_teacher.teacher_img.url }}" alt="{{ directory_teacher.teacher_name }}">
+                            {% else %}-{% endif %}
+                        </td>
+                        <td>{{ directory_teacher.teacher_name_bangla|default:"-" }}<br>{{ directory_teacher.teacher_name }}<br><small>Index Number: {{ directory_teacher.teacher_id }}</small></td>
+                        <td>{{ directory_teacher.subject|default:"-" }}</td>
+                        <td>{{ directory_teacher.designation }}</td>
+                        <td>{{ directory_teacher.mobile|default:"-" }}<br>{{ directory_teacher.email|default:"-" }}</td>
+                        <td>{{ directory_teacher.permanent_address|default:"-" }}</td>
+                        <td>{{ directory_teacher.current_address|default:"-" }}</td>
+                        <td>{{ directory_teacher.blood_group|default:"-" }}</td>
+                        <td>{{ directory_teacher.date_of_birth|date:"d M Y"|default:"-" }}</td>
+                        <td><strong>Bangla:</strong> {{ directory_teacher.father_name_bangla|default:"-" }}<br><strong>English:</strong> {{ directory_teacher.father_name_english|default:"-" }}</td>
+                        <td><strong>Bangla:</strong> {{ directory_teacher.mother_name_bangla|default:"-" }}<br><strong>English:</strong> {{ directory_teacher.mother_name_english|default:"-" }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="11" class="text-center">No teacher records found.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <div class="teacher-directory-signature">
+            <img src="{% static 'images/sign-cropped.png' %}" alt="Headmaster signature">
+            <div class="teacher-directory-signature-line"></div>
+            <p>Headmaster</p>
+        </div>
+    </section>
+</div>
+{% endblock %}

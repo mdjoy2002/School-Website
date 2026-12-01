@@ -1,4 +1,5 @@
 {% extends 'myteacher/base.html' %}
+{% load static %}
 
 {% block title %}Teacher Profile · MyTeacher Portal{% endblock %}
 
@@ -105,43 +106,24 @@
         color: var(--pt-muted);
         font-size: .88rem;
     }
-    .teacher-profile-grid {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 12px;
-        margin: 0;
-    }
-    .teacher-profile-detail {
-        min-width: 0;
-        padding: 14px;
-        border: 1px solid var(--pt-line);
-        border-radius: 15px;
-        background: var(--pt-field);
-    }
-    .teacher-profile-detail dt {
-        color: var(--pt-muted);
-        font-size: .78rem;
-        font-weight: 600;
-    }
-    .teacher-profile-detail dt i { width: 17px; color: var(--pt-accent); }
-    .teacher-profile-detail dd {
-        margin: 6px 0 0;
+    .teacher-profile-table-wrap { overflow-x: auto; }
+    .teacher-profile-table {
+        width: 100%;
+        border-collapse: collapse;
+        table-layout: fixed;
         color: var(--pt-ink);
         font-size: .92rem;
-        font-weight: 700;
-        overflow-wrap: anywhere;
     }
-    .teacher-profile-class-badge {
-        display: inline-flex;
-        align-items: center;
-        padding: 4px 10px;
+    .teacher-profile-table th,
+    .teacher-profile-table td {
+        padding: 11px 12px;
         border: 1px solid var(--pt-line);
-        border-radius: 999px;
-        background: var(--pt-tint);
-        color: var(--pt-accent);
-        font-size: .8rem;
-        font-weight: 700;
+        overflow-wrap: anywhere;
+        text-align: left;
+        vertical-align: top;
     }
+    .teacher-profile-table th { width: 22%; background: var(--pt-field); font-weight: 700; }
+    .teacher-profile-table td { width: 28%; font-weight: 600; }
     .teacher-profile-actions {
         display: flex;
         flex-wrap: wrap;
@@ -179,13 +161,19 @@
         outline: 3px solid var(--pt-gold-2);
         outline-offset: 3px;
     }
+    .teacher-profile-print-header,
+    .teacher-profile-print-identity,
+    .teacher-profile-watermark,
+    .teacher-profile-signature { display: none; }
     @media (max-width: 720px) {
         .teacher-profile-card { grid-template-columns: 1fr; }
         .teacher-profile-identity { padding: 26px 20px; }
     }
     @media (max-width: 480px) {
         .teacher-profile-page { width: min(100% - 24px, 1040px); }
-        .teacher-profile-grid { grid-template-columns: 1fr; }
+        .teacher-profile-table { font-size: .84rem; }
+        .teacher-profile-table th,
+        .teacher-profile-table td { padding: 8px; }
         .teacher-profile-actions { flex-direction: column; }
         .teacher-profile-action { width: 100%; }
     }
@@ -193,15 +181,141 @@
         .teacher-profile-action { transition: none; }
         .teacher-profile-action:hover { transform: none; }
     }
+    @media print {
+        @page { size: A4 portrait; margin: 8mm; }
+        body.pt-body { min-height: 0; color: #17231d; background: #fff !important; }
+        .pt-main { width: 100%; margin: 0 !important; padding: 0 !important; }
+        .teacher-profile-page {
+            box-sizing: border-box;
+            width: auto;
+            margin: 0;
+            padding: 7mm 9mm;
+        }
+        .teacher-profile-heading,
+        .teacher-profile-actions,
+        .pt-header,
+        .portal-footer { display: none !important; }
+        .teacher-profile-print-header {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4mm;
+            margin-bottom: 4mm;
+            text-align: center;
+        }
+        .teacher-profile-print-header img { width: 18mm; height: 18mm; object-fit: contain; }
+        .teacher-profile-print-header h1 { margin: 0; font-size: 15pt; font-weight: 800; }
+        .teacher-profile-print-header p { margin: 1mm 0 0; font-size: 8pt; }
+        .teacher-profile-print-identity {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            align-items: center;
+            gap: 4mm;
+            margin-bottom: 4mm;
+            padding: 2mm 3mm;
+            border: .5pt solid #8a968e;
+            background: rgba(255, 255, 255, .92);
+        }
+        .teacher-profile-print-photo,
+        .teacher-profile-print-photo-fallback {
+            display: grid;
+            flex: none;
+            width: 20mm;
+            height: 23mm;
+            place-items: center;
+            border: .5pt solid #8a968e;
+            object-fit: cover;
+        }
+        .teacher-profile-print-photo-fallback { color: #64746b; font-size: 16pt; }
+        .teacher-profile-print-identity h2 { margin: 0; font-size: 13pt; font-weight: 800; }
+        .teacher-profile-print-identity p { margin: 1mm 0 0; font-size: 9pt; }
+        .teacher-profile-watermark {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            display: block;
+            width: 75mm;
+            height: 75mm;
+            transform: translate(-50%, -50%);
+            opacity: .035;
+            pointer-events: none;
+        }
+        .teacher-profile-watermark img { width: 100%; height: 100%; object-fit: contain; }
+        .teacher-profile-card {
+            position: relative;
+            display: block;
+            overflow: visible;
+            border: 0;
+            border-radius: 0;
+            background: transparent;
+            box-shadow: none;
+        }
+        .teacher-profile-identity { display: none; }
+        .teacher-profile-details { position: relative; z-index: 1; padding: 0; }
+        .teacher-profile-details h2 { margin: 0 0 2mm; font-size: 12pt; text-align: center; }
+        .teacher-profile-details-intro { display: none; }
+        .teacher-profile-table-wrap { overflow: visible; }
+        .teacher-profile-table { width: 100%; font-size: 9pt; }
+        .teacher-profile-table th,
+        .teacher-profile-table td {
+            padding: 2mm 2.5mm;
+            border: .5pt solid #7d8981;
+            color: #17231d;
+            font-size: 9.5pt;
+            line-height: 1.2;
+            vertical-align: middle;
+        }
+        .teacher-profile-table th { background: #e8f0eb !important; }
+        .teacher-profile-table tr { break-inside: avoid; page-break-inside: avoid; }
+        .teacher-profile-signature {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 48mm;
+            margin: 5mm 2mm 0 auto;
+            text-align: center;
+            break-inside: avoid;
+            page-break-inside: avoid;
+        }
+        .teacher-profile-signature img { width: 25mm; height: 9mm; object-fit: contain; }
+        .teacher-profile-signature-line { width: 100%; border-top: .5pt solid #17231d; }
+        .teacher-profile-signature p { margin: 1mm 0 0; font-size: 8pt; }
+    }
 </style>
 {% endblock %}
 
 {% block content %}
 <section class="teacher-profile-page" aria-labelledby="teacher-profile-title">
+    <header class="teacher-profile-print-header">
+        <img src="{% static 'images/logo.png' %}" alt="School logo">
+        <div>
+            <h1>Khondoker Naser Uddin High School</h1>
+            <p>Hazi Foyez Uddin Cross Road, Boyra, GPO-9000, Khulna</p>
+        </div>
+    </header>
+    <div class="teacher-profile-watermark" aria-hidden="true">
+        <img src="{% static 'images/logo.png' %}" alt="">
+    </div>
+    <div class="teacher-profile-print-identity">
+        {% if teacher.teacher_img %}
+        <img class="teacher-profile-print-photo" src="{{ teacher.teacher_img.url }}" alt="{{ teacher.teacher_name }} profile photo">
+        {% else %}
+        <div class="teacher-profile-print-photo-fallback" aria-hidden="true"><i class="fas fa-user"></i></div>
+        {% endif %}
+        <div>
+            <h2>{{ teacher.teacher_name }}</h2>
+            <p>{{ teacher.designation }} · Index Number: {{ teacher.teacher_id }}</p>
+        </div>
+    </div>
     <header class="teacher-profile-heading">
         <p class="teacher-profile-eyebrow">MyTeacher Portal</p>
         <h1 id="teacher-profile-title">Teacher Profile</h1>
-        <p>Your school profile and contact information</p>
+        <p>Your personal and professional information</p>
     </header>
 
     <article class="teacher-profile-card">
@@ -211,42 +325,77 @@
             {% else %}
             <div class="teacher-profile-photo-fallback" aria-hidden="true"><i class="fas fa-user"></i></div>
             {% endif %}
-            <p class="teacher-profile-eyebrow">Staff profile</p>
-            <h2>{{ teacher.teacher_name }}</h2>
-            <p class="teacher-profile-designation">{{ teacher.designation }}</p>
-            <span class="teacher-profile-id"><i class="fas fa-id-badge" aria-hidden="true"></i>{{ teacher.teacher_id }}</span>
+            <div class="teacher-profile-identity-copy">
+                <p class="teacher-profile-eyebrow">Staff profile</p>
+                <h2>{{ teacher.teacher_name }}</h2>
+                <p class="teacher-profile-designation">{{ teacher.designation }}</p>
+                <span class="teacher-profile-id"><i class="fas fa-id-badge" aria-hidden="true"></i>Index Number: {{ teacher.teacher_id }}</span>
+            </div>
         </section>
 
         <section class="teacher-profile-details" aria-labelledby="teacher-profile-details-title">
             <h2 id="teacher-profile-details-title">Profile information</h2>
-            <p class="teacher-profile-details-intro">Contact details and classroom assignment</p>
+            <p class="teacher-profile-details-intro">Personal and professional details</p>
 
-            <dl class="teacher-profile-grid">
-                <div class="teacher-profile-detail">
-                    <dt><i class="fas fa-id-badge" aria-hidden="true"></i>Teacher ID</dt>
-                    <dd>{{ teacher.teacher_id }}</dd>
-                </div>
-                <div class="teacher-profile-detail">
-                    <dt><i class="fas fa-envelope" aria-hidden="true"></i>Email address</dt>
-                    <dd>{{ teacher.email }}</dd>
-                </div>
-                <div class="teacher-profile-detail">
-                    <dt><i class="fas fa-phone-alt" aria-hidden="true"></i>Mobile number</dt>
-                    <dd>{{ teacher.mobile }}</dd>
-                </div>
-                <div class="teacher-profile-detail">
-                    <dt><i class="fas fa-chalkboard" aria-hidden="true"></i>Class teacher</dt>
-                    <dd>
-                        {% if teacher.is_class_teacher %}
-                        <span class="teacher-profile-class-badge">Class {{ teacher.class_teacher_of }}</span>
-                        {% else %}
-                        Not assigned
-                        {% endif %}
-                    </dd>
-                </div>
-            </dl>
+            <div class="teacher-profile-table-wrap">
+                <table class="teacher-profile-table">
+                    <tbody>
+                        <tr>
+                            <th>Teacher Name (English)</th>
+                            <td>{{ teacher.teacher_name|default:"-" }}</td>
+                            <th>Teacher Name (Bangla)</th>
+                            <td>{{ teacher.teacher_name_bangla|default:"-" }}</td>
+                        </tr>
+                        <tr>
+                            <th>Index Number</th>
+                            <td>{{ teacher.teacher_id|default:"-" }}</td>
+                            <th>Designation</th>
+                            <td>{{ teacher.designation|default:"-" }}</td>
+                        </tr>
+                        <tr>
+                            <th>Subject</th>
+                            <td>{{ teacher.subject|default:"-" }}</td>
+                            <th>Mobile Number</th>
+                            <td>{{ teacher.mobile|default:"-" }}</td>
+                        </tr>
+                        <tr>
+                            <th>Email Address</th>
+                            <td colspan="3">{{ teacher.email|default:"-" }}</td>
+                        </tr>
+                        <tr>
+                            <th>Blood Group</th>
+                            <td>{{ teacher.blood_group|default:"-" }}</td>
+                            <th>Date of Birth</th>
+                            <td>{{ teacher.date_of_birth|date:"d M Y"|default:"-" }}</td>
+                        </tr>
+                        <tr>
+                            <th>Permanent Address</th>
+                            <td colspan="3">{{ teacher.permanent_address|default:"-" }}</td>
+                        </tr>
+                        <tr>
+                            <th>Current Address</th>
+                            <td colspan="3">{{ teacher.current_address|default:"-" }}</td>
+                        </tr>
+                        <tr>
+                            <th>Father's Name (Bangla)</th>
+                            <td>{{ teacher.father_name_bangla|default:"-" }}</td>
+                            <th>Father's Name (English)</th>
+                            <td>{{ teacher.father_name_english|default:"-" }}</td>
+                        </tr>
+                        <tr>
+                            <th>Mother's Name (Bangla)</th>
+                            <td>{{ teacher.mother_name_bangla|default:"-" }}</td>
+                            <th>Mother's Name (English)</th>
+                            <td>{{ teacher.mother_name_english|default:"-" }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
 
             <div class="teacher-profile-actions">
+                <button type="button" class="teacher-profile-action teacher-profile-action-primary" onclick="window.print()">
+                    <i class="fas fa-file-pdf" aria-hidden="true"></i>Print / Download A4 PDF
+                </button>
                 {% if teacher.designation == 'Headmaster' or teacher.designation == 'Assistant Headmaster' %}
                 <a href="{% url 'myteacher:manual_asr' %}" class="teacher-profile-action teacher-profile-action-primary">
                     <i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i>Manual ASR
@@ -258,5 +407,10 @@
             </div>
         </section>
     </article>
+    <div class="teacher-profile-signature">
+        <img src="{% static 'images/sign-cropped.png' %}" alt="Headmaster signature">
+        <div class="teacher-profile-signature-line"></div>
+        <p>Headmaster</p>
+    </div>
 </section>
 {% endblock %}

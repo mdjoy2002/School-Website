@@ -206,16 +206,6 @@ class Teacher(CompressedUploadMixin, models.Model):
         ('TEACHER', 'সহকারী শিক্ষক'),
         ('STAFF', 'কর্মচারী'),
     )
-    BLOOD_GROUP_CHOICES = (
-        ('A+', 'A+'),
-        ('A-', 'A-'),
-        ('B+', 'B+'),
-        ('B-', 'B-'),
-        ('AB+', 'AB+'),
-        ('AB-', 'AB-'),
-        ('O+', 'O+'),
-        ('O-', 'O-'),
-    )
     DESIGNATION_CHOICES = [
         ('Headmaster', 'প্রতিষ্ঠান প্রধান'),
         ('Assistant Headmaster', 'সহকারী প্রধান শিক্ষক'),
@@ -236,19 +226,6 @@ class Teacher(CompressedUploadMixin, models.Model):
     IMAGE_FIELDS = ['image']
     phone = models.CharField(max_length=15, blank=True, null=True, verbose_name="ফোন নম্বর")
     email = models.EmailField(blank=True, null=True, verbose_name="ইমেইল")
-    permanent_address = models.TextField(blank=True, verbose_name="স্থায়ী ঠিকানা")
-    present_address = models.TextField(blank=True, verbose_name="বর্তমান ঠিকানা")
-    blood_group = models.CharField(
-        max_length=3,
-        choices=BLOOD_GROUP_CHOICES,
-        blank=True,
-        verbose_name="রক্তের গ্রুপ",
-    )
-    date_of_birth = models.DateField(null=True, blank=True, verbose_name="জন্ম তারিখ")
-    father_name_bn = models.CharField(max_length=100, blank=True, verbose_name="পিতার নাম (বাংলা)")
-    father_name_en = models.CharField(max_length=100, blank=True, verbose_name="পিতার নাম (ইংরেজি)")
-    mother_name_bn = models.CharField(max_length=100, blank=True, verbose_name="মাতার নাম (বাংলা)")
-    mother_name_en = models.CharField(max_length=100, blank=True, verbose_name="মাতার নাম (ইংরেজি)")
     order = models.PositiveIntegerField(default=0, verbose_name="ক্রমিক নং (সিরিয়াল)")
 
     def __str__(self): return self.name

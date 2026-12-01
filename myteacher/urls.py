@@ -6,6 +6,7 @@ app_name = "myteacher"
 urlpatterns = [
     path('', views.home, name='home'),
     path('dashboard/', views.dashboard_view, name='dashboard'), # নতুন ড্যাশবোর্ড পাথ
+    path('teacher-details/', views.teacher_directory_view, name='teacher_directory'),
     path('logout/', views.teacher_logout_view, name='logout'),
     path('mark-entry/', views.mark_entry_view, name='mark_entry'),
     path('mark-entry/history/', views.mark_entry_history_view, name='mark_entry_history'),
