@@ -12,7 +12,7 @@ from sms_management.access import user_can_access_sms
 from django.http import Http404, HttpResponse, HttpResponseBadRequest, HttpResponseForbidden
 from django.template.loader import get_template
 from django.urls import reverse
-from django.db.models import Max, Q
+from django.db.models import Case, IntegerField, Max, Q, Value, When
 from django.db import transaction
 from django.conf import settings
 from django.contrib.staticfiles import finders
@@ -209,7 +209,14 @@ def teacher_directory_view(request):
         return HttpResponseForbidden("Only the Headmaster can view the teacher directory.")
 
     return render(request, 'myteacher/teacher_directory.html', {
-        'teacher_directory': Teacher.objects.order_by('teacher_name'),
+        'teacher_directory': Teacher.objects.order_by(
+            Case(
+                When(designation='Headmaster', then=Value(0)),
+                default=Value(1),
+                output_field=IntegerField(),
+            ),
+            'teacher_name',
+        ),
     })
 
 

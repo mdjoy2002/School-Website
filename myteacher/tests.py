@@ -799,6 +799,10 @@ class DashboardTeacherDirectoryTests(TestCase):
             set(response.context['teacher_directory'].values_list('pk', flat=True)),
             {self.headmaster.pk, self.teacher.pk, self.assistant_headmaster.pk},
         )
+        self.assertEqual(
+            response.context['teacher_directory'].first().pk,
+            self.headmaster.pk,
+        )
         self.assertContains(response, 'Directory Teacher')
         self.assertContains(response, 'শিক্ষকের বাংলা নাম')
         self.assertContains(response, 'Subject')
