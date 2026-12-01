@@ -64,6 +64,11 @@ class Student(models.Model):
     father_name = models.CharField(max_length=100, verbose_name="Father's Name")
     mother_name = models.CharField(max_length=100, verbose_name="Mother's Name")
     student_id = models.CharField(max_length=7, unique=True, blank=True, verbose_name="Student ID (7 Digits)")
+    registration_number = models.CharField(
+        max_length=50,
+        blank=True,
+        verbose_name="Registration Number",
+    )
     gender = models.CharField(max_length=10, choices=GENDER_CHOICES, default='Male', verbose_name="Gender")
     date_of_birth = models.DateField(null=True, blank=True, verbose_name="Date of Birth")
     blood_group = models.CharField(

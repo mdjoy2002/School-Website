@@ -48,6 +48,25 @@ class StudentBloodGroupAdminTests(TestCase):
         self.student.refresh_from_db()
         self.assertEqual(self.student.blood_group, 'O+')
 
+    def test_existing_student_registration_number_is_editable_from_admin_list(self):
+        url = reverse('admin:students_student_changelist')
+        response = self.client.get(url)
+
+        self.assertContains(response, 'name="form-0-registration_number"')
+        response = self.client.post(url, {
+            'form-TOTAL_FORMS': '1',
+            'form-INITIAL_FORMS': '1',
+            'form-MIN_NUM_FORMS': '0',
+            'form-MAX_NUM_FORMS': '1000',
+            'form-0-id': str(self.student.pk),
+            'form-0-registration_number': '2024-123456',
+            'form-0-blood_group': '',
+            '_save': 'Save',
+        })
+
+        self.student.refresh_from_db()
+        self.assertEqual(self.student.registration_number, '2024-123456')
+
 
 class StudentPortalTests(TestCase):
     def setUp(self):

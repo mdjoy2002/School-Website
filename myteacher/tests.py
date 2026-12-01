@@ -168,12 +168,41 @@ class JSCCertificateTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'JSC Annual Examination Certificate')
-        self.assertContains(response, 'Annual (Final)')
-        self.assertContains(response, 'Mathematics')
-        self.assertContains(response, '80.00 / 100.00')
+        self.assertContains(response, 'Junior School Certificate Examination')
+        self.assertContains(response, 'JSC') 
+        self.assertContains(response, 'Annual Examination')
+        self.assertContains(response, 'G. P. A.')
+        self.assertContains(response, 'class="jsc-gpa"')
         self.assertContains(response, 'Print / Save as PDF')
-        self.assertContains(response, 'not a Bangladesh Education Board certificate')
+        self.assertContains(response, '01/01/2010')
+        self.assertNotContains(response, 'January 2010')
+        self.assertContains(response, 'son of')
+        self.assertContains(response, 'His date of birth is')
+        self.assertContains(response, 'id="jscGpaInput"')
+        self.assertContains(response, 'id="jscResultInput"')
+        self.assertContains(response, 'id="jscPositionInput"')
+        self.assertContains(response, 'id="jscIssueDateInput"')
+        generated_date = response.context['generated_on'].strftime('%Y-%m-%d')
+        self.assertContains(response, f'value="{generated_date}"')
+        self.assertContains(response, 'id="jscIssueDateDisplay"')
+        self.assertContains(response, 'Edits apply to this certificate only')
+
+    def test_certificate_uses_gender_appropriate_words(self):
+        url = reverse('myteacher:jsc_certificate_print', args=[self.student.pk])
+        params = {'exam_year': '2025'}
+
+        self.student.gender = 'Female'
+        self.student.save(update_fields=['gender'])
+        response = self.client.get(url, params)
+        self.assertContains(response, 'daughter of')
+        self.assertContains(response, 'Her date of birth is')
+        self.assertNotContains(response, 'son of')
+
+        self.student.gender = 'Other'
+        self.student.save(update_fields=['gender'])
+        response = self.client.get(url, params)
+        self.assertContains(response, 'child of')
+        self.assertContains(response, 'Their date of birth is')
 
     def test_certificate_is_unavailable_without_annual_marks(self):
         student_without_annual_result = self.create_student('No Result Student', 'JSC0004', '8', 3)

@@ -1766,7 +1766,7 @@ def jsc_certificate_print_view(request, student_id):
     if not result_data['has_marks']:
         raise Http404
 
-    return render(request, 'myteacher/jsc_certificate_print.html', {
+    return render(request, 'myteacher/jsc_certificate.html', {
         'student': student,
         'result_data': result_data,
         'exam_year': exam_year,

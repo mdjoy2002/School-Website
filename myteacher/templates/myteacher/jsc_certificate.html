@@ -1,119 +1,473 @@
 {% extends 'myteacher/base.html' %}
+{% load static %}
 
-{% block title %}JSC Certificate Generator{% endblock %}
+{% block title %}{% if result_data %}JSC Certificate · {{ student.full_name }}{% else %}JSC Certificate Generator{% endif %}{% endblock %}
 
 {% block extra_head %}
+{% if result_data %}
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=EB+Garamond:ital,wght@0,500;0,600;0,700;1,400;1,500;1,600&family=Allura&family=Arimo:wght@400;700&display=swap" rel="stylesheet">
 <style>
-    .jsc-page { max-width: 1180px; margin: 0 auto; padding: 28px 20px 40px; }
-    .jsc-hero, .jsc-panel {
-        border: 1px solid var(--pt-line); border-radius: 20px; background: var(--pt-glass);
-        box-shadow: 0 16px 38px rgba(15, 50, 35, .08); backdrop-filter: blur(14px);
+    @page { size: A4 landscape; margin: 0; }
+
+    /* ---- Self-hosted fonts (work even when Google Fonts is blocked/offline) ----
+       Put these files in  static/fonts/  (see notes). Missing files fail silently
+       and the fallback stacks below are used instead. */
+    @font-face { font-family: 'AlluraLocal'; src: local('Allura'), local('Allura-Regular'), url("{% static 'fonts/Allura-Regular.ttf' %}") format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
+    @font-face { font-family: 'CourierPrimeLocal'; src: local('Courier Prime'), url("{% static 'fonts/CourierPrime-Regular.ttf' %}") format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
+    @font-face { font-family: 'CourierPrimeLocal'; src: local('Courier Prime Bold'), url("{% static 'fonts/CourierPrime-Bold.ttf' %}") format('truetype'); font-weight: 700; font-style: normal; font-display: swap; }
+    @font-face { font-family: 'EBGaramondLocal'; src: local('EB Garamond'), url("{% static 'fonts/EBGaramond-Regular.ttf' %}") format('truetype'); font-weight: 400 800; font-style: normal; font-display: swap; }
+    @font-face { font-family: 'EBGaramondLocal'; src: local('EB Garamond Italic'), url("{% static 'fonts/EBGaramond-Italic.ttf' %}") format('truetype'); font-weight: 400 800; font-style: italic; font-display: swap; }
+
+    .jsc-print-page { max-width: 1250px; margin: 0 auto; padding: 18px 20px 34px; }
+    .jsc-print-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+    .jsc-print-actions a, .jsc-print-actions button {
+        display: inline-flex; align-items: center; gap: 8px; padding: 10px 15px; border: 0;
+        border-radius: 10px; background: #176b4a; color: #fff; font: inherit;
+        font-size: .9rem; font-weight: 700; text-decoration: none; cursor: pointer;
     }
-    .jsc-hero { display: flex; align-items: center; gap: 18px; padding: 24px; margin-bottom: 20px; }
-    .jsc-hero-icon {
-        flex: 0 0 58px; width: 58px; height: 58px; display: grid; place-items: center;
-        border-radius: 18px; color: #fff; font-size: 1.45rem;
-        background: linear-gradient(135deg, #176b4a, #b18a36);
+    .jsc-print-actions .jsc-back { background: #263b32; }
+    .jsc-result-editor {
+        display: flex; flex-wrap: wrap; align-items: end; justify-content: center; gap: 12px;
+        margin: 0 auto 16px; padding: 14px; border: 1px solid #d5dece; border-radius: 12px;
+        background: #fff; font: 14px Arial, sans-serif;
     }
-    .jsc-hero h1 { margin: 0 0 6px; color: var(--pt-ink); font-size: clamp(1.35rem, 3vw, 1.9rem); font-weight: 800; }
-    .jsc-hero p { margin: 0; color: var(--pt-muted); line-height: 1.65; }
-    .jsc-panel { padding: 22px; }
-    .jsc-toolbar { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
-    .jsc-toolbar h2 { margin: 0 0 5px; color: var(--pt-ink); font-size: 1.1rem; font-weight: 750; }
-    .jsc-toolbar p { margin: 0; color: var(--pt-muted); font-size: .9rem; }
-    .jsc-filter { display: flex; align-items: center; gap: 9px; color: var(--pt-ink); font-size: .9rem; font-weight: 650; }
-    .jsc-filter select {
-        min-width: 130px; padding: 9px 34px 9px 12px; border: 1px solid var(--pt-line);
-        border-radius: 11px; background: var(--pt-solid); color: var(--pt-ink); font: inherit;
+    .jsc-result-editor label { display: grid; gap: 5px; color: #263b32; font-weight: 700; }
+    .jsc-result-editor input, .jsc-result-editor select {
+        min-width: 120px; padding: 8px 10px; border: 1px solid #aeb9ad; border-radius: 7px;
+        background: #fff; color: #1c1c1c; font: inherit;
     }
-    .jsc-table-wrap { overflow-x: auto; border: 1px solid var(--pt-line); border-radius: 14px; }
-    .jsc-table { width: 100%; border-collapse: collapse; min-width: 650px; color: var(--pt-ink); }
-    .jsc-table th, .jsc-table td { padding: 13px 15px; border-bottom: 1px solid var(--pt-line); text-align: left; }
-    .jsc-table th { background: var(--pt-tint); color: var(--pt-ink); font-size: .8rem; letter-spacing: .04em; text-transform: uppercase; }
-    .jsc-table tr:last-child td { border-bottom: 0; }
-    .jsc-student-name { font-weight: 750; }
-    .jsc-muted { color: var(--pt-muted); font-size: .86rem; }
-    .jsc-button {
-        display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 9px 13px;
-        border-radius: 10px; background: linear-gradient(135deg, #176b4a, #23865c); color: #fff;
-        font-size: .85rem; font-weight: 700; text-decoration: none; white-space: nowrap;
+    .jsc-result-editor button {
+        padding: 9px 14px; border: 0; border-radius: 8px; background: #176b4a;
+        color: #fff; font: inherit; font-weight: 700; cursor: pointer;
     }
-    .jsc-button:hover { color: #fff; filter: brightness(1.06); }
-    .jsc-empty { padding: 34px 16px; color: var(--pt-muted); text-align: center; }
-    .jsc-empty i { display: block; margin-bottom: 10px; color: #b18a36; font-size: 1.8rem; }
-    @media (max-width: 600px) {
-        .jsc-page { padding: 18px 12px 28px; }
-        .jsc-hero { align-items: flex-start; padding: 18px; }
-        .jsc-hero-icon { flex-basis: 46px; width: 46px; height: 46px; border-radius: 14px; font-size: 1.15rem; }
-        .jsc-panel { padding: 15px; }
-        .jsc-toolbar { align-items: stretch; }
-        .jsc-filter { justify-content: space-between; }
+    .jsc-result-editor-note { flex-basis: 100%; color: #58665c; text-align: center; font-size: 12px; }
+
+    .jsc-fit { width: 100%; position: relative; }
+    .jsc-sheet {
+        position: relative; width: 297mm; height: 210mm; overflow: hidden; transform-origin: top left;
+        color: #1c1c1c; box-shadow: 0 14px 40px rgba(0,0,0,.25);
+        font-family: var(--serif);
+        background:
+            radial-gradient(ellipse at 50% 50%, #fffef8 0%, rgba(255,254,248,0) 70%),
+            linear-gradient(135deg, #f4f3e6, #eef0e0 55%, #f6f3e4);
+        -webkit-print-color-adjust: exact; print-color-adjust: exact;
+    }
+    .jsc-sheet { --hand: 'AlluraLocal', Allura, 'Segoe Script', 'Lucida Handwriting', 'Brush Script MT', 'Apple Chancery', 'Snell Roundhand', 'URW Chancery L', 'Z003', cursive; --mono: 'CourierPrimeLocal', 'Courier Prime', 'Courier New', Courier, monospace; --serif: 'EBGaramondLocal', 'EB Garamond', Garamond, Georgia, 'Times New Roman', serif; }
+    .jsc-sheet *, .jsc-sheet *::before, .jsc-sheet *::after { box-sizing: border-box; }
+    .jsc-sheet p, .jsc-sheet h1 { margin: 0; }
+
+    /* fine engraved line texture inside the frame */
+    .jsc-tint {
+        position: absolute; inset: 15mm; z-index: 0; pointer-events: none;
+        background:
+            repeating-linear-gradient(0deg, rgba(23,107,74,.07) 0 .2mm, transparent .2mm 1.1mm),
+            linear-gradient(90deg, transparent, rgba(177,138,54,.10) 25%, rgba(177,138,54,.10) 75%, transparent);
+        -webkit-mask-image: radial-gradient(ellipse at center, #000 35%, transparent 95%);
+                mask-image: radial-gradient(ellipse at center, #000 35%, transparent 95%);
+    }
+    .jsc-art { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+    .jsc-art.back { z-index: 0; }
+    .jsc-art.front { z-index: 2; }
+
+    .jsc-content { position: relative; z-index: 3; height: 100%; padding: 18mm 28mm 15mm; display: flex; flex-direction: column; }
+
+    /* ---------- header ---------- */
+    .jsc-head { text-align: center; font-family: Arimo, Arial, sans-serif; font-weight: 700; text-transform: uppercase; color: #0f3d2c; }
+    .jsc-head .en { font-size: 27px; line-height: 1.15; letter-spacing: .8px; }
+    .jsc-head .addr { font-size: 12.5px; letter-spacing: 1.7px; margin-top: 3px; color: #333; }
+
+    .jsc-meta { display: grid; grid-template-columns: 1fr 86px 1fr; align-items: center; margin-top: 7px; }
+    .jsc-meta .l { font-family: var(--mono); font-size: 15px; line-height: 1.55; }
+    .jsc-meta .l b { font-weight: 700; letter-spacing: 1.5px; color: #7d2b36; }
+    .jsc-meta .r { text-align: right; font-family: Arimo, Arial, sans-serif; font-weight: 700; font-size: 15px; color: #111; }
+    .jsc-meta .logo { text-align: center; }
+    .jsc-meta .logo img { max-height: 74px; max-width: 82px; object-fit: contain; }
+
+    .jsc-title {
+        margin: 8px 0 0; text-align: center; font-family: var(--serif);
+        font-weight: 700; font-size: 25px; letter-spacing: 3px; text-transform: uppercase; color: #0f4a34;
+    }
+    .jsc-rule { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 3px 0 4px; }
+    .jsc-rule i { display: block; height: 0; width: 120px; border-top: 1px solid #b18a36; border-bottom: 1px solid #b18a36; padding-top: 1.5px; }
+    .jsc-rule b { display: block; width: 8px; height: 8px; background: #7d2b36; transform: rotate(45deg); outline: 1px solid #b18a36; outline-offset: 2px; }
+    .jsc-class { text-align: center; font-size: 19px; font-style: italic; margin-bottom: 5px; }
+    .jsc-class span {
+        font-family: var(--hand); font-style: normal; font-size: 30px; color: #1b2a5c;
+        border-bottom: 1px solid #1c1c1c; padding: 0 12px; margin-left: 6px; line-height: 1;
+    }
+
+    /* ---------- body lines ---------- */
+    .jsc-line { display: flex; align-items: flex-end; gap: 10px; margin-bottom: 6px; min-height: 31px; }
+    .jsc-line .lb { font-style: italic; font-size: 20px; white-space: nowrap; padding-bottom: 3px; }
+    .jsc-line .lb.type { font-family: var(--mono); font-style: normal; font-size: 16.5px; padding-bottom: 5px; }
+    .jsc-line .fl {
+        flex: 1; border-bottom: 1px dotted #1c1c1c; padding: 0 10px 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        font-family: var(--hand); font-size: 33px; line-height: 1.05; color: #1b2a5c;
+    }
+    .jsc-line .fl.sm { flex: 0 0 auto; min-width: 150px; text-align: center; }
+
+    .jsc-para { font-size: 20.5px; font-style: italic; line-height: 1.95; margin-top: 4px; }
+    .jsc-para .hv { font-family: var(--hand); font-style: normal; font-size: 30px; color: #1b2a5c; padding: 0 4px; line-height: 1; }
+    .jsc-para .hn { font-family: var(--mono); font-style: normal; font-weight: 700; font-size: 18px; padding: 0 4px; color: #7d2b36; }
+    .jsc-gpa { white-space: nowrap; }
+
+    /* ---------- footer ---------- */
+    .jsc-foot { margin-top: auto; display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; }
+    .jsc-foot-l { font-size: 17px; font-style: italic; line-height: 1.7; }
+    .jsc-foot-l b { font-family: var(--mono); font-style: normal; font-size: 14.5px; letter-spacing: .4px; color: #0f4a34; }
+
+    .jsc-sign { width: 270px; text-align: center; }
+    .jsc-sign-space { height: 56px; }
+    .jsc-sign-line { border-top: 1.2px solid #1c1c1c; }
+    .jsc-sign-name { font-family: Arimo, Arial, sans-serif; font-weight: 700; font-size: 14.5px; letter-spacing: 1px; margin-top: 5px; }
+    .jsc-sign-role { font-family: Arimo, Arial, sans-serif; font-size: 13.5px; }
+    .jsc-sign-school { font-size: 13px; font-style: italic; color: #444; }
+    .jsc-note { margin-top: 7px; text-align: center; font-family: Arimo, Arial, sans-serif; font-size: 11.5px; color: #555; }
+
+    @media print {
+        html, body, body.pt-body { width: 297mm !important; height: 210mm !important; margin: 0 !important; padding: 0 !important; background: #fff !important; }
+        .pt-main { width: 297mm !important; margin: 0 !important; padding: 0 !important; }
+        .jsc-print-page { width: 297mm; max-width: none; margin: 0; padding: 0; }
+        .jsc-print-actions, .jsc-result-editor { display: none !important; }
+        .jsc-fit { height: 210mm !important; }
+        .jsc-sheet { transform: none !important; margin: 0 !important; box-shadow: none; page-break-after: avoid; break-after: avoid; }
     }
 </style>
+{% else %}
+<style>
+    .jsc-page { max-width: 1180px; margin: 0 auto; padding: 28px 20px 40px; }
+    .jsc-hero, .jsc-panel { border: 1px solid var(--pt-line); border-radius: 20px; background: var(--pt-glass); box-shadow: 0 16px 38px rgba(15,50,35,.08); }
+    .jsc-hero { display: flex; align-items: center; gap: 18px; padding: 24px; margin-bottom: 20px; }
+    .jsc-hero-icon { flex: 0 0 58px; width: 58px; height: 58px; display: grid; place-items: center; border-radius: 18px; color: #fff; background: linear-gradient(135deg,#176b4a,#b18a36); }
+    .jsc-hero h1 { margin: 0 0 6px; font-size: 1.9rem; }
+    .jsc-hero p { margin: 0; color: var(--pt-muted); }
+    .jsc-panel { padding: 22px; }
+    .jsc-toolbar { display: flex; justify-content: space-between; align-items: end; gap: 16px; margin-bottom: 18px; }
+    .jsc-filter { display: flex; align-items: center; gap: 9px; }
+    .jsc-filter select { min-width: 130px; padding: 9px 12px; border: 1px solid var(--pt-line); border-radius: 11px; }
+    .jsc-table-wrap { overflow-x: auto; border: 1px solid var(--pt-line); border-radius: 14px; }
+    .jsc-table { width: 100%; border-collapse: collapse; min-width: 650px; }
+    .jsc-table th, .jsc-table td { padding: 13px 15px; border-bottom: 1px solid var(--pt-line); text-align: left; }
+    .jsc-table th { background: var(--pt-tint); }
+    .jsc-button { display: inline-flex; align-items: center; gap: 8px; padding: 9px 13px; border-radius: 10px; background: #176b4a; color: #fff; text-decoration: none; }
+    .jsc-empty { padding: 34px 16px; color: var(--pt-muted); text-align: center; }
+</style>
+{% endif %}
 {% endblock %}
 
 {% block content %}
+{% if result_data %}
+<div class="jsc-print-page">
+    <div class="jsc-print-actions no-print">
+        <a class="jsc-back" href="{% url 'myteacher:jsc_certificate' %}?exam_year={{ exam_year }}">← Back to students</a>
+        <button type="button" onclick="window.print()">Print / Save as PDF</button>
+    </div>
+    <form class="jsc-result-editor no-print" id="jscResultEditor">
+        <label for="jscGpaInput">GPA (0–5)
+            <input id="jscGpaInput" type="number" min="0" max="5" step="0.01" required value="{{ result_data.overall_gpa|floatformat:2 }}">
+        </label>
+        <label for="jscResultInput">Pass / Fail
+            <select id="jscResultInput">
+                <option value="Pass" {% if result_data.result_status == 'Pass' %}selected{% endif %}>Pass</option>
+                <option value="Fail" {% if result_data.result_status == 'Fail' %}selected{% endif %}>Fail</option>
+            </select>
+        </label>
+        <label for="jscPositionInput">Position
+            <input id="jscPositionInput" type="text" maxlength="30" value="{{ result_data.position_display }}">
+        </label>
+        <label for="jscIssueDateInput">Issue date
+            <input id="jscIssueDateInput" type="date" required value="{{ generated_on|date:'Y-m-d' }}">
+        </label>
+        <button type="submit">Update certificate</button>
+        <div class="jsc-result-editor-note">Edits apply to this certificate only and are not saved to student records.</div>
+    </form>
+
+    <div class="jsc-fit" id="jscFit">
+        <article class="jsc-sheet" id="jscSheet" aria-label="Junior School Certificate">
+
+            <div class="jsc-tint"></div>
+
+            <!-- Back layer: guilloche rosette watermark (filled by script below) -->
+            <svg class="jsc-art back" viewBox="0 0 297 210" preserveAspectRatio="none" aria-hidden="true">
+                <g id="jscRosette" fill="none" stroke-linecap="round"></g>
+                <g font-family="Arimo, Arial, sans-serif" font-weight="700" font-size="13" text-anchor="middle" fill="none" stroke="#176b4a" stroke-width=".2" opacity=".35">
+                    <text x="148.5" y="100">KHONDOKER NASER UDDIN</text>
+                    <text x="148.5" y="116">HIGH SCHOOL · KHULNA</text>
+                </g>
+            </svg>
+
+            <!-- Front layer: border art. All patterns are drawn by script as plain paths,
+                 so nothing depends on SVG <pattern>, textLength or font scaling. -->
+            <svg class="jsc-art front" id="jscFrame" viewBox="0 0 297 210" preserveAspectRatio="none" aria-hidden="true">
+                <defs>
+                    <path id="jscTextPath" d="M11.1 11.1 H285.9 V198.9 H11.1 Z" fill="none"/>
+                </defs>
+
+                <!-- outer band background + woven guilloche -->
+                <path d="M3.6 3.6 H293.4 V206.4 H3.6 Z M8.5 8.5 H288.5 V201.5 H8.5 Z" fill="#f3efdc" fill-rule="evenodd"/>
+                <g id="jscBand" fill="none" stroke-linecap="round" stroke-linejoin="round"></g>
+
+                <!-- rules around the band -->
+                <rect x="3.6" y="3.6" width="289.8" height="202.8" fill="none" stroke="#0f4a34" stroke-width=".55"/>
+                <rect x="4.5" y="4.5" width="288" height="201" fill="none" stroke="#b18a36" stroke-width=".18"/>
+                <rect x="8.5" y="8.5" width="280" height="193" fill="none" stroke="#0f4a34" stroke-width=".3"/>
+
+                <!-- micro-text strip -->
+                <path d="M8.5 8.5 H288.5 V201.5 H8.5 Z M12.6 12.6 H284.4 V197.4 H12.6 Z" fill="#e4eadb" fill-opacity=".85" fill-rule="evenodd"/>
+                <text id="jscMicro" font-family="Arimo, Arial, sans-serif" font-weight="700" font-size="1.55" fill="#2f4a3c" letter-spacing=".25">
+                    <textPath id="jscMicroPath" href="#jscTextPath" xlink:href="#jscTextPath" xmlns:xlink="http://www.w3.org/1999/xlink"></textPath>
+                </text>
+                <rect x="12.6" y="12.6" width="271.8" height="184.8" fill="none" stroke="#0f4a34" stroke-width=".35"/>
+
+                <!-- inner gold double rule -->
+                <rect x="14.2" y="14.2" width="268.6" height="181.6" fill="none" stroke="#b18a36" stroke-width=".5"/>
+                <rect x="15.2" y="15.2" width="266.6" height="179.6" fill="none" stroke="#b18a36" stroke-width=".18"/>
+
+                <g id="jscCorners"></g>
+            </svg>
+
+            <div class="jsc-content">
+                <header class="jsc-head">
+                    <div class="en">Khondoker Naser Uddin High School</div>
+                    <div class="addr">Hazi Foyez Uddin Cross Road, Boyra, GPO-9000, Khulna</div>
+                </header>
+
+                <div class="jsc-meta">
+                    <div class="l">
+                        <div>Serial No. <b>{{ certificate_number }}</b></div>
+                        <div>Student ID <b>{{ student.student_id|default:"—" }}</b></div>
+                    </div>
+                    <div class="logo"><img src="{% static 'images/jsc-logo-transparent.png' %}" alt="School logo"></div>
+                    <div class="r">Registration No. {{ student.registration_number|default:"—" }}</div>
+                </div>
+
+                <h1 class="jsc-title">Junior School Certificate Examination, {{ exam_year }}</h1>
+                <div class="jsc-rule"><i></i><b></b><i></i></div>
+                <div class="jsc-class">Class <span>Eight</span></div>
+
+                <div class="jsc-line"><span class="lb type">This is to certify that</span><span class="fl">{{ student.full_name }}</span></div>
+                <div class="jsc-line"><span class="lb">{% if student.gender == 'Female' %}daughter{% elif student.gender == 'Male' %}son{% else %}child{% endif %} of</span><span class="fl">{{ student.father_name|default:"" }}</span></div>
+                <div class="jsc-line"><span class="lb">and</span><span class="fl">{{ student.mother_name|default:"" }}</span></div>
+                <div class="jsc-line"><span class="lb">of</span><span class="fl">Khondoker Naser Uddin High School</span></div>
+                <div class="jsc-line">
+                    <span class="lb">bearing Roll</span><span class="fl sm">{{ student.class_roll|default:"—" }}</span>
+                    <span class="lb">No.</span><span class="fl">{{ student.student_id|default:"—" }}</span>
+                    <span class="lb" id="jscPassPhrase">{% if result_data.result_status|lower == "pass" or result_data.result_status|lower == "passed" %}duly passed the{% else %}appeared in the{% endif %}</span>
+                </div>
+
+                <p class="jsc-para">
+                    Junior School Certificate (JSC) Annual Examination of Class Eight held in the year
+                    <span class="hv">{{ exam_year }}</span> and secured
+                    <span class="jsc-gpa">G. P. A. <span class="hn" id="jscGpaDisplay">{{ result_data.overall_gpa|floatformat:2 }}</span></span>
+                    (Grade <span class="hn">{{ result_data.overall_grade }}</span>) in the scale of 5.00.
+                </p>
+                <p class="jsc-para" style="margin-top:0">
+                    {% if student.gender == 'Female' %}Her{% elif student.gender == 'Male' %}His{% else %}Their{% endif %} date of birth is
+                    {% if student.date_of_birth %}<span class="hn">{{ student.date_of_birth|date:"d/m/Y" }}</span>{% else %}<span class="hn">—</span>{% endif %}.
+                </p>
+
+                <footer class="jsc-foot">
+                    <div class="jsc-foot-l">
+                        {% if generated_on %}<div>Date of Issue : <b id="jscIssueDateDisplay">{{ generated_on|date:"F j, Y" }}</b></div>{% endif %}
+                        <div>Result : <b id="jscResultDisplay">{{ result_data.result_status }}</b><span id="jscPositionContainer"{% if not result_data.position_display %} hidden{% endif %}> &nbsp;·&nbsp; Position : <b id="jscPositionDisplay">{{ result_data.position_display }}</b></span></div>
+                    </div>
+
+                    <div class="jsc-sign">
+                        <div class="jsc-sign-space"></div>
+                        <div class="jsc-sign-line"></div>
+                        <div class="jsc-sign-name">MD. SALIM SARDER</div>
+                        <div class="jsc-sign-role">Headmaster</div>
+                        <div class="jsc-sign-school">Khondoker Naser Uddin High School</div>
+                    </div>
+                </footer>
+               
+            
+        </article>
+    </div>
+</div>
+
+<script>
+(function () {
+    var NS = 'http://www.w3.org/2000/svg';
+    function el(name, attrs, parent) {
+        var e = document.createElementNS(NS, name);
+        for (var k in attrs) { e.setAttribute(k, attrs[k]); }
+        if (parent) { parent.appendChild(e); }
+        return e;
+    }
+    function wave(x0, x1, yc, amp, period, ph) {
+        var d = '', first = true;
+        for (var x = x0; x <= x1 + 0.001; x += 0.25) {
+            var y = yc + amp * Math.sin((x - x0) / period * 2 * Math.PI + ph);
+            d += (first ? 'M' : 'L') + x.toFixed(2) + ' ' + y.toFixed(2);
+            first = false;
+        }
+        return d;
+    }
+
+    /* ---- 1. Woven guilloche band (3 strands + 3 counter-strands) ---- */
+    var band = document.getElementById('jscBand');
+    var GREEN = '#176b4a', GOLD = '#b18a36', WINE = '#7d2b36';
+    var cols = [GREEN, GOLD, WINE];
+    function drawBand(g, len) {
+        for (var i = 0; i < 3; i++) {
+            var ph = i * 2 * Math.PI / 3;
+            el('path', { d: wave(3.6, 3.6 + len, 6.05, 1.75, 7.2, ph), stroke: cols[i], 'stroke-width': .38 }, g);
+            el('path', { d: wave(3.6, 3.6 + len, 6.05, 1.75, 7.2, ph + Math.PI), stroke: cols[(i + 1) % 3], 'stroke-width': .16, opacity: .8 }, g);
+        }
+    }
+    var top = el('g', {}, band);
+    drawBand(top, 289.8);
+    var bottom = el('g', { transform: 'translate(297 210) rotate(180)' }, band);
+    drawBand(bottom, 289.8);
+    var left = el('g', { transform: 'translate(0 210) rotate(-90)' }, band);
+    drawBand(left, 202.8);
+    var right = el('g', { transform: 'translate(297 0) rotate(90)' }, band);
+    drawBand(right, 202.8);
+
+    /* ---- 2. Corner rosettes ---- */
+    var corners = document.getElementById('jscCorners');
+    [[8.1, 8.1], [288.9, 8.1], [8.1, 201.9], [288.9, 201.9]].forEach(function (c) {
+        var g = el('g', { transform: 'translate(' + c[0] + ' ' + c[1] + ')' }, corners);
+        el('rect', { x: -4.5, y: -4.5, width: 9, height: 9, fill: '#f3efdc', stroke: '#0f4a34', 'stroke-width': .3 }, g);
+        for (var i = 0; i < 8; i++) {
+            el('ellipse', { rx: 3.5, ry: 1.1, fill: 'none', stroke: i % 2 ? GOLD : GREEN, 'stroke-width': .22,
+                transform: 'rotate(' + (i * 22.5) + ')' }, g);
+        }
+        el('circle', { r: 1.2, fill: WINE, stroke: GOLD, 'stroke-width': .25 }, g);
+    });
+
+    /* ---- 3. Centre rosette watermark ---- */
+    var ros = document.getElementById('jscRosette');
+    var rg = el('g', { transform: 'translate(148.5 106)' }, ros);
+    for (var i = 0; i < 36; i++) {
+        el('ellipse', { rx: 52, ry: 17, stroke: i % 3 === 0 ? GOLD : GREEN, 'stroke-width': .14, opacity: .28,
+            transform: 'rotate(' + (i * 5) + ')' }, rg);
+    }
+    for (var j = 1; j <= 5; j++) {
+        el('circle', { r: j * 11, stroke: GOLD, 'stroke-width': .12, opacity: .3 }, rg);
+    }
+
+    /* ---- 4. Micro-text running round the strip (tiled to the exact path length) ---- */
+    function fillMicro() {
+        var tp = document.getElementById('jscMicroPath');
+        var txt = document.getElementById('jscMicro');
+        var path = document.getElementById('jscTextPath');
+        if (!tp || !txt || !path) { return; }
+        var unit = 'KHONDOKER NASER UDDIN HIGH SCHOOL \u2022 KHULNA \u2022 ';
+        var L = path.getTotalLength ? path.getTotalLength() : 0;
+        txt.setAttribute('letter-spacing', '.25');
+        var s = '', n = 0;
+        tp.textContent = unit;
+        var ulen = txt.getComputedTextLength ? txt.getComputedTextLength() : 0;
+        if (!L || !ulen) { tp.textContent = new Array(16).join(unit); return; }
+        n = Math.floor(L / ulen);
+        for (var k = 0; k < n; k++) { s += unit; }
+        tp.textContent = s;
+        var cur = txt.getComputedTextLength();
+        var extra = (L - cur) / s.length;
+        txt.setAttribute('letter-spacing', (0.25 + extra).toFixed(4));
+    }
+
+    /* ---- 5. Fit-to-screen scaling ---- */
+    var fit = document.getElementById('jscFit');
+    var sheet = document.getElementById('jscSheet');
+    function resize() {
+        var w = sheet.offsetWidth, h = sheet.offsetHeight;
+        var s = Math.min(1, fit.clientWidth / w);
+        sheet.style.transform = 'scale(' + s + ')';
+        sheet.style.marginLeft = Math.max(0, (fit.clientWidth - w * s) / 2) + 'px';
+        fit.style.height = (h * s) + 'px';
+    }
+    function noScale() { sheet.style.transform = 'none'; sheet.style.marginLeft = '0'; fit.style.height = '210mm'; }
+
+    /* measure the micro-text at true size (before any CSS scale), then fit */
+    sheet.style.transform = 'none';
+    fillMicro();
+    if (document.fonts && document.fonts.ready) { document.fonts.ready.then(function () { fillMicro(); resize(); }); }
+    window.addEventListener('resize', resize);
+    window.addEventListener('beforeprint', function () { noScale(); fillMicro(); });
+    window.addEventListener('afterprint', resize);
+    window.addEventListener('load', function () { fillMicro(); resize(); });
+    resize();
+})();
+</script>
+<script>
+(function () {
+    var form = document.getElementById('jscResultEditor');
+    if (!form) return;
+
+    var gpaInput = document.getElementById('jscGpaInput');
+    var resultInput = document.getElementById('jscResultInput');
+    var positionInput = document.getElementById('jscPositionInput');
+    var issueDateInput = document.getElementById('jscIssueDateInput');
+    var gpaDisplay = document.getElementById('jscGpaDisplay');
+    var resultDisplay = document.getElementById('jscResultDisplay');
+    var passPhrase = document.getElementById('jscPassPhrase');
+    var positionDisplay = document.getElementById('jscPositionDisplay');
+    var positionContainer = document.getElementById('jscPositionContainer');
+    var issueDateDisplay = document.getElementById('jscIssueDateDisplay');
+
+    form.addEventListener('submit', function (event) {
+        event.preventDefault();
+        if (!form.reportValidity()) return;
+
+        var result = resultInput.value;
+        var position = positionInput.value.trim();
+        var dateParts = issueDateInput.value.split('-');
+        var monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+        gpaDisplay.textContent = Number(gpaInput.value).toFixed(2);
+        resultDisplay.textContent = result;
+        passPhrase.textContent = result === 'Pass' ? 'duly passed the' : 'appeared in the';
+        positionDisplay.textContent = position;
+        positionContainer.hidden = position.length === 0;
+        issueDateDisplay.textContent = monthNames[Number(dateParts[1]) - 1] + ' ' + Number(dateParts[2]) + ', ' + dateParts[0];
+    });
+})();
+</script>
+{% else %}
 <div class="jsc-page">
     <header class="jsc-hero">
-        <div class="jsc-hero-icon"><i class="fas fa-award" aria-hidden="true"></i></div>
-        <div>
-            <h1>JSC / Class 8 Certificate Generator</h1>
-            <p>Class 8 Annual (final) examination-এর রেকর্ড করা ফলাফল থেকে school-issued academic certificate তৈরি করুন।</p>
-        </div>
+        <div class="jsc-hero-icon">★</div>
+        <div><h1>JSC / Class 8 Certificate Generator</h1><p>Class 8 Annual examination-এর ফলাফল থেকে certificate তৈরি করুন।</p></div>
     </header>
-
-    <section class="jsc-panel" aria-labelledby="jsc-student-list-title">
+    <section class="jsc-panel">
         <div class="jsc-toolbar">
-            <div>
-                <h2 id="jsc-student-list-title">Annual Examination Results</h2>
-                <p>শুধু active Class 8 শিক্ষার্থী যাদের নির্বাচিত বছরে Annual marks আছে, তারাই তালিকায় দেখাবে।</p>
-            </div>
+            <div><h2>Annual Examination Results</h2></div>
             {% if exam_years %}
             <form method="get" class="jsc-filter">
                 <label for="exam-year">Exam year</label>
                 <select id="exam-year" name="exam_year" onchange="this.form.submit()">
-                    {% for year in exam_years %}
-                    <option value="{{ year }}" {% if year == selected_year %}selected{% endif %}>{{ year }}</option>
-                    {% endfor %}
+                    {% for year in exam_years %}<option value="{{ year }}" {% if year == selected_year %}selected{% endif %}>{{ year }}</option>{% endfor %}
                 </select>
             </form>
             {% endif %}
         </div>
-
         {% if students %}
         <div class="jsc-table-wrap">
             <table class="jsc-table">
-                <thead>
-                    <tr>
-                        <th>Roll</th>
-                        <th>Student</th>
-                        <th>Student ID</th>
-                        <th>Guardian</th>
-                        <th>Certificate</th>
-                    </tr>
-                </thead>
+                <thead><tr><th>Roll</th><th>Student</th><th>Student ID</th><th>Registration No.</th><th>Guardian</th><th>Certificate</th></tr></thead>
                 <tbody>
                     {% for student in students %}
                     <tr>
-                        <td>{{ student.class_roll|default:"—" }}</td>
-                        <td class="jsc-student-name">{{ student.full_name }}</td>
-                        <td class="jsc-muted">{{ student.student_id|default:"—" }}</td>
-                        <td class="jsc-muted">{{ student.father_name|default:"—" }}</td>
-                        <td>
-                            <a class="jsc-button" href="{% url 'myteacher:jsc_certificate_print' student.id %}?exam_year={{ selected_year }}">
-                                <i class="fas fa-certificate" aria-hidden="true"></i>Generate / Print
-                            </a>
-                        </td>
+                        <td>{{ student.class_roll|default:"—" }}</td><td>{{ student.full_name }}</td>
+                        <td>{{ student.student_id|default:"—" }}</td><td>{{ student.registration_number|default:"—" }}</td>
+                        <td>{{ student.father_name|default:"—" }}</td>
+                        <td><a class="jsc-button" href="{% url 'myteacher:jsc_certificate_print' student.id %}?exam_year={{ selected_year }}">Generate / Print</a></td>
                     </tr>
                     {% endfor %}
                 </tbody>
             </table>
         </div>
         {% elif exam_years %}
-        <div class="jsc-empty"><i class="fas fa-user-graduate" aria-hidden="true"></i>No active Class 8 students have Annual marks for {{ selected_year }}.</div>
+        <div class="jsc-empty">No active Class 8 students have Annual marks for {{ selected_year }}.</div>
         {% else %}
-        <div class="jsc-empty"><i class="fas fa-calendar-xmark" aria-hidden="true"></i>No Class 8 Annual examination marks are available yet.</div>
+        <div class="jsc-empty">No Class 8 Annual examination marks are available yet.</div>
         {% endif %}
     </section>
 </div>
+{% endif %}
 {% endblock %}
+{% block portal_footer %}{% if result_data %}{% else %}{{ block.super }}{% endif %}{% endblock %}
