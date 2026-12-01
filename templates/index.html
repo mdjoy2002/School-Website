@@ -703,7 +703,7 @@ footer {
             border-radius: 0;
             background: transparent !important;
         }
-        .auto-gallery-slider .carousel-item.portrait-slide::before {
+        .auto-gallery-slider .carousel-item.has-blurred-backdrop::before {
             content: "";
             position: absolute;
             inset: -14px;
@@ -713,7 +713,7 @@ footer {
             transform: scale(1.04);
             opacity: .8;
         }
-        .auto-gallery-slider .carousel-item.portrait-slide img {
+        .auto-gallery-slider .carousel-item.has-blurred-backdrop img {
             object-fit: contain !important;
         }
         .gallery-overlay-title {
@@ -1529,15 +1529,15 @@ footer {
 
         document.querySelectorAll('#homepageSlider .carousel-item img').forEach(function(image) {
             const slide = image.closest('.carousel-item');
-            const setPortraitBackdrop = function() {
-                if (image.naturalHeight <= image.naturalWidth) return;
-                slide.classList.add('portrait-slide');
+            const setSliderBackdrop = function() {
+                if (!image.naturalWidth) return;
+                slide.classList.add('has-blurred-backdrop');
                 slide.style.setProperty('--slider-backdrop', `url("${image.currentSrc}")`);
             };
             if (image.complete) {
-                setPortraitBackdrop();
+                setSliderBackdrop();
             } else {
-                image.addEventListener('load', setPortraitBackdrop, { once: true });
+                image.addEventListener('load', setSliderBackdrop, { once: true });
             }
         });
 
