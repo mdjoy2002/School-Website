@@ -170,10 +170,16 @@
         /* Section & Responsive Table Container */
         .class-section {
             margin-bottom: 24px;
-            page-break-before: always;
+            break-before: auto;
+            page-break-before: auto;
         }
         .class-section:first-of-type {
+            break-before: auto;
             page-break-before: auto;
+        }
+        .class-section + .class-section {
+            break-before: page;
+            page-break-before: always;
         }
         .section-title {
             margin-bottom: 10px;
@@ -255,10 +261,20 @@
 
         /* Print Specific Media Query (Control Panel & Buttons Hidden) */
         @media print {
+            @page {
+                size: A4 portrait;
+                margin: 10mm 8mm 12mm;
+            }
             body {
                 background: none;
                 -webkit-print-color-adjust: exact;
                 print-color-adjust: exact;
+            }
+            html,
+            body {
+                width: 100%;
+                margin: 0;
+                padding: 0;
             }
             .report-actions,
             .print-btn,
@@ -268,14 +284,23 @@
             .report-wrapper {
                 padding: 0;
                 max-width: 100%;
+                width: 100%;
+                min-height: 0;
                 box-shadow: none;
             }
             .class-section {
-                page-break-before: always;
-                page-break-inside: avoid;
+                break-before: auto;
+                page-break-before: auto;
+                break-inside: auto;
+                page-break-inside: auto;
             }
             .class-section:first-of-type {
+                break-before: auto;
                 page-break-before: avoid;
+            }
+            .class-section + .class-section {
+                break-before: page;
+                page-break-before: always;
             }
             .print-header {
                 display: flex !important;
@@ -394,7 +419,7 @@
                         </td>
                         <td>{{ student.father_name }}</td>
                         <td>{{ student.mother_name }}</td>
-                        <td>{{ student.group|default:'General' }}</td>
+                        <td>{{ student.get_group_display|default:'General' }}</td>
                         <td>{{ student.gender }}</td>
                         <td>{{ student.religion }}</td>
                         <td style="font-family: monospace; font-size: 10px; white-space: nowrap; overflow: hidden;">{{ student.mobile_num }}</td>

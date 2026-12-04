@@ -26,6 +26,11 @@ class StudentAdminForm(forms.ModelForm):
     class Meta:
         model = Student
         fields = '__all__'
+        widgets = {
+            'full_name': forms.TextInput(attrs={'style': 'text-transform: uppercase'}),
+            'father_name': forms.TextInput(attrs={'style': 'text-transform: uppercase'}),
+            'mother_name': forms.TextInput(attrs={'style': 'text-transform: uppercase'}),
+        }
 
 @admin.register(Student)
 class StudentAdmin(admin.ModelAdmin):
@@ -35,6 +40,9 @@ class StudentAdmin(admin.ModelAdmin):
     search_fields = ('full_name', 'student_id', 'registration_number')
     list_filter = ('current_class', 'shift', 'religion', 'blood_group', 'login_enabled')
     actions = ['promote_selected_students', 'generate_student_login_credentials']
+
+    class Media:
+        js = ('admin/js/student_name_uppercase.js',)
 
     @admin.display(description='Username')
     def username(self, obj):

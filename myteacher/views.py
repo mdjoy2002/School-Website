@@ -7,6 +7,7 @@ from django.core.signing import BadSignature, SignatureExpired, TimestampSigner
 from django.contrib import messages
 from django.shortcuts import render, redirect, get_object_or_404
 from .models import Student, TeacherSubjectAssignment, Mark, Subject, ExamRoutine, TeacherClassAssignment, Teacher, Testimonial
+from .result_card_pdf import render_result_card_pdf, render_result_summary_pdf
 from students.models import StudentAdmitCard, StudentResultPublication
 from sms_management.access import user_can_access_sms
 from django.http import Http404, HttpResponse, HttpResponseBadRequest, HttpResponseForbidden
@@ -18,6 +19,7 @@ from django.conf import settings
 from django.contrib.staticfiles import finders
 from django.utils import timezone
 from django.utils._os import safe_join
+from main_app.models import SchoolInfo
 from decimal import Decimal, InvalidOperation
 from io import BytesIO
 from types import SimpleNamespace
@@ -1845,7 +1847,7 @@ def _result_card_verification_url(request, student, exam_type, exam_year):
     ))
 
 
-def _format_result_card_plain_text(result_data, exam_type, exam_year):
+def _format_result_card_plain_text(result_data, exam_type, exam_year, result_published):
     student = result_data['student']
     lines = [
         'KHONDOKER NASER UDDIN HIGH SCHOOL',
@@ -1903,7 +1905,11 @@ def _format_result_card_plain_text(result_data, exam_type, exam_year):
             ) or '-'
         ),
         '',
-        'This result has been published by the school.',
+        (
+            'This result has been published by the school.'
+            if result_published
+            else 'This result has not been published by the school.'
+        ),
     ])
     return '\n'.join(lines)
 
@@ -1940,17 +1946,20 @@ def student_result_verification_view(request, token):
         class_level=student.current_class,
         exam_type=exam_type,
         exam_year=exam_year,
-        is_published=True,
     ).first()
-    if not publication:
-        raise Http404
+    result_published = bool(publication and publication.is_published)
 
     result_data = get_student_result_summary(student, exam_type, exam_year)
     if not result_data['has_marks']:
         raise Http404
 
-    if request.GET.get('format') == 'text':
-        plain_text_result = _format_result_card_plain_text(result_data, exam_type, exam_year)
+    if not result_published or request.GET.get('format') == 'text':
+        plain_text_result = _format_result_card_plain_text(
+            result_data,
+            exam_type,
+            exam_year,
+            result_published,
+        )
         response = HttpResponse(plain_text_result, content_type='text/plain; charset=utf-8')
         response['Content-Disposition'] = 'inline; filename="student-result.txt"'
         return response
@@ -2080,6 +2089,7 @@ def student_results_view(request):
             summary['verification_url'] = _result_card_verification_url(
                 request, student, selected_exam, selected_year
             )
+            summary['result_published'] = result_published
             class_summary.append(summary)
 
         if student_pk and student_pk.isdigit():
@@ -2093,6 +2103,7 @@ def student_results_view(request):
             student_summary['verification_url'] = _result_card_verification_url(
                 request, selected_student, selected_exam, selected_year
             )
+            student_summary['result_published'] = result_published
 
     can_download = is_head_teacher or (teacher.is_class_teacher and selected_class == teacher.class_teacher_of)
 
@@ -2125,22 +2136,108 @@ def student_results_pdf_view(request, student_id):
     student_summary['verification_url'] = _result_card_verification_url(
         request, student, selected_exam, selected_year
     )
+    student_summary['result_published'] = StudentResultPublication.objects.filter(
+        class_level=student.current_class,
+        exam_type=selected_exam,
+        exam_year=selected_year,
+        is_published=True,
+    ).exists()
     is_head_teacher = is_head_or_admin(teacher, request.user)
     if not is_head_teacher and not (teacher.is_class_teacher and student.current_class == teacher.class_teacher_of):
         return HttpResponseForbidden("Download permission denied.")
 
     context = {
-        'results': [student_summary],
+        'result_data': student_summary,
         'selected_exam': selected_exam,
-        'exam_year': selected_year,
-        'school_name': 'খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়',
-        'generated_on': datetime.date.today(),
+        'selected_year': selected_year,
     }
-    pdf = render_to_pdf('myteacher/student_result_pdf.html', context)
-    if not pdf:
-        return HttpResponse("PDF generation failed. Please try again.")
+    html = get_template('myteacher/result_card_print_pdf.html').render(context)
+    pdf = render_result_card_pdf(html, student)
     response = HttpResponse(pdf, content_type='application/pdf')
     response['Content-Disposition'] = f'attachment; filename="result_{student.student_id}_{selected_exam}.pdf"'
+    return response
+
+
+@login_required
+def student_results_summary_pdf_view(request):
+    teacher = getattr(request.user, 'teacher', None)
+    is_head_teacher = is_head_or_admin(teacher, request.user)
+    reportable_classes = {str(class_level) for class_level in range(6, 11)}
+    scope = request.GET.get('scope', 'class')
+    selected_class = request.GET.get('class_level', '').strip()
+    selected_exam = request.GET.get('exam_type', '').strip()
+    selected_year = request.GET.get('exam_year', '').strip()
+
+    if scope not in ('class', 'all') or not selected_exam or not selected_year:
+        return HttpResponseBadRequest('A valid report scope, exam, and year are required.')
+    try:
+        exam_year = int(selected_year)
+    except ValueError:
+        return HttpResponseBadRequest('A valid exam year is required.')
+
+    marks = Mark.objects.filter(exam_type=selected_exam, exam_year=exam_year)
+    if scope == 'all':
+        if not is_head_teacher:
+            return HttpResponseForbidden('Only headmaster or assistant headmaster can download all-class reports.')
+        class_levels = list(
+            marks.filter(student__current_class__in=reportable_classes)
+            .values_list('student__current_class', flat=True)
+            .distinct()
+        )
+        class_levels.sort(key=lambda class_level: int(class_level) if class_level.isdigit() else 0)
+    else:
+        if selected_class not in reportable_classes:
+            return HttpResponseBadRequest('Class reports are available for classes 6 to 10.')
+        if not is_head_teacher and not (
+            teacher
+            and teacher.is_class_teacher
+            and selected_class == teacher.class_teacher_of
+        ):
+            return HttpResponseForbidden('Download permission denied.')
+        class_levels = [selected_class]
+
+    result_groups = []
+    students_for_pdf = []
+    for class_level in class_levels:
+        student_ids = marks.filter(
+            student__current_class=class_level,
+        ).values_list('student_id', flat=True).distinct()
+        students = Student.objects.filter(pk__in=student_ids).order_by('class_roll', 'full_name')
+        results = []
+        for student in students:
+            result = get_student_result_summary(student, selected_exam, exam_year)
+            if not result['has_marks']:
+                continue
+            result['photo_available'] = bool(
+                student.photo and student.photo.storage.exists(student.photo.name)
+            )
+            results.append(result)
+            students_for_pdf.append(student)
+        results.sort(key=lambda result: (
+            result['position'] if result['position'] else 999999,
+            result['student'].class_roll,
+            result['student'].full_name,
+        ))
+        if results:
+            result_groups.append({'class_level': class_level, 'results': results})
+
+    if not result_groups:
+        raise Http404
+
+    context = {
+        'result_groups': result_groups,
+        'selected_exam': selected_exam,
+        'selected_year': exam_year,
+        'all_classes': scope == 'all',
+        'school_info': SchoolInfo.objects.first(),
+    }
+    html = get_template('myteacher/student_results_summary_pdf.html').render(context)
+    pdf = render_result_summary_pdf(html, students_for_pdf)
+    report_scope = 'all-classes' if scope == 'all' else f'class-{selected_class}'
+    response = HttpResponse(pdf, content_type='application/pdf')
+    response['Content-Disposition'] = (
+        f'attachment; filename="result-summary-{report_scope}-{exam_year}.pdf"'
+    )
     return response
 
 

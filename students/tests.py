@@ -93,6 +93,35 @@ class StudentPortalTests(TestCase):
         self.assertEqual(self.student.user.username, self.student.student_id)
         self.assertTrue(self.student.user.check_password(self.student.generated_password))
 
+    def test_student_and_parent_names_are_saved_in_uppercase(self):
+        student = Student.objects.create(
+            photo='',
+            full_name='md. rahim ahmed',
+            father_name='  kamal   uddin ahmed ',
+            mother_name='asha begum',
+            student_id='',
+            gender='Male',
+            current_class='6',
+            class_roll=99,
+            shift='Day',
+            mobile_num='01700000099',
+            religion='Islam',
+        )
+
+        self.assertEqual(student.full_name, 'MD. RAHIM AHMED')
+        self.assertEqual(student.father_name, 'KAMAL UDDIN AHMED')
+        self.assertEqual(student.mother_name, 'ASHA BEGUM')
+
+        student.full_name = 'abul kalam azad'
+        student.father_name = 'noor uddin'
+        student.mother_name = 'salma khatun'
+        student.save()
+        student.refresh_from_db()
+
+        self.assertEqual(student.full_name, 'ABUL KALAM AZAD')
+        self.assertEqual(student.father_name, 'NOOR UDDIN')
+        self.assertEqual(student.mother_name, 'SALMA KHATUN')
+
     def test_student_profile_has_post_logout_and_ends_the_session(self):
         self.student.ensure_login_credentials()
         self.student.refresh_from_db()
@@ -113,6 +142,10 @@ class StudentPortalTests(TestCase):
 
         self.assertRedirects(post_response, reverse('student_login'))
         self.assertNotIn('_auth_user_id', self.client.session)
+        self.assertIn('no-store', post_response['Cache-Control'])
+        self.assertIn('no-store', self.client.get(
+            reverse('student_profile', args=[self.student.student_id])
+        ).get('Cache-Control', ''))
 
     def test_student_id_is_generated_when_blank_and_is_unique(self):
         student_data = {

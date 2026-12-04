@@ -87,7 +87,7 @@
                         <td>{{ student.date_of_birth|date:'d M Y'|default:'-' }}</td>
                         <td>{{ student.gender|default:'-' }}</td>
                         <td>{{ student.blood_group|default:'-' }}</td>
-                        <td>{{ student.group|default:'-' }}</td>
+                        <td>{{ student.get_group_display|default:'-' }}</td>
                         <td>{{ student.religion|default:'-' }}</td>
                     </tr>
                     {% endfor %}

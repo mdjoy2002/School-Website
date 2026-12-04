@@ -133,8 +133,8 @@
     /* ---------- signatures & footer ---------- */
     .tc-sign { display: flex; justify-content: space-between; align-items: flex-end; margin-top: auto; padding: 0 8mm; }
     .tc-sign > div { width: 44mm; text-align: center; }
-    .tc-sign .space { height: 11mm; display: flex; align-items: flex-end; justify-content: center; }
-    .tc-sign .space img { max-height: 13mm; max-width: 36mm; }
+    .tc-sign .space { height: 16mm; display: flex; align-items: flex-end; justify-content: center; background: transparent; }
+    .tc-sign .space img { max-height: 18mm; max-width: 45mm; background: transparent; object-fit: contain; }
     .tc-sign .ln { border-top: 1.2px solid #000; padding-top: 1px; font-weight: 700; font-size: 12.5px; color: var(--ink); }
     .tc-foot { margin-top: 2.5mm; padding-top: 1.2mm; border-top: 1px solid var(--accent); display: flex; justify-content: space-between; font-size: 9.8px; color: #444; }
     .tc-sheet .tc-foot a { color: #0b5cad; text-decoration: none; }
@@ -196,7 +196,7 @@
         </tr>
         <tr>
             <td class="l">Father</td><td class="v">{{ result_data.student.father_name }}</td>
-            <td class="l">Group</td><td class="v">{{ result_data.student.group|default:'N/A' }}</td>
+            <td class="l">Group</td><td class="v">{{ result_data.student.get_group_display|default:'N/A' }}</td>
         </tr>
         <tr>
             <td class="l">Mother</td><td class="v">{{ result_data.student.mother_name }}</td>
@@ -288,7 +288,7 @@
         <!-- Auto QR (student-wise) -->
         <div class="tc-qr">
             <div class="js-qr" data-qr="{{ result_data.verification_url }}"></div>
-            <small>Scan to verify<br>ID: {{ result_data.student.student_id }}</small>
+            <small>{% if result_data.result_published %}Scan to verify{% else %}Scan for text result{% endif %}<br>ID: {{ result_data.student.student_id }}</small>
         </div>
     </div>
 
@@ -313,7 +313,9 @@
 </div>
 {% if result_data.verification_url %}
 <div class="tc-format-actions" aria-label="Alternative result formats">
+    {% if result_data.result_published %}
     <a class="tc-format-link" href="{{ result_data.verification_url }}" target="_blank" rel="noopener">Open web preview</a>
+    {% endif %}
     <a class="tc-format-link" href="{{ result_data.verification_url }}?format=text" target="_blank" rel="noopener">Open plain-text result</a>
 </div>
 {% endif %}

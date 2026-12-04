@@ -9,6 +9,7 @@ from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.models import Permission
 from django.contrib.auth.views import redirect_to_login
 from django.contrib.admin.views.decorators import staff_member_required
+from django.apps import apps
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db import models, transaction
@@ -30,6 +31,7 @@ ADMIN_PANEL_MODEL_NAMES = {
     'examroutine',
     'studentcornerdata',
     'admissioninfo',
+    'admissionapplication',
     'resultdata',
 }
 ADMIN_PANEL_ADDITIONAL_MODELS = {('students', 'student')}
@@ -40,6 +42,7 @@ MODEL_SECTIONS = {
     'examroutine': 'documents',
     'studentcornerdata': 'documents',
     'admissioninfo': 'documents',
+    'admissionapplication': 'admission',
     'resultdata': 'documents',
     'slider': 'media',
     'entrypopupimage': 'media',
@@ -51,6 +54,7 @@ SECTION_DETAILS = (
     ('notices', 'নোটিশ আপলোড', 'fa-bullhorn'),
     ('media', 'ছবি ও গ্যালারি', 'fa-images'),
     ('documents', 'PDF আপলোড', 'fa-file-pdf'),
+    ('admission', 'ভর্তি ব্যবস্থাপনা', 'fa-user-graduate'),
     ('students', 'শিক্ষার্থী যোগ', 'fa-user-plus'),
 )
 MISSING_UPLOAD_PERMISSION_MESSAGE = (
@@ -93,6 +97,8 @@ def _staff_or_teacher_users():
 def _user_has_upload_permissions(user):
     if user.is_superuser:
         return True
+    if _is_headmaster_user(user):
+        return True
     return any(
         user.has_perm(f'{model._meta.app_label}.{action}_{model._meta.model_name}')
         for model, _ in _registered_website_content_model_admins()
@@ -103,6 +109,16 @@ def _user_has_upload_permissions(user):
 def _require_superuser(request):
     if not request.user.is_superuser:
         raise PermissionDenied
+
+
+def _is_headmaster_user(user):
+    if user.is_superuser:
+        return True
+    teacher = getattr(user, 'teacher', None)
+    return bool(
+        teacher
+        and teacher.designation in ('Headmaster', 'Assistant Headmaster')
+    )
 
 
 def admin_panel_required(view_func):
@@ -231,6 +247,8 @@ def _has_model_permission(model_admin, request, action, obj=None):
     model = model_admin.model
     app_label = model._meta.app_label
     model_name = model._meta.model_name
+    if model_name == 'admissionapplication' and _is_headmaster_user(request.user):
+        return True
     codenames = [f'{action}_{model_name}']
     if action == 'view':
         codenames.append(f'change_{model_name}')
@@ -269,7 +287,17 @@ def _get_model_admin(request, app_label, model_name):
     model_admin = admin.site._registry.get(model)
     if model_admin is None:
         raise Http404
-    if not model_admin.has_module_permission(request):
+    if (
+        not (
+            model_name == 'admissionapplication'
+            and (
+                _is_headmaster_user(request.user)
+                or request.user.has_perm('main_app.view_admissionapplication')
+                or request.user.has_perm('main_app.change_admissionapplication')
+            )
+        )
+        and not model_admin.has_module_permission(request)
+    ):
         raise PermissionDenied
     return model, model_admin
 
@@ -357,6 +385,12 @@ def _object_summary(obj):
 @admin_panel_required
 def admin_panel_dashboard(request):
     grouped_models = OrderedDict((key, []) for key, _, _ in SECTION_DETAILS)
+    admission_application_count = 0
+    admission_application_model = apps.get_model('main_app', 'AdmissionApplication')
+    if _is_headmaster_user(request.user) or request.user.has_perm(
+        'main_app.view_admissionapplication'
+    ) or request.user.has_perm('main_app.change_admissionapplication'):
+        admission_application_count = admission_application_model.objects.count()
 
     for model, model_admin in _registered_website_content_model_admins():
         if model._meta.model_name in DASHBOARD_HIDDEN_MODEL_NAMES:
@@ -398,6 +432,10 @@ def admin_panel_dashboard(request):
         'sections': sections,
         'model_count': sum(len(section['models']) for section in sections),
         'django_admin_url': reverse('admin:index'),
+        'admission_application_count': admission_application_count,
+        'can_manage_admissions': _is_headmaster_user(request.user)
+        or request.user.has_perm('main_app.view_admissionapplication')
+        or request.user.has_perm('main_app.change_admissionapplication'),
     })
 
 

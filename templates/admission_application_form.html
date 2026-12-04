@@ -2,631 +2,716 @@
 <!DOCTYPE html>
 <html lang="bn">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ভর্তি আবেদন ফরম</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <style>
-        @font-face {
-            font-family: 'Kalpurush';
-            src: url('{% static "fonts/Kalpurush-v0.258.ttf" %}') format('truetype');
-            font-display: swap;
-        }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ভর্তি আবেদন ফরম</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+@font-face{font-family:'Kalpurush';src:url('{% static "fonts/Kalpurush-v0.258.ttf" %}') format('truetype');font-display:swap}
+:root{
+  --green:#0c4f3c; --green-d:#082f23; --gold:#e8c777; --gold-d:#b8932f;
+  --paper:#f4f7f5; --ink:#142820; --muted:#5b6f66; --line:#d9e4de; --red:#c62839;
+}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);overflow-x:hidden;
+  font-family:'Kalpurush','Noto Sans Bengali','Segoe UI',sans-serif}
+.english-field{font-family:'Times New Roman',Times,serif}
+.uppercase-name{text-transform:uppercase}
 
-        body {
-            background: #f3f6fb;
-            font-family: 'Kalpurush', 'Noto Sans Bengali', 'Segoe UI', sans-serif;
-            color: #122132;
-        }
+/* Header / footer */
+.site-header{background:linear-gradient(120deg,var(--green-d),var(--green) 70%,#14715d);
+  border-bottom:4px solid var(--gold);color:#fff}
+.site-header .inner,.site-footer .inner{width:min(100% - 32px,1100px);margin:0 auto;
+  display:flex;align-items:center;justify-content:space-between;gap:16px}
+.site-header .inner{min-height:84px}
+.header-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.brand img{width:56px;height:56px;padding:4px;border:2px solid var(--gold);border-radius:50%;background:#fff;object-fit:contain;flex:none}
+.brand strong{display:block;font-size:1.15rem;line-height:1.3}
+.brand span{color:var(--gold);font-size:.8rem}
+.pill-link{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 16px;border-radius:999px;
+  border:1px solid rgba(255,255,255,.35);color:#fff;text-decoration:none;font-weight:700;flex:none}
+.pill-link:hover{background:var(--gold);border-color:var(--gold);color:var(--green-d)}
+.status-link{background:var(--gold);border-color:var(--gold);color:var(--green-d)}
+.status-link:hover{background:#dcb85f;border-color:#dcb85f;color:var(--green-d)}
+.site-footer{margin-top:36px;background:var(--green-d);border-top:4px solid var(--gold);color:rgba(255,255,255,.8)}
+.site-footer .inner{min-height:96px;padding:16px 0}
+.site-footer strong{color:#fff;display:block}
+.site-footer p{margin:4px 0 0;font-size:.85rem}
 
-        .form-shell {
-            width: min(100%, 1200px);
-            margin: 28px auto;
-            background: white;
-            border-radius: 18px;
-            box-shadow: 0 18px 40px rgba(0, 0, 0, 0.08);
-            padding: 24px;
-        }
-        .school-header {
-            text-align: center;
-            border-bottom: 2px solid #dfeaf7;
-            padding-bottom: 20px;
-            margin-bottom: 28px;
-        }
-        .school-logo {
-            width: 86px;
-            height: 86px;
-            object-fit: cover;
-            border-radius: 50%;
-            border: 4px solid #f8c645;
-            background: #fff;
-            padding: 5px;
-        }
-        .school-name {
-            font-size: 2.2rem;
-            font-weight: 800;
-            color: #0b3a6f;
-            margin-top: 10px;
-        }
-        .school-sub {
-            color: #4e5d7a;
-            font-size: 1rem;
-            line-height: 1.65;
-        }
-        .school-footer {
-            margin-top: 28px;
-            padding: 22px 12px 8px;
-            border-top: 2px solid #dfeaf7;
-            text-align: center;
-        }
-        .headmaster-signature {
-            width: min(100%, 280px);
-            margin: 0 0 22px auto;
-            padding-top: 42px;
-            border-top: 1px solid #52657a;
-            text-align: center;
-            color: #26384a;
-        }
-        .school-motto {
-            display: inline-block;
-            padding: 8px 22px;
-            border-radius: 999px;
-            background: #eff6ff;
-            color: #103d75;
-            font-size: 1.2rem;
-            font-weight: 700;
-        }
-        .section-title {
-            background: #ebf3ff;
-            color: #0d4ea3;
-            padding: 10px 15px;
-            border-radius: 10px;
-            font-size: 1.4rem;
-            font-weight: 700;
-            margin: 25px 0 18px;
-        }
-        .form-label {
-            font-weight: 700;
-            color: #1f2d3d;
-        }
-        .required {
-            color: #d21d3a;
-            font-weight: 800;
-        }
-        .form-control, .form-select, textarea {
-            border-radius: 10px;
-            border: 1px solid #d5dfef;
-            min-height: 46px;
-            padding: 10px 12px;
-            font-family: 'Kalpurush', 'Noto Sans Bengali', 'Segoe UI', sans-serif;
-        }
-        .english-field {
-            font-family: 'Times New Roman', Times, serif;
-        }
-        .form-shell, .row > *, .form-control, .form-select, textarea { min-width: 0; }
-        .form-control, .form-select { font-size: 1rem; }
-        .form-actions .btn { min-height: 48px; }
-        .form-check {
-            border: 1px solid #e4eaf4;
-            border-radius: 10px;
-            padding: 12px 14px;
-            background: #f8fbff;
-            margin-bottom: 8px;
-        }
-        .document-checklist {
-            padding: 16px;
-            border: 1px solid #dce7f3;
-            border-radius: 14px;
-            background: linear-gradient(135deg, #f8fbff, #fff);
-        }
-        .document-option {
-            display: flex;
-            min-height: 48px;
-            align-items: center;
-            gap: 11px;
-            padding: 10px 12px;
-            border: 1px solid #e0e8f1;
-            border-radius: 10px;
-            background: #fff;
-            cursor: pointer;
-        }
-        .document-option input {
-            flex: 0 0 18px;
-            width: 18px;
-            height: 18px;
-            margin: 0;
-            accent-color: #0d6efd;
-        }
-        .document-option span { overflow-wrap: anywhere; }
-        .btn-primary-custom {
-            background: linear-gradient(135deg, #0d4ea3, #0a6fce);
-            border: none;
-            border-radius: 12px;
-            padding: 12px 26px;
-            font-weight: 700;
-            box-shadow: 0 12px 20px rgba(13, 78, 163, 0.2);
-        }
-        .btn-secondary-custom {
-            background: #f6c34a;
-            color: #142238;
-            border: none;
-            border-radius: 12px;
-            padding: 12px 20px;
-            font-weight: 700;
-        }
-        @media (max-width: 768px) {
-            .school-name { font-size: 1.5rem; }
-            .form-shell { margin: 16px auto; padding: 16px; }
-            .section-title { font-size: 1.2rem; }
-            .school-header { margin-bottom: 20px; }
-        }
-        @media (max-width: 575.98px) {
-            .container { padding-right: 10px; padding-left: 10px; }
-            .form-shell { padding: 13px; border-radius: 14px; }
-            .school-logo { width: 70px; height: 70px; }
-            .school-name { font-size: 1.3rem; line-height: 1.35; overflow-wrap: anywhere; }
-            .school-sub { font-size: .95rem; overflow-wrap: anywhere; }
-            .section-title { margin: 20px 0 14px; padding: 9px 11px; font-size: 1.1rem; }
-            .form-control, .form-select, textarea { min-height: 48px; font-size: 16px; }
-            .document-checklist { padding: 12px; }
-            .form-actions { display: grid !important; grid-template-columns: 1fr; }
-            .form-actions .btn { width: 100%; margin: 0 !important; }
-        }
-    </style>
+/* Page layout */
+.page{width:min(100% - 24px,1100px);margin:24px auto}
+.school-card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px;text-align:center;margin-bottom:18px}
+.school-card img{width:80px;height:80px;border-radius:50%;border:4px solid var(--gold);padding:5px;background:#fff;object-fit:cover}
+.school-card h1{font-size:2rem;font-weight:800;color:var(--green);margin:8px 0 4px}
+.school-card .sub{color:var(--muted);line-height:1.7}
+.form-title{text-align:center;margin:22px 0 14px}
+.form-title h2{font-weight:800;color:var(--green);margin:0 0 4px}
+.form-title p{color:var(--muted);margin:0}
+
+/* Progress */
+.progress-wrap{position:sticky;top:8px;z-index:20;display:flex;align-items:center;gap:12px;margin-bottom:18px;
+  padding:10px 14px;background:rgba(255,255,255,.96);border:1px solid var(--line);border-radius:12px;backdrop-filter:blur(8px)}
+.progress-track{flex:1;height:8px;border-radius:999px;background:#e3ece7;overflow:hidden}
+.progress-bar-fill{width:0;height:100%;background:linear-gradient(90deg,var(--green),#2fa57f);transition:width .25s}
+.progress-text{min-width:96px;text-align:right;font-weight:700;font-size:.85rem;color:var(--green)}
+
+/* Section cards */
+.sec{background:#fff;border:1px solid var(--line);border-radius:16px;margin-bottom:18px;overflow:hidden;scroll-margin-top:76px}
+.sec-head{display:flex;align-items:center;gap:12px;padding:14px 20px;background:#eef5f1;border-bottom:1px solid var(--line)}
+.sec-icon{width:40px;height:40px;flex:none;display:grid;place-items:center;border-radius:12px;background:var(--green);color:var(--gold);font-size:1.05rem}
+.sec-head h3{margin:0;font-size:1.25rem;font-weight:700;color:var(--green)}
+.sec-head small{display:block;color:var(--muted);font-size:.82rem}
+.sec-body{padding:20px}
+.form-label{font-weight:700;margin-bottom:6px;font-size:.95rem}
+.required{color:var(--red);font-weight:800}
+.form-control,.form-select{min-height:46px;border-radius:10px;border:1px solid #cddbd3;padding:10px 12px;font-family:inherit;font-size:1rem}
+textarea.form-control{min-height:auto}
+.form-control:focus,.form-select:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(12,79,60,.15)}
+.hint{color:var(--muted);font-size:.82rem;display:block;margin-top:4px}
+.row>*,.form-control,.form-select{min-width:0}
+.sub-title{font-weight:700;color:var(--green);border-left:4px solid var(--gold);padding-left:10px;margin:6px 0 0}
+
+/* Class picker */
+.class-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
+.class-opt input{position:absolute;opacity:0;pointer-events:none}
+.class-opt span{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:74px;
+  border:2px solid var(--line);border-radius:14px;background:#fff;cursor:pointer;font-weight:700;transition:.15s}
+.class-opt span b{font-size:1.5rem;color:var(--green);line-height:1.1}
+.class-opt span small{color:var(--muted);font-size:.8rem}
+.class-opt:hover span{border-color:var(--green)}
+.class-opt input:checked+span{background:var(--green);border-color:var(--green);color:#fff}
+.class-opt input:checked+span b,.class-opt input:checked+span small{color:var(--gold)}
+.class-opt input:focus-visible+span{outline:3px solid var(--gold);outline-offset:2px}
+.fee-box{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;border-radius:12px;
+  background:#fff8e3;border:1px dashed var(--gold-d)}
+.fee-box strong{font-size:1.3rem;color:var(--green)}
+.fee-charges{padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:#f8fbf9}
+.fee-charges>strong{display:block;margin-bottom:6px;color:var(--green)}
+.fee-charges ul{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
+.fee-charges li{padding:5px 10px;border:1px solid #dce8e1;border-radius:999px;background:#fff;color:var(--ink);font-size:.9rem}
+
+/* Checks */
+.check-card{display:flex;align-items:center;gap:11px;min-height:48px;padding:10px 12px;border:1px solid var(--line);
+  border-radius:10px;background:#fafcfb;cursor:pointer;margin:0}
+.check-card input{width:18px;height:18px;flex:none;margin:0;accent-color:var(--green)}
+.check-card span{overflow-wrap:anywhere}
+.doc-count{font-size:.85rem;color:var(--muted);margin-top:10px}
+
+/* Office section */
+.sec.office{border-style:dashed;background:#fbfbfb}
+.sec.office .sec-head{background:#f0f0f0}
+.sec.office .sec-icon{background:#6b7a73;color:#fff}
+
+/* Buttons */
+.btn-main{background:var(--green);color:#fff;border:0;border-radius:12px;padding:12px 26px;font-weight:700}
+.btn-main:hover{background:var(--green-d);color:#fff}
+.btn-gold{background:var(--gold);color:var(--green-d);border:0;border-radius:12px;padding:12px 20px;font-weight:700}
+.btn-gold:hover{background:#dcb85f}
+.form-actions .btn{min-height:48px}
+.sign-box{width:min(100%,260px);margin:26px 0 12px auto;padding-top:38px;border-top:1px solid #52657a;text-align:center}
+.motto{text-align:center}
+.motto span{display:inline-block;padding:8px 22px;border-radius:999px;background:#eef5f1;color:var(--green);font-weight:700;font-size:1.15rem}
+
+@media(max-width:768px){
+  .class-grid{grid-template-columns:repeat(3,1fr)}
+  .school-card h1{font-size:1.5rem}
+  .site-footer .inner{flex-direction:column;text-align:center}
+}
+@media(max-width:575.98px){
+  .brand img{width:46px;height:46px}.brand strong{font-size:.95rem}
+  .site-header .inner{flex-wrap:wrap;padding:12px 0}
+  .header-actions{width:100%}
+  .pill-link{min-height:40px;padding:7px 12px;font-size:.85rem}
+  .sec-body{padding:14px}.sec-head{padding:12px 14px}.sec-head h3{font-size:1.08rem}
+  .form-control,.form-select{font-size:16px;min-height:48px}
+  .form-actions{display:grid!important;grid-template-columns:1fr}
+  .form-actions .btn{width:100%}
+  .progress-text{min-width:80px;font-size:.76rem}
+}
+@media print{
+  .site-header,.site-footer,.form-actions,.progress-wrap{display:none!important}
+  body{background:#fff}.page{width:100%;margin:0}
+  .sec{break-inside:avoid;border-radius:0}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
 </head>
 <body>
-    <div class="container">
-        <div class="form-shell">
-            <div class="school-header">
-                <img src="{% static 'images/logo.png' %}" alt="School Logo" class="school-logo">
-                <div class="school-name">
-                    খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়
-                </div>
-                <div class="school-sub">
-                    <strong class="english-field">Khondoker Naser Uddin High School</strong><br>
-                    হাজী ফয়েজ উদ্দীন ক্রস রোড<br>
-                    পোস্টঃ জিপিও-৯০০০, থানাঃ সোনাডাঙ্গা, জেলাঃ খুলনা<br>
-                    মোবাঃ ০১৩০৯১১৭৪০৭, ০১৭১৪৯৩৯১২২<br>
-                    বিদ্যালয় কোডঃ ৩৫৭৪ <span class="english-field">| EIIN: 117407</span>
-                </div>
-            </div>
 
-            <div class="text-center mb-4">
-                <h2 class="fw-bold text-primary mb-2">ভর্তি আবেদন ফরম</h2>
-                <p class="text-muted mb-0">অনলাইনে আবেদন পূরণ করুন এবং পরে প্রিন্ট/পিডিএফ হিসেবে ডাউনলোড করুন</p>
-            </div>
-
-            {% if messages %}
-                {% for message in messages %}
-                    <div class="alert {% if message.tags == 'error' %}alert-danger{% else %}alert-{{ message.tags|default:'info' }}{% endif %}" role="alert">{{ message }}</div>
-                {% endfor %}
-            {% endif %}
-
-            <form method="post" enctype="multipart/form-data">
-                {% csrf_token %}
-
-                <div class="section-title">১. শিক্ষার্থীর ব্যক্তিগত তথ্য</div>
-                <div class="row g-3">
-                    <div class="col-md-6">
-                        <label class="form-label">শিক্ষার্থীর পূর্ণ নাম (বাংলা) <span class="required">*</span></label>
-                        <input type="text" name="student_name_bn" class="form-control" required>
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label">শিক্ষার্থীর নাম (ইংরেজি) <span class="required">*</span></label>
-                        <input type="text" name="student_name_en" class="form-control english-field" required>
-                    </div>
-                    <div class="col-md-4">
-                        <label class="form-label">জন্মতারিখ <span class="required">*</span></label>
-                        <input type="date" name="date_of_birth" class="form-control" required>
-                    </div>
-                    <div class="col-md-4">
-                        <label class="form-label">জন্মনিবন্ধন নম্বর <span class="required">*</span></label>
-                        <input type="text" name="birth_reg_no" class="form-control" required>
-                    </div>
-                    <div class="col-md-4">
-                        <label class="form-label">লিঙ্গ <span class="required">*</span></label>
-                        <select class="form-select" name="gender" required>
-                            <option value="">নির্বাচন করুন</option>
-                            <option>ছেলে</option>
-                            <option>মেয়ে</option>
-                            <option>অন্যান্য</option>
-                        </select>
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label">ধর্ম</label>
-                        <input type="text" name="religion" class="form-control" placeholder="ধর্ম">
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label">রক্তের গ্রুপ</label>
-                        <select class="form-select" name="blood_group">
-                            <option value="">নির্বাচন করুন</option>
-                            <option>A+</option>
-                            <option>A-</option>
-                            <option>B+</option>
-                            <option>B-</option>
-                            <option>AB+</option>
-                            <option>AB-</option>
-                            <option>O+</option>
-                            <option>O-</option>
-                        </select>
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label">জাতীয়তা <span class="required">*</span></label>
-                        <input type="text" name="nationality" class="form-control" value="বাংলাদেশি" required>
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label">শিক্ষার্থীর ছবি <span class="required">*</span></label>
-                        <input type="file" name="student_photo" id="studentPhoto" class="form-control" accept="image/jpeg,image/png,image/webp" required>
-                        <small class="text-muted d-block mt-1">শুধু শিক্ষার্থীর ছবি আপলোড করুন; সর্বোচ্চ ৩০০ KB। অন্য কাগজপত্র এখানে আপলোড নয়।</small>
-                    </div>
-                    <div class="col-12">
-                        <label class="form-label">প্রতিবন্ধিতা বা বিশেষ শিক্ষাসহায়তার তথ্য</label>
-                        <textarea name="special_support_info" class="form-control" rows="2" placeholder="প্রয়োজন হলে লিখুন"></textarea>
-                    </div>
-                </div>
-
-                <div class="section-title">২. ভর্তি-সংক্রান্ত তথ্য</div>
-                <div class="row g-3">
-                    <div class="col-md-3">
-                        <label class="form-label">যে শ্রেণিতে ভর্তি হবে</label>
-                        <select class="form-select" name="admission_class" id="admissionClass" required>
-                            <option value="">নির্বাচন করুন</option>
-                            <option value="ষষ্ঠ" {% if form_values.admission_class == 'ষষ্ঠ' %}selected{% endif %}>ষষ্ঠ</option>
-                            <option value="সপ্তম" {% if form_values.admission_class == 'সপ্তম' %}selected{% endif %}>সপ্তম</option>
-                            <option value="অষ্টম" {% if form_values.admission_class == 'অষ্টম' %}selected{% endif %}>অষ্টম</option>
-                            <option value="নবম" {% if form_values.admission_class == 'নবম' %}selected{% endif %}>নবম</option>
-                            <option value="দশম" {% if form_values.admission_class == 'দশম' %}selected{% endif %}>দশম</option>
-                        </select>
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label">শিক্ষাবর্ষ</label>
-                        <input type="text" name="academic_year" class="form-control" value="{{ form_values.academic_year|default:'2027' }}" placeholder="যেমন: ২০২৭" required>
-                    </div>
-                    <div class="col-md-2">
-                        <label class="form-label">শাখা (Section)</label>
-                        <input type="text" name="section" class="form-control" placeholder="যেমন: ‘ক’">
-                    </div>
-                    <div class="col-md-2">
-                        <label class="form-label">গ্রুপ</label>
-                        <input type="text" name="group" class="form-control" placeholder="নবম–দশম">
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label">শিফট</label>
-                        <input type="text" name="shift" class="form-control" placeholder="প্রযোজ্য হলে">
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label">ভর্তির তারিখ</label>
-                        <input type="date" name="admission_date" class="form-control">
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label">ভর্তির ধরন</label>
-                        <select class="form-select" name="admission_type">
-                            <option value="">নির্বাচন করুন</option>
-                            <option>নতুন ভর্তি</option>
-                            <option>স্থানান্তর</option>
-                        </select>
-                    </div>
-                </div>
-
-                <div class="section-title">৩. পিতা-মাতার তথ্য</div>
-                <div class="row g-3">
-                    <div class="col-md-6">
-                        <label class="form-label">পিতার পূর্ণ নাম (বাংলা) <span class="required">*</span></label>
-                        <input type="text" name="father_name_bn" class="form-control" required>
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label">পিতার পূর্ণ নাম (ইংরেজি) <span class="required">*</span></label>
-                        <input type="text" name="father_name_en" class="form-control english-field" required>
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label">পেশা</label>
-                        <input type="text" name="father_occupation" class="form-control">
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label">মোবাইল নম্বর</label>
-                        <input type="tel" name="father_mobile" class="form-control">
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label">মাতার পূর্ণ নাম (বাংলা) <span class="required">*</span></label>
-                        <input type="text" name="mother_name_bn" class="form-control" required>
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label">মাতার পূর্ণ নাম (ইংরেজি) <span class="required">*</span></label>
-                        <input type="text" name="mother_name_en" class="form-control english-field" required>
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label">পেশা</label>
-                        <input type="text" name="mother_occupation" class="form-control">
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label">মোবাইল নম্বর</label>
-                        <input type="tel" name="mother_mobile" class="form-control">
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label">অভিভাবকের নাম</label>
-                        <input type="text" name="guardian_name" class="form-control">
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label">শিক্ষার্থীর সঙ্গে সম্পর্ক</label>
-                        <input type="text" name="guardian_relation" class="form-control">
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label">অভিভাবকের মোবাইল নম্বর <span class="required">*</span></label>
-                        <input type="tel" name="guardian_mobile" class="form-control" inputmode="tel" maxlength="24" autocomplete="tel" required>
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label">জাতীয় পরিচয়পত্র নম্বর (প্রয়োজন হলে)</label>
-                        <input type="text" name="parent_nid" class="form-control">
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label">জরুরি যোগাযোগ নম্বর</label>
-                        <input type="tel" name="emergency_contact" class="form-control">
-                    </div>
-                </div>
-
-                <div class="section-title">৪. ঠিকানা</div>
-                <div class="row g-3">
-                    <div class="col-12">
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" name="same_as_permanent" value="1" id="sameAsPermanent">
-                            <label class="form-check-label" for="sameAsPermanent">বর্তমান ঠিকানা ও স্থায়ী ঠিকানা একই</label>
-                        </div>
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label">বর্তমান ঠিকানা</label>
-                        <textarea name="present_address" class="form-control" rows="3"></textarea>
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label">স্থায়ী ঠিকানা</label>
-                        <textarea name="permanent_address" class="form-control" rows="3"></textarea>
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label">গ্রাম/মহল্লা</label>
-                        <input type="text" name="village" class="form-control">
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label">ডাকঘর</label>
-                        <input type="text" name="post_office" class="form-control">
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label">উপজেলা</label>
-                        <input type="text" name="upazila" class="form-control">
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label">জেলা</label>
-                        <input type="text" name="district" class="form-control">
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label">পোস্টকোড</label>
-                        <input type="text" name="postcode" class="form-control">
-                    </div>
-                </div>
-
-                <div class="section-title">৫. পূর্ববর্তী শিক্ষাপ্রতিষ্ঠানের তথ্য</div>
-                <div class="row g-3">
-                    <div class="col-md-6">
-                        <label class="form-label">পূর্ববর্তী স্কুলের নাম</label>
-                        <input type="text" name="previous_school_name" class="form-control">
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label">স্কুলের ঠিকানা</label>
-                        <input type="text" name="previous_school_address" class="form-control">
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label">সর্বশেষ অধ্যয়ন করা শ্রেণি</label>
-                        <input type="text" name="last_study_class" class="form-control">
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label">সর্বশেষ পরীক্ষার ফলাফল</label>
-                        <input type="text" name="last_exam_result" class="form-control">
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label">পূর্ববর্তী রোল নম্বর</label>
-                        <input type="text" name="previous_roll" class="form-control">
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label">বোর্ড পরীক্ষার তথ্য</label>
-                        <input type="text" name="board_exam_info" class="form-control" placeholder="যদি প্রযোজ্য হয়">
-                    </div>
-                    <div class="col-12">
-                        <label class="form-label">ছাড়পত্র বা Transfer Certificate (TC) সংযুক্তির বিবরণ</label>
-                        <input type="text" name="tc_reference" class="form-control" placeholder="উদাঃ TC নম্বর / সংযুক্তকরণ বিবরণ">
-                    </div>
-                </div>
-
-                <div class="section-title">৬. প্রয়োজনীয় কাগজপত্র</div>
-                <div class="document-checklist">
-                    <p class="mb-2">নিচের তালিকা থেকে আবেদনপত্রের সঙ্গে যে কাগজপত্র জমা দিচ্ছেন, সেগুলোতে টিক দিন।</p>
-                    <div id="requiredDocuments" class="row g-2" aria-live="polite">
-                        <div class="col-12 text-muted">প্রথমে ভর্তির শ্রেণি নির্বাচন করুন।</div>
-                    </div>
-                    <div class="small text-muted mt-2">নির্বাচিত হয়েছে: <span id="documentCount">0</span>/<span id="documentTotal">0</span></div>
-                </div>
-
-                <div class="section-title">৭. আবেদন ফি ও পেমেন্ট</div>
-                <div class="row g-3">
-                    <div class="col-md-6">
-                        <label class="form-label">আবেদনকারীর ইমেইল <span class="required">*</span></label>
-                        <input type="email" name="email" class="form-control english-field" value="{{ form_values.email|default:'' }}" autocomplete="email" required>
-                    </div>
-                    <div class="col-md-4">
-                        <label class="form-label">আবেদন ফি</label>
-                        <div class="form-control bg-light" id="applicationFeeDisplay">শ্রেণি নির্বাচন করুন</div>
-                    </div>
-                    <div class="col-md-8">
-                        <label class="form-label">পেমেন্টের মাধ্যম <span class="required">*</span></label>
-                        <select class="form-select" name="payment_method" id="paymentMethod" required>
-                            <option value="">পেমেন্ট মাধ্যম বাছাই করুন</option>
-                            {% if admission_settings.bkash_enabled %}
-                                <option value="bkash">বিকাশ{% if admission_settings.bkash_number %} — {{ admission_settings.bkash_number }}{% endif %}</option>
-                            {% endif %}
-                            {% if admission_settings.nagad_enabled %}
-                                <option value="nagad">নগদ{% if admission_settings.nagad_number %} — {{ admission_settings.nagad_number }}{% endif %}</option>
-                            {% endif %}
-                            {% if admission_settings.in_school_enabled %}
-                                <option value="in_school">স্কুলে সরাসরি পেমেন্ট</option>
-                            {% endif %}
-                        </select>
-                    </div>
-                    {% if admission_settings.payment_instructions %}
-                        <div class="col-12 text-muted">{{ admission_settings.payment_instructions|linebreaksbr }}</div>
-                    {% endif %}
-                    <div class="col-12" id="paymentReferenceContainer">
-                        <label class="form-label" for="paymentReference">Transaction ID / পেমেন্ট রেফারেন্স</label>
-                        <input type="text" name="payment_reference" id="paymentReference" class="form-control" placeholder="বিকাশ/নগদ পেমেন্টের Transaction ID">
-                        <small class="text-muted">স্কুলে সরাসরি পেমেন্ট করলে এই ঘরটি পূরণ করতে হবে না।</small>
-                    </div>
-                </div>
-
-                <fieldset disabled>
-                <div class="section-title">৮. স্কুল অফিসের ব্যবহারের জন্য (শুধু অফিস পূরণ করবে)</div>
-                <div class="row g-3">
-                    <div class="col-md-3">
-                        <label class="form-label">Admission ID</label>
-                        <input type="text" name="admission_id" class="form-control">
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label">ভর্তি অনুমোদনের অবস্থা</label>
-                        <select class="form-select" name="admission_status">
-                            <option value="">নির্বাচন করুন</option>
-                            <option>Pending</option>
-                            <option>Approved</option>
-                            <option>Rejected</option>
-                        </select>
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label">ভর্তি ফি ও পেমেন্টের অবস্থা</label>
-                        <input type="text" name="payment_status" class="form-control">
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label">নির্ধারিত শ্রেণি</label>
-                        <input type="text" name="assigned_class" class="form-control">
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label">শাখা</label>
-                        <input type="text" name="assigned_section" class="form-control">
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label">রোল</label>
-                        <input type="text" name="assigned_roll" class="form-control">
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label">অনুমোদনকারীর নাম</label>
-                        <input type="text" name="approver_name" class="form-control">
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label">ভর্তি নিশ্চিত হওয়ার তারিখ</label>
-                        <input type="date" name="approval_date" class="form-control">
-                    </div>
-                    <div class="col-12">
-                        <label class="form-label">মন্তব্য</label>
-                        <textarea name="office_comment" class="form-control" rows="3"></textarea>
-                    </div>
-                </div>
-                </fieldset>
-
-                <div class="form-actions d-flex justify-content-between mt-5 gap-2 flex-wrap">
-                    <a class="btn btn-outline-primary rounded-3 px-4 py-2" href="{% url 'home' %}">
-                        <i class="fas fa-home me-2"></i>হোম পেজে ফিরে যান
-                    </a>
-                    <a class="btn btn-secondary-custom" href="{% url 'admission_detail' 'form' %}">
-                        <i class="fas fa-file-pdf me-2"></i>ফরম ডাউনলোড
-                    </a>
-                    <button type="submit" class="btn btn-primary-custom">
-                        <i class="fas fa-save me-2"></i>ফরম জমা দিন ও প্রিন্ট করুন
-                    </button>
-                </div>
-            </form>
-            <div class="school-footer">
-                <div class="headmaster-signature">
-                    প্রধান শিক্ষকের স্বাক্ষর
-                </div>
-                <div class="school-motto">শিক্ষাই জাতির মেরুদন্ড</div>
-            </div>
-        </div>
+<header class="site-header">
+  <div class="inner">
+    <div class="brand">
+      <img src="{% static 'images/logo.png' %}" alt="School Logo">
+      <div>
+        <strong>খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়</strong>
+        <span>ভর্তি আবেদন বিভাগ</span>
+      </div>
     </div>
-    {{ class_fees|json_script:"class-fees-data" }}
-    {{ document_options|json_script:"class-documents-data" }}
-    {{ selected_documents|json_script:"selected-documents-data" }}
-    <script>
-        const admissionForm = document.querySelector('form[enctype="multipart/form-data"]');
-        const studentPhoto = document.getElementById('studentPhoto');
-        studentPhoto.addEventListener('change', () => {
-            if (studentPhoto.files[0] && studentPhoto.files[0].size > 300 * 1024) {
-                studentPhoto.setCustomValidity('ছবির আকার ৩০০ KB-এর মধ্যে হতে হবে।');
-            } else {
-                studentPhoto.setCustomValidity('');
-            }
-        });
-        admissionForm.addEventListener('submit', (event) => {
-            if (studentPhoto.files[0] && studentPhoto.files[0].size > 300 * 1024) {
-                studentPhoto.reportValidity();
-                event.preventDefault();
-            }
-        });
+    <div class="header-actions">
+      <a class="pill-link status-link" href="{% url 'admission_status_lookup' %}">
+        <i class="fas fa-search" aria-hidden="true"></i><span>আবেদনের বর্তমান অবস্থা</span>
+      </a>
+      <a class="pill-link" href="{% url 'home' %}" aria-label="হোম পেজে ফিরে যান">
+        <i class="fas fa-arrow-left" aria-hidden="true"></i><span>হোম পেজে ফিরে যান</span>
+      </a>
+    </div>
+  </div>
+</header>
 
-        const paymentMethod = document.getElementById('paymentMethod');
-        const paymentReference = document.getElementById('paymentReference');
-        const admissionClass = document.getElementById('admissionClass');
-        const applicationFeeDisplay = document.getElementById('applicationFeeDisplay');
-        const classFees = JSON.parse(document.getElementById('class-fees-data').textContent);
-        const classDocuments = JSON.parse(document.getElementById('class-documents-data').textContent);
-        const previouslySelectedDocuments = JSON.parse(document.getElementById('selected-documents-data').textContent);
-        const requiredDocuments = document.getElementById('requiredDocuments');
-        const documentCount = document.getElementById('documentCount');
-        const documentTotal = document.getElementById('documentTotal');
-        const selectedClassFee = () => Number(classFees[admissionClass.value] || 0);
-        const updateDocumentCount = () => {
-            documentCount.textContent = requiredDocuments.querySelectorAll('input:checked').length;
-        };
-        const renderRequiredDocuments = () => {
-            requiredDocuments.replaceChildren();
-            const documents = classDocuments[admissionClass.value] || [];
-            documentTotal.textContent = documents.length;
-            if (!admissionClass.value) {
-                requiredDocuments.innerHTML = '<div class="col-12 text-muted">প্রথমে ভর্তির শ্রেণি নির্বাচন করুন।</div>';
-                updateDocumentCount();
-                return;
-            }
-            if (!documents.length) {
-                requiredDocuments.innerHTML = '<div class="col-12 text-muted">এই শ্রেণির জন্য প্রয়োজনীয় কাগজপত্রের তালিকা এখনো নির্ধারণ করা হয়নি।</div>';
-                updateDocumentCount();
-                return;
-            }
-            documents.forEach((documentName) => {
-                const column = document.createElement('div');
-                column.className = 'col-12 col-md-6';
-                const label = document.createElement('label');
-                label.className = 'document-option';
-                const checkbox = document.createElement('input');
-                checkbox.type = 'checkbox';
-                checkbox.name = 'submitted_documents';
-                checkbox.value = documentName;
-                checkbox.checked = previouslySelectedDocuments.includes(documentName);
-                checkbox.addEventListener('change', updateDocumentCount);
-                const text = document.createElement('span');
-                text.textContent = documentName;
-                label.append(checkbox, text);
-                column.append(label);
-                requiredDocuments.append(column);
-            });
-            updateDocumentCount();
-        };
-        const updateApplicationFee = () => {
-            const fee = selectedClassFee();
-            applicationFeeDisplay.textContent = admissionClass.value ? `৳ ${fee.toFixed(2)}` : 'শ্রেণি নির্বাচন করুন';
-            updatePaymentReferenceRequirement();
-        };
-        const updatePaymentReferenceRequirement = () => {
-            const onlinePayment = ['bkash', 'nagad'].includes(paymentMethod.value);
-            paymentReference.required = selectedClassFee() > 0 && onlinePayment;
-        };
-        admissionClass.addEventListener('change', updateApplicationFee);
-        admissionClass.addEventListener('change', renderRequiredDocuments);
-        paymentMethod.addEventListener('change', updatePaymentReferenceRequirement);
-        updateApplicationFee();
-        renderRequiredDocuments();
-    </script>
+<main class="page">
+  <div class="school-card">
+    <img src="{% static 'images/logo.png' %}" alt="School Logo">
+    <h1>খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়</h1>
+    <div class="sub">
+      <strong class="english-field">Khondoker Naser Uddin High School</strong><br>
+      হাজী ফয়েজ উদ্দীন ক্রস রোড, পোস্টঃ জিপিও-৯০০০, থানাঃ সোনাডাঙ্গা, জেলাঃ খুলনা<br>
+      মোবাঃ ০১৩০৯১১৭৪০৭, ০১৭১৪৯৩৯১২২<br>
+      বিদ্যালয় কোডঃ ৩৫৭৪ <span class="english-field">| EIIN: 117407</span>
+    </div>
+  </div>
+
+  <div class="form-title">
+    <h2>ভর্তি আবেদন ফরম</h2>
+    <p>পঞ্চম থেকে দশম শ্রেণি — অনলাইনে ফরম পূরণ করুন, পরে প্রিন্ট বা পিডিএফ করুন</p>
+  </div>
+
+  {% if messages %}
+    {% for message in messages %}
+      <div class="alert {% if message.tags == 'error' %}alert-danger{% else %}alert-{{ message.tags|default:'info' }}{% endif %}" role="alert">{{ message }}</div>
+    {% endfor %}
+  {% endif %}
+
+  <div class="progress-wrap" aria-label="আবেদন পূরণের অগ্রগতি">
+    <div class="progress-track" aria-hidden="true"><div class="progress-bar-fill" id="admissionProgressBar"></div></div>
+    <div class="progress-text" id="admissionProgressText">০% পূরণকৃত</div>
+  </div>
+
+  <form method="post" enctype="multipart/form-data" id="admissionForm">
+    {% csrf_token %}
+    <div aria-hidden="true" style="position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden">
+      <label for="admission-website">Leave this field empty</label>
+      <input id="admission-website" type="text" name="website" tabindex="-1" autocomplete="off">
+    </div>
+
+    <!-- ১. ভর্তির শ্রেণি -->
+    <section class="sec">
+      <div class="sec-head">
+        <div class="sec-icon"><i class="fas fa-school"></i></div>
+        <div><h3>শ্রেণি ও ভর্তি-সংক্রান্ত তথ্য</h3><small>প্রথমে যে শ্রেণিতে ভর্তি হতে চান সেটি বেছে নিন</small></div>
+      </div>
+      <div class="sec-body">
+        <label class="form-label">যে শ্রেণিতে ভর্তি হবে <span class="required">*</span></label>
+        <div class="class-grid" role="radiogroup" aria-label="ভর্তির শ্রেণি">
+          <label class="class-opt"><input type="radio" id="admissionClass" name="admission_class" value="ষষ্ঠ" required {% if form_values.admission_class == 'ষষ্ঠ' %}checked{% endif %}><span><b>৬</b><small>ষষ্ঠ</small></span></label>
+          <label class="class-opt"><input type="radio" name="admission_class" value="সপ্তম" {% if form_values.admission_class == 'সপ্তম' %}checked{% endif %}><span><b>৭</b><small>সপ্তম</small></span></label>
+          <label class="class-opt"><input type="radio" name="admission_class" value="অষ্টম" {% if form_values.admission_class == 'অষ্টম' %}checked{% endif %}><span><b>৮</b><small>অষ্টম</small></span></label>
+          <label class="class-opt"><input type="radio" name="admission_class" value="নবম" {% if form_values.admission_class == 'নবম' %}checked{% endif %}><span><b>৯</b><small>নবম</small></span></label>
+          <label class="class-opt"><input type="radio" name="admission_class" value="দশম" {% if form_values.admission_class == 'দশম' %}checked{% endif %}><span><b>১০</b><small>দশম</small></span></label>
+        </div>
+
+        <div class="row g-3 mt-1">
+          <div class="col-md-3 col-6">
+            <label class="form-label">শিক্ষাবর্ষ <span class="required">*</span></label>
+            <input type="text" name="academic_year" class="form-control" value="{{ form_values.academic_year|default:'2027' }}" placeholder="যেমন: ২০২৭" required>
+          </div>
+          <div class="col-md-3 col-6">
+            <label class="form-label">ভর্তির ধরন</label>
+            <select class="form-select" name="admission_type">
+              <option value="">নির্বাচন করুন</option>
+              <option>নতুন ভর্তি</option>
+              <option>স্থানান্তর</option>
+            </select>
+          </div>
+          <div class="col-md-3 col-6">
+            <label class="form-label">শাখা (Section)</label>
+            <input type="text" name="section" class="form-control" placeholder="যেমন: ‘ক’">
+          </div>
+          <div class="col-md-3 col-6">
+            <label class="form-label">শিফট</label>
+            <select class="form-select" name="shift">
+              <option value="">প্রযোজ্য হলে</option>
+              <option>প্রভাতী</option>
+              <option>দিবা</option>
+            </select>
+          </div>
+          <div class="col-md-4" id="groupBox" hidden>
+            <label class="form-label">গ্রুপ (নবম–দশম) <span class="required">*</span></label>
+            <select class="form-select" name="group" id="groupSelect">
+              <option value="">নির্বাচন করুন</option>
+              <option>বিজ্ঞান</option>
+              <option>মানবিক</option>
+              <option>ব্যবসায় শিক্ষা</option>
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">ভর্তির তারিখ</label>
+            <input type="date" name="admission_date" class="form-control">
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ২. শিক্ষার্থীর তথ্য -->
+    <section class="sec">
+      <div class="sec-head">
+        <div class="sec-icon"><i class="fas fa-user-graduate"></i></div>
+        <div><h3>শিক্ষার্থীর ব্যক্তিগত তথ্য</h3><small>জন্মনিবন্ধন সনদ অনুযায়ী লিখুন</small></div>
+      </div>
+      <div class="sec-body">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label">শিক্ষার্থীর পূর্ণ নাম (বাংলা) <span class="required">*</span></label>
+            <input type="text" name="student_name_bn" class="form-control" autocomplete="name" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">শিক্ষার্থীর নাম (ইংরেজি) <span class="required">*</span></label>
+            <input type="text" name="student_name_en" class="form-control english-field uppercase-name" autocomplete="name" required>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">জন্মতারিখ <span class="required">*</span></label>
+            <input type="date" name="date_of_birth" class="form-control" required>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">জন্মনিবন্ধন নম্বর <span class="required">*</span></label>
+            <input type="text" name="birth_reg_no" class="form-control" inputmode="numeric" maxlength="17" required>
+            <small class="hint">১৭ ডিজিটের নম্বর</small>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">লিঙ্গ <span class="required">*</span></label>
+            <select class="form-select" name="gender" required>
+              <option value="">নির্বাচন করুন</option>
+              <option>ছেলে</option>
+              <option>মেয়ে</option>
+              <option>অন্যান্য</option>
+            </select>
+          </div>
+          <div class="col-md-3 col-6">
+            <label class="form-label">ধর্ম</label>
+            <select class="form-select" name="religion">
+              <option value="">নির্বাচন করুন</option>
+              <option value="ইসলাম" {% if form_values.religion == 'ইসলাম' %}selected{% endif %}>ইসলাম</option>
+              <option value="হিন্দু" {% if form_values.religion == 'হিন্দু' %}selected{% endif %}>হিন্দু</option>
+              <option value="বৌদ্ধ" {% if form_values.religion == 'বৌদ্ধ' %}selected{% endif %}>বৌদ্ধ</option>
+              <option value="খ্রিস্টান" {% if form_values.religion == 'খ্রিস্টান' %}selected{% endif %}>খ্রিস্টান</option>
+              <option value="অন্যান্য" {% if form_values.religion == 'অন্যান্য' %}selected{% endif %}>অন্যান্য</option>
+            </select>
+          </div>
+          <div class="col-md-3 col-6">
+            <label class="form-label">রক্তের গ্রুপ</label>
+            <select class="form-select" name="blood_group">
+              <option value="">নির্বাচন করুন</option>
+              <option>A+</option><option>A-</option><option>B+</option><option>B-</option>
+              <option>AB+</option><option>AB-</option><option>O+</option><option>O-</option>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">জাতীয়তা <span class="required">*</span></label>
+            <select class="form-select" name="nationality" required>
+              <option value="">নির্বাচন করুন</option>
+              <option value="বাংলাদেশি" {% if not form_values.nationality or form_values.nationality == 'বাংলাদেশি' %}selected{% endif %}>বাংলাদেশি</option>
+              <option value="ভারতীয়" {% if form_values.nationality == 'ভারতীয়' %}selected{% endif %}>ভারতীয়</option>
+              <option value="পাকিস্তানি" {% if form_values.nationality == 'পাকিস্তানি' %}selected{% endif %}>পাকিস্তানি</option>
+              <option value="নেপালি" {% if form_values.nationality == 'নেপালি' %}selected{% endif %}>নেপালি</option>
+              <option value="ভুটানি" {% if form_values.nationality == 'ভুটানি' %}selected{% endif %}>ভুটানি</option>
+              <option value="শ্রীলঙ্কান" {% if form_values.nationality == 'শ্রীলঙ্কান' %}selected{% endif %}>শ্রীলঙ্কান</option>
+              <option value="অন্যান্য" {% if form_values.nationality == 'অন্যান্য' %}selected{% endif %}>অন্যান্য</option>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">শিক্ষার্থীর ছবি <span class="required">*</span></label>
+            <input type="file" name="student_photo" id="studentPhoto" class="form-control" accept="image/jpeg,image/png,image/webp" required>
+            <small class="hint">শুধু ছবি, সর্বোচ্চ ৩০০ KB</small>
+          </div>
+          <div class="col-12">
+            <label class="form-label">প্রতিবন্ধিতা বা বিশেষ শিক্ষাসহায়তার তথ্য</label>
+            <textarea name="special_support_info" class="form-control" rows="2" placeholder="প্রয়োজন হলে লিখুন"></textarea>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ৩. পিতা-মাতা -->
+    <section class="sec">
+      <div class="sec-head">
+        <div class="sec-icon"><i class="fas fa-people-roof"></i></div>
+        <div><h3>পিতা-মাতা ও অভিভাবকের তথ্য</h3><small>অভিভাবকের মোবাইল নম্বর অবশ্যই সচল হতে হবে</small></div>
+      </div>
+      <div class="sec-body">
+        <div class="row g-3">
+          <div class="col-12"><p class="sub-title">পিতা</p></div>
+          <div class="col-md-6">
+            <label class="form-label">পিতার পূর্ণ নাম (বাংলা) <span class="required">*</span></label>
+            <input type="text" name="father_name_bn" class="form-control" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">পিতার পূর্ণ নাম (ইংরেজি) <span class="required">*</span></label>
+            <input type="text" name="father_name_en" class="form-control english-field uppercase-name" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">পেশা <span class="required">*</span></label>
+            <input type="text" name="father_occupation" class="form-control" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">মোবাইল নম্বর <span class="required">*</span></label>
+            <input type="tel" name="father_mobile" class="form-control" inputmode="tel" maxlength="24" autocomplete="tel" required>
+          </div>
+          <div class="col-md-12">
+            <label class="form-label">পিতার জাতীয় পরিচয়পত্র নম্বর <span class="required">*</span></label>
+            <input type="text" name="father_nid" class="form-control" inputmode="numeric" maxlength="17" required>
+          </div>
+
+          <div class="col-12"><p class="sub-title">মাতা</p></div>
+          <div class="col-md-6">
+            <label class="form-label">মাতার পূর্ণ নাম (বাংলা) <span class="required">*</span></label>
+            <input type="text" name="mother_name_bn" class="form-control" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">মাতার পূর্ণ নাম (ইংরেজি) <span class="required">*</span></label>
+            <input type="text" name="mother_name_en" class="form-control english-field uppercase-name" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">পেশা <span class="required">*</span></label>
+            <input type="text" name="mother_occupation" class="form-control" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">মোবাইল নম্বর <span class="required">*</span></label>
+            <input type="tel" name="mother_mobile" class="form-control" inputmode="tel" maxlength="24" autocomplete="tel" required>
+          </div>
+          <div class="col-md-12">
+            <label class="form-label">মাতার জাতীয় পরিচয়পত্র নম্বর <span class="required">*</span></label>
+            <input type="text" name="mother_nid" class="form-control" inputmode="numeric" maxlength="17" required>
+          </div>
+
+          <div class="col-12"><p class="sub-title">অভিভাবক</p></div>
+          <div class="col-md-4">
+            <label class="form-label">অভিভাবকের নাম <span class="required">*</span></label>
+            <input type="text" name="guardian_name" class="form-control" required>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">শিক্ষার্থীর সঙ্গে সম্পর্ক <span class="required">*</span></label>
+            <input type="text" name="guardian_relation" class="form-control" required>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">অভিভাবকের মোবাইল <span class="required">*</span></label>
+            <input type="tel" name="guardian_mobile" class="form-control" inputmode="tel" maxlength="24" autocomplete="tel" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">অভিভাবকের জাতীয় পরিচয়পত্র নম্বর <span class="required">*</span></label>
+            <input type="text" name="parent_nid" class="form-control" inputmode="numeric" maxlength="17" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">জরুরি যোগাযোগ নম্বর <span class="required">*</span></label>
+            <input type="tel" name="emergency_contact" class="form-control" inputmode="tel" maxlength="24" required>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ৪. ঠিকানা -->
+    <section class="sec">
+      <div class="sec-head">
+        <div class="sec-icon"><i class="fas fa-location-dot"></i></div>
+        <div><h3>ঠিকানা</h3><small>স্থায়ী ঠিকানা আগে লিখলে বর্তমান ঠিকানা স্বয়ংক্রিয় কপি হবে</small></div>
+      </div>
+      <div class="sec-body">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label">স্থায়ী ঠিকানা</label>
+            <textarea name="permanent_address" class="form-control" rows="3"></textarea>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">বর্তমান ঠিকানা</label>
+            <textarea name="present_address" class="form-control" rows="3"></textarea>
+            <label class="check-card mt-2">
+              <input type="checkbox" name="same_as_permanent" value="1" id="sameAsPermanent">
+              <span>বর্তমান ঠিকানা ও স্থায়ী ঠিকানা একই</span>
+            </label>
+          </div>
+          <div class="col-12">
+            <p class="sub-title">স্থায়ী ঠিকানার বিবরণ</p>
+          </div>
+          <div class="col-md-2 col-6"><label class="form-label">গ্রাম/মহল্লা</label><input type="text" name="permanent_village" class="form-control"></div>
+          <div class="col-md-2 col-6"><label class="form-label">ডাকঘর</label><input type="text" name="permanent_post_office" class="form-control"></div>
+          <div class="col-md-2 col-6"><label class="form-label">পোস্টকোড</label><input type="text" name="permanent_postcode" class="form-control"></div>
+          <div class="col-md-2 col-6"><label class="form-label">উপজেলা</label><input type="text" name="permanent_upazila" class="form-control"></div>
+          <div class="col-md-2 col-6"><label class="form-label">জেলা</label><input type="text" name="permanent_district" class="form-control"></div>
+          <div class="col-md-2 col-6"><label class="form-label">বিভাগ</label><select name="permanent_division" class="form-select"><option value="">বিভাগ বাছাই করুন</option><option>ঢাকা</option><option>চট্টগ্রাম</option><option>রাজশাহী</option><option>খুলনা</option><option>বরিশাল</option><option>সিলেট</option><option>রংপুর</option><option>ময়মনসিংহ</option></select></div>
+          <div class="col-12">
+            <p class="sub-title">বর্তমান ঠিকানার বিবরণ</p>
+          </div>
+          <div class="col-md-2 col-6"><label class="form-label">গ্রাম/মহল্লা</label><input type="text" name="present_village" class="form-control"></div>
+          <div class="col-md-2 col-6"><label class="form-label">ডাকঘর</label><input type="text" name="present_post_office" class="form-control"></div>
+          <div class="col-md-2 col-6"><label class="form-label">পোস্টকোড</label><input type="text" name="present_postcode" class="form-control"></div>
+          <div class="col-md-2 col-6"><label class="form-label">উপজেলা</label><input type="text" name="present_upazila" class="form-control"></div>
+          <div class="col-md-2 col-6"><label class="form-label">জেলা</label><input type="text" name="present_district" class="form-control"></div>
+          <div class="col-md-2 col-6"><label class="form-label">বিভাগ</label><select name="present_division" class="form-select"><option value="">বিভাগ বাছাই করুন</option><option>ঢাকা</option><option>চট্টগ্রাম</option><option>রাজশাহী</option><option>খুলনা</option><option>বরিশাল</option><option>সিলেট</option><option>রংপুর</option><option>ময়মনসিংহ</option></select></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ৫. পূর্ববর্তী স্কুল -->
+    <section class="sec">
+      <div class="sec-head">
+        <div class="sec-icon"><i class="fas fa-book-open"></i></div>
+        <div><h3>পূর্ববর্তী শিক্ষাপ্রতিষ্ঠানের তথ্য</h3><small>নতুন ভর্তির ক্ষেত্রেও সর্বশেষ স্কুলের তথ্য দিন</small></div>
+      </div>
+      <div class="sec-body">
+        <div class="row g-3">
+          <div class="col-md-6"><label class="form-label">পূর্ববর্তী স্কুলের নাম</label><input type="text" name="previous_school_name" class="form-control"></div>
+          <div class="col-md-6"><label class="form-label">স্কুলের ঠিকানা</label><input type="text" name="previous_school_address" class="form-control"></div>
+          <div class="col-md-3 col-6">
+            <label class="form-label">সর্বশেষ অধ্যয়ন করা শ্রেণি</label>
+            <select name="last_study_class" class="form-select">
+              <option value="">শ্রেণি বাছাই করুন</option>
+              <option value="ষষ্ঠ">৬ষ্ঠ</option>
+              <option value="সপ্তম">৭ম</option>
+              <option value="অষ্টম">৮ম</option>
+              <option value="নবম">৯ম</option>
+              <option value="দশম">১০ম</option>
+            </select>
+          </div>
+          <div class="col-md-3 col-6"><label class="form-label">সর্বশেষ পরীক্ষার ফলাফল</label><input type="text" name="last_exam_result" class="form-control" placeholder="GPA / শতকরা"></div>
+          <div class="col-md-3 col-6"><label class="form-label">পূর্ববর্তী রোল নম্বর</label><input type="text" name="previous_roll" class="form-control"></div>
+          <div class="col-md-3 col-6"><label class="form-label">বোর্ড পরীক্ষার তথ্য</label><input type="text" name="board_exam_info" class="form-control" placeholder="যদি প্রযোজ্য হয়"></div>
+          <div class="col-12">
+            <label class="form-label">ছাড়পত্র / Transfer Certificate (TC)</label>
+            <input type="text" name="tc_reference" class="form-control" placeholder="TC নম্বর / সংযুক্তির বিবরণ">
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ৬. কাগজপত্র -->
+    <section class="sec">
+      <div class="sec-head">
+        <div class="sec-icon"><i class="fas fa-folder-open"></i></div>
+        <div><h3>প্রয়োজনীয় কাগজপত্র</h3><small>যেগুলো জমা দিচ্ছেন সেগুলোতে টিক দিন</small></div>
+      </div>
+      <div class="sec-body">
+        <div id="requiredDocuments" class="row g-2" aria-live="polite">
+          <div class="col-12 text-muted">প্রথমে ভর্তির শ্রেণি নির্বাচন করুন।</div>
+        </div>
+        <div class="doc-count">নির্বাচিত: <span id="documentCount">0</span>/<span id="documentTotal">0</span></div>
+      </div>
+    </section>
+
+    <!-- ৭. ফি ও পেমেন্ট -->
+    <section class="sec">
+      <div class="sec-head">
+        <div class="sec-icon"><i class="fas fa-wallet"></i></div>
+        <div><h3>আবেদন ফি ও পেমেন্ট</h3><small>মোট ফি ও অন্তর্ভুক্ত চার্জের বিবরণ দেখুন</small></div>
+      </div>
+      <div class="sec-body">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label">আবেদনকারীর ইমেইল <span class="required">*</span></label>
+            <input type="email" name="email" class="form-control english-field" value="{{ form_values.email|default:'' }}" autocomplete="email" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">আবেদন ফি</label>
+            <div class="fee-box"><span>মোট প্রদেয় ফি</span><strong id="applicationFeeDisplay">শ্রেণি নির্বাচন করুন</strong></div>
+          </div>
+          {% if fee_charge_items %}
+            <div class="col-12">
+              <div class="fee-charges">
+                <strong>আবেদন ফি-তে অন্তর্ভুক্ত চার্জ</strong>
+                <ul>
+                  {% for charge in fee_charge_items %}<li>{{ charge }}</li>{% endfor %}
+                </ul>
+              </div>
+            </div>
+          {% endif %}
+          <div class="col-md-6">
+            <label class="form-label">পেমেন্টের মাধ্যম <span class="required">*</span></label>
+            <select class="form-select" name="payment_method" id="paymentMethod" required>
+              <option value="">পেমেন্ট মাধ্যম বাছাই করুন</option>
+              {% if admission_settings.bkash_enabled %}<option value="bkash">বিকাশ{% if admission_settings.bkash_number %} — {{ admission_settings.bkash_number }}{% endif %}</option>{% endif %}
+              {% if admission_settings.nagad_enabled %}<option value="nagad">নগদ{% if admission_settings.nagad_number %} — {{ admission_settings.nagad_number }}{% endif %}</option>{% endif %}
+              {% if admission_settings.in_school_enabled %}<option value="in_school">স্কুলে সরাসরি পেমেন্ট</option>{% endif %}
+            </select>
+          </div>
+          <div class="col-md-6" id="paymentReferenceContainer">
+            <label class="form-label" for="paymentReference">Transaction ID / পেমেন্ট রেফারেন্স</label>
+            <input type="text" name="payment_reference" id="paymentReference" class="form-control" placeholder="বিকাশ/নগদের Transaction ID">
+            <small class="hint">স্কুলে সরাসরি পেমেন্ট করলে এই ঘর পূরণ করতে হবে না।</small>
+          </div>
+          {% if admission_settings.payment_instructions %}
+            <div class="col-12 text-muted">{{ admission_settings.payment_instructions|linebreaksbr }}</div>
+          {% endif %}
+        </div>
+      </div>
+    </section>
+
+    <div class="form-actions d-flex justify-content-between gap-2 flex-wrap">
+      <a class="btn btn-outline-success rounded-3 px-4 py-2" href="{% url 'home' %}"><i class="fas fa-home me-2"></i>হোম পেজে ফিরে যান</a>
+      <a class="btn btn-gold" href="{% url 'admission_detail' 'form' %}"><i class="fas fa-file-pdf me-2"></i>ফরম ডাউনলোড</a>
+      <button type="submit" class="btn btn-main"><i class="fas fa-save me-2"></i>ফরম জমা দিন ও প্রিন্ট করুন</button>
+    </div>
+  </form>
+
+  <div class="mt-4">
+    <div class="sign-box">প্রধান শিক্ষকের স্বাক্ষর</div>
+    <div class="motto"><span>শিক্ষাই জাতির মেরুদন্ড</span></div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="inner">
+    <div>
+      <strong>খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়</strong>
+      <p>হাজী ফয়েজ উদ্দীন ক্রস রোড, বয়রা, খুলনা · মোবাইল: ০১৩০৯১১৭৪০৭</p>
+    </div>
+    <a class="pill-link" href="{% url 'home' %}"><i class="fas fa-house" aria-hidden="true"></i>হোম পেজ</a>
+  </div>
+</footer>
+
+{{ class_fees|json_script:"class-fees-data" }}
+{{ document_options|json_script:"class-documents-data" }}
+{{ selected_documents|json_script:"selected-documents-data" }}
+<script>
+const form = document.getElementById('admissionForm');
+const bn = n => String(n).replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[d]);
+
+form.querySelectorAll('.uppercase-name').forEach(input => {
+  input.addEventListener('input', () => {
+    input.value = input.value.toUpperCase();
+  });
+});
+
+/* Progress */
+const bar = document.getElementById('admissionProgressBar');
+const barText = document.getElementById('admissionProgressText');
+const radioNames = new Set();
+const updateProgress = () => {
+  const fields = Array.from(form.querySelectorAll('[required]')).filter(f => !f.disabled && !f.closest('fieldset[disabled]') && !f.closest('[hidden]'));
+  const groups = new Map();
+  fields.forEach(f => {
+    const key = f.type === 'radio' ? 'r:' + f.name : f;
+    const done = f.type === 'radio' ? f.checked : (f.type === 'checkbox' ? f.checked : f.value.trim() !== '');
+    groups.set(key, (groups.get(key) || false) || done);
+  });
+  const total = groups.size;
+  const completed = [...groups.values()].filter(Boolean).length;
+  const pct = total ? Math.round(completed / total * 100) : 0;
+  bar.style.width = pct + '%';
+  barText.textContent = bn(pct) + '% পূরণকৃত';
+};
+
+/* Address copy */
+const same = document.getElementById('sameAsPermanent');
+const present = form.querySelector('[name="present_address"]');
+const permanent = form.querySelector('[name="permanent_address"]');
+const addressFieldPairs = [
+  ['permanent_address', 'present_address'],
+  ['permanent_village', 'present_village'],
+  ['permanent_post_office', 'present_post_office'],
+  ['permanent_postcode', 'present_postcode'],
+  ['permanent_upazila', 'present_upazila'],
+  ['permanent_district', 'present_district'],
+  ['permanent_division', 'present_division'],
+];
+const copyPermanentAddress = () => {
+  addressFieldPairs.forEach(([permanentName, presentName]) => {
+    const permanentField = form.querySelector(`[name="${permanentName}"]`);
+    const presentField = form.querySelector(`[name="${presentName}"]`);
+    if (permanentField && presentField) {
+      presentField.value = permanentField.value;
+      if (['TEXTAREA', 'INPUT'].includes(presentField.tagName)) {
+        presentField.readOnly = same.checked;
+      }
+    }
+  });
+};
+same.addEventListener('change', () => {
+  if (same.checked) copyPermanentAddress();
+  addressFieldPairs.forEach(([, presentName]) => {
+    const presentField = form.querySelector(`[name="${presentName}"]`);
+    if (presentField && presentField.tagName !== 'SELECT') {
+      presentField.readOnly = same.checked;
+    } else if (presentField) {
+      presentField.disabled = false;
+    }
+  });
+});
+addressFieldPairs.forEach(([permanentName]) => {
+  const permanentField = form.querySelector(`[name="${permanentName}"]`);
+  if (permanentField) {
+    permanentField.addEventListener('input', () => {
+      if (same.checked) copyPermanentAddress();
+    });
+    permanentField.addEventListener('change', () => {
+      if (same.checked) copyPermanentAddress();
+    });
+  }
+});
+
+/* Photo size */
+const photo = document.getElementById('studentPhoto');
+const checkPhoto = () => photo.setCustomValidity(photo.files[0] && photo.files[0].size > 300 * 1024 ? 'ছবির আকার ৩০০ KB-এর মধ্যে হতে হবে।' : '');
+photo.addEventListener('change', checkPhoto);
+
+/* Class, fee, documents, group */
+const classFees = JSON.parse(document.getElementById('class-fees-data').textContent);
+const classDocs = JSON.parse(document.getElementById('class-documents-data').textContent);
+const prevDocs = JSON.parse(document.getElementById('selected-documents-data').textContent);
+const feeBox = document.getElementById('applicationFeeDisplay');
+const docsBox = document.getElementById('requiredDocuments');
+const docCount = document.getElementById('documentCount');
+const docTotal = document.getElementById('documentTotal');
+const method = document.getElementById('paymentMethod');
+const ref = document.getElementById('paymentReference');
+const groupBox = document.getElementById('groupBox');
+const groupSelect = document.getElementById('groupSelect');
+const currentClass = () => (form.querySelector('[name="admission_class"]:checked') || {}).value || '';
+const fee = () => Number(classFees[currentClass()] || 0);
+
+const refContainer = document.getElementById('paymentReferenceContainer');
+const updateRef = () => {
+  const onlinePayment = ['bkash', 'nagad'].includes(method.value);
+  ref.required = fee() > 0 && onlinePayment;
+  refContainer.hidden = method.value === 'in_school';
+  if (!onlinePayment) ref.value = '';
+};
+const updateFee = () => {
+  feeBox.textContent = currentClass() ? '৳ ' + fee().toFixed(2) : 'শ্রেণি নির্বাচন করুন';
+  updateRef();
+};
+const updateGroup = () => {
+  const show = ['নবম', 'দশম'].includes(currentClass());
+  groupBox.hidden = !show;
+  groupSelect.required = show;
+  if (!show) groupSelect.value = '';
+};
+const updateDocCount = () => { docCount.textContent = docsBox.querySelectorAll('input:checked').length; };
+const renderDocs = () => {
+  docsBox.replaceChildren();
+  const cls = currentClass();
+  const docs = classDocs[cls] || [];
+  docTotal.textContent = docs.length;
+  const msg = !cls ? 'প্রথমে ভর্তির শ্রেণি নির্বাচন করুন।' : (!docs.length ? 'এই শ্রেণির জন্য কাগজপত্রের তালিকা এখনো নির্ধারণ করা হয়নি।' : '');
+  if (msg) { docsBox.innerHTML = '<div class="col-12 text-muted">' + msg + '</div>'; updateDocCount(); return; }
+  docs.forEach(name => {
+    const col = document.createElement('div'); col.className = 'col-12 col-md-6';
+    const label = document.createElement('label'); label.className = 'check-card';
+    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.name = 'submitted_documents'; cb.value = name;
+    cb.checked = prevDocs.includes(name); cb.addEventListener('change', updateDocCount);
+    const span = document.createElement('span'); span.textContent = name;
+    label.append(cb, span); col.append(label); docsBox.append(col);
+  });
+  updateDocCount();
+};
+
+form.querySelectorAll('[name="admission_class"]').forEach(r => r.addEventListener('change', () => {
+  updateFee(); updateGroup(); renderDocs(); updateProgress();
+}));
+method.addEventListener('change', updateRef);
+form.addEventListener('input', updateProgress);
+form.addEventListener('change', updateProgress);
+form.addEventListener('submit', e => { checkPhoto(); if (!photo.checkValidity()) { photo.reportValidity(); e.preventDefault(); } });
+
+updateFee(); updateGroup(); renderDocs(); updateProgress();
+</script>
 </body>
 </html>

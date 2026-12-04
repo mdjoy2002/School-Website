@@ -45,8 +45,8 @@
                         <select name="group_name" id="group_name" class="p-3 rounded-xl border bg-white" onchange="filterRoutineSubjects()">
                             <option value="" {% if group_name == '' %}selected{% endif %}>General</option>
                             <option value="Science" {% if group_name == 'Science' %}selected{% endif %}>Science</option>
-                            <option value="Commerce" {% if group_name == 'Commerce' %}selected{% endif %}>Commerce</option>
-                            <option value="Arts" {% if group_name == 'Arts' %}selected{% endif %}>Arts</option>
+                            <option value="Commerce" {% if group_name == 'Commerce' %}selected{% endif %}>Business Studies</option>
+                            <option value="Arts" {% if group_name == 'Arts' %}selected{% endif %}>Humanities</option>
                         </select>
                     </div>
                     <div class="flex flex-col">
@@ -55,7 +55,7 @@
                             <option value="">Choose a subject...</option>
                             {% for item in available_subjects %}
                             <option value="{{ item.id }}" data-class-level="{{ item.class_level }}" data-group-name="{{ item.group_name }}" data-code="{{ item.subject_code }}" {% if selected_subject_id == item.id %}selected{% endif %}>
-                                {{ item.subject_name }}{% if item.subject_code %} ({{ item.subject_code }}){% endif %} — {{ item.get_subject_type_display }}{% if item.group_name %} — {{ item.group_name }}{% endif %}
+                                {{ item.subject_name }}{% if item.subject_code %} ({{ item.subject_code }}){% endif %} — {{ item.get_subject_type_display }}{% if item.group_name %} — {{ item.get_group_name_display }}{% endif %}
                             </option>
                             {% endfor %}
                             {% if selected_subject_id == 'legacy' %}
@@ -106,10 +106,10 @@
                                     <input type="checkbox" name="bulk_groups" value="Science" class="w-5 h-5 rounded text-indigo-600" {% if 'Science' in selected_bulk_groups %}checked{% endif %}> Science
                                 </label>
                                 <label class="flex items-center gap-2 cursor-pointer">
-                                    <input type="checkbox" name="bulk_groups" value="Commerce" class="w-5 h-5 rounded text-indigo-600" {% if 'Commerce' in selected_bulk_groups %}checked{% endif %}> Commerce
+                                    <input type="checkbox" name="bulk_groups" value="Commerce" class="w-5 h-5 rounded text-indigo-600" {% if 'Commerce' in selected_bulk_groups %}checked{% endif %}> Business Studies
                                 </label>
                                 <label class="flex items-center gap-2 cursor-pointer">
-                                    <input type="checkbox" name="bulk_groups" value="Arts" class="w-5 h-5 rounded text-indigo-600" {% if 'Arts' in selected_bulk_groups %}checked{% endif %}> Arts
+                                    <input type="checkbox" name="bulk_groups" value="Arts" class="w-5 h-5 rounded text-indigo-600" {% if 'Arts' in selected_bulk_groups %}checked{% endif %}> Humanities
                                 </label>
                             </div>
                         </div>

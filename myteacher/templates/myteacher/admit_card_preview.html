@@ -20,7 +20,7 @@
         <div class="col-6"><strong>Roll No:</strong> {{ student.class_roll }}</div>
         <div class="col-6"><strong>Religion:</strong> {{ student.religion|default:'N/A' }}</div>
         <div class="col-6"><strong>Class:</strong> {{ student.current_class|default:'N/A' }}</div>
-        <div class="col-6"><strong>Group:</strong> {{ student.group|default:'General' }}</div>
+        <div class="col-6"><strong>Group:</strong> {{ student.get_group_display|default:'General' }}</div>
     </div>
 
     <div class="preview-table-wrapper mb-3">

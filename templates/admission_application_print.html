@@ -2,290 +2,452 @@
 <!DOCTYPE html>
 <html lang="bn">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ভর্তি আবেদন ফরম প্রিন্ট</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <style>
-        @font-face {
-            font-family: 'Kalpurush';
-            src: url('{% static "fonts/Kalpurush-v0.258.ttf" %}') format('truetype');
-            font-display: swap;
-        }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ভর্তি আবেদন ফরম প্রিন্ট</title>
+{% if not pdf_export %}
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+{% endif %}
+<style>
+/* =====================================================
+   1. FONT & TOKENS
+   ===================================================== */
+@font-face{font-family:'Kalpurush';src:url('{% static "fonts/Kalpurush-v0.258.ttf" %}') format('truetype');font-display:swap}
+:root{--green:#0c4f3c;--green-d:#082f23;--gold:#b8932f;--gold-l:#e8c777;--tint:#eef5f1;--line:#8aa398;--ink:#13261e}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:#dfe6e2;color:var(--ink);font-family:'Kalpurush','Noto Sans Bengali','Segoe UI',sans-serif}
+.english-field{font-family:'Times New Roman',Times,serif}
+*{print-color-adjust:exact;-webkit-print-color-adjust:exact}
 
-        body {
-            background: #f5f7fb;
-            color: #122132;
-            font-family: 'Kalpurush', 'Noto Sans Bengali', 'Segoe UI', sans-serif;
-        }
-        .paper {
-            width: min(100% - 32px, 1100px);
-            margin: 24px auto;
-            background: #fff;
-            border: 1px solid #dfe8f5;
-            border-radius: 18px;
-            box-shadow: 0 16px 30px rgba(15, 50, 80, 0.07);
-            padding: 28px 26px;
-        }
-        .school-head {
-            text-align: center;
-            border: 2px solid #d7e8f8;
-            border-bottom: 5px solid #d6a32a;
-            border-radius: 14px;
-            background: linear-gradient(135deg, #f3f8ff, #fff);
-            padding: 20px 16px 16px;
-            margin-bottom: 20px;
-        }
-        .school-logo {
-            width: 82px;
-            height: 82px;
-            object-fit: cover;
-            border-radius: 50%;
-            border: 4px solid #f8c645;
-            padding: 6px;
-            background: #fff;
-        }
-        .school-name {
-            font-size: 2rem;
-            font-weight: 800;
-            color: #103d75;
-            margin-top: 12px;
-        }
-        .school-sub {
-            color: #4f637f;
-            font-size: 0.95rem;
-            line-height: 1.65;
-        }
-        .signature-area {
-            display: flex;
-            justify-content: flex-end;
-            margin-top: 42px;
-        }
-        .headmaster-signature {
-            width: 250px;
-            padding-top: 42px;
-            border-top: 1px solid #52657a;
-            color: #26384a;
-            text-align: center;
-        }
-        .school-footer {
-            margin-top: 28px;
-            padding: 16px 12px 4px;
-            border-top: 2px solid #dfe8f5;
-            text-align: center;
-        }
-        .school-motto {
-            display: inline-block;
-            padding: 8px 22px;
-            border-radius: 999px;
-            background: #eff6ff;
-            color: #103d75;
-            font-size: 1.2rem;
-            font-weight: 700;
-        }
-        .section-title {
-            font-weight: 800;
-            font-size: 1.35rem;
-            color: #fff;
-            background: linear-gradient(110deg, #123f70, #1876bb);
-            padding: 10px 12px;
-            border-radius: 10px;
-            margin: 22px 0 14px;
-        }
-        .info-row {
-            border-bottom: 1px dashed #d9e3f0;
-            padding: 8px 0;
-        }
-        .key { font-weight: 700; color: #3d4e62; }
-        .value { color: #1c2b38; }
-        .english-field {
-            font-family: 'Times New Roman', Times, serif;
-        }
-        .photo {
-            width: 120px;
-            height: 140px;
-            border: 2px solid #dfe8f5;
-            object-fit: cover;
-            border-radius: 10px;
-            background: #f8fbff;
-        }
-        .print-btn {
-            position: sticky;
-            top: 10px;
-            z-index: 99;
-        }
-        .paper, .row > *, .info-row, .value { min-width: 0; }
-        .value { overflow-wrap: anywhere; }
-        .application-actions { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; }
-        .application-actions .btn { min-height: 44px; }
-        @media (max-width: 575.98px) {
-            .paper { width: calc(100% - 20px); margin: 10px auto; padding: 16px 12px; border-radius: 14px; }
-            .school-head { padding: 15px 10px 12px; }
-            .school-name { font-size: 1.4rem; line-height: 1.35; overflow-wrap: anywhere; }
-            .school-sub { overflow-wrap: anywhere; }
-            .section-title { font-size: 1.1rem; padding: 9px 10px; }
-            .photo { width: 100px; height: 120px; }
-            .application-actions { display: grid; grid-template-columns: 1fr; padding: 8px 10px; }
-            .application-actions .btn { width: 100%; margin: 0 !important; white-space: normal; }
-        }
-        @media print {
-            @page { size: A4; margin: 12mm; }
-            body { background: white; }
-            .no-print { display: none !important; }
-            .paper { width: 100%; box-shadow: none; border: none; margin: 0; max-width: none; padding: 0; }
-            .section-title { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
-            .school-head { border-color: #d6a32a; }
-            * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
-        }
-    </style>
+/* =====================================================
+   2. SCREEN TOOLBAR
+   ===================================================== */
+.application-actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;padding:12px}
+.application-actions .btn{min-height:44px}
+
+/* =====================================================
+   3. A4 SHEET
+   ===================================================== */
+.sheet-wrap{overflow-x:auto;padding:0 8px 20px}
+.sheet{position:relative;isolation:isolate;width:210mm;height:297mm;margin:0 auto 16px;padding:6mm 8mm;background:#fff;
+  box-shadow:0 6px 24px rgba(0,0,0,.18);overflow:hidden;display:flex;flex-direction:column}
+.admission-sheet::before,.slip::before{content:"";position:absolute;inset:0;z-index:0;background-image:url("{% static 'images/logo.png' %}");
+  background-repeat:no-repeat;background-position:center;background-size:88mm auto;opacity:.055;pointer-events:none}
+.admission-sheet>*,.slip>*{position:relative;z-index:1}
+.sheet > *{flex:none}
+.sheet > .spacer{flex:1 1 0;min-height:3mm}
+
+/* Form font size (table text). Auto-shrinks via script only if content overflows. */
+.admission-sheet{--fs:9pt}
+.admission-sheet.approved-sheet{--fs:8.6pt}
+
+/* =====================================================
+   4. LETTERHEAD
+   ===================================================== */
+.lh{display:grid;grid-template-columns:24mm 1fr 28mm;gap:4mm;align-items:center;padding-bottom:1.6mm;border-bottom:2px solid var(--green)}
+.lh .logo{width:20mm;height:20mm;border-radius:50%;border:2px solid var(--gold-l);padding:1mm;object-fit:contain;background:#fff}
+.lh .mid{text-align:center;line-height:1.3}
+.lh .name{font-size:17pt;font-weight:800;color:var(--green)}
+.lh .en{font-size:10.5pt;font-weight:700;color:#33473e}
+.lh .addr{font-size:8pt;color:#44574e}
+.photo{width:24mm;height:30mm;border:1.5px solid var(--green);object-fit:cover;background:#f6faf8;display:flex;align-items:center;justify-content:center;
+  font-size:8pt;color:#6b7d74;text-align:center;margin-left:auto}
+.gold-rule{height:1.1mm;background:var(--gold-l);margin:.7mm 0 1.4mm}
+
+.title-bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:1.4mm}
+.title-bar h1{margin:0;font-size:13.5pt;font-weight:800;color:var(--green)}
+.app-id{padding:1px 8px;border:1.5px solid var(--green);border-radius:999px;font-weight:700;font-size:8.5pt;color:var(--green);white-space:nowrap}
+
+/* =====================================================
+   5. INFO TABLE  (8-column grid: label | value) x 4
+   ===================================================== */
+table.t{width:100%;border-collapse:collapse;table-layout:fixed;font-size:var(--fs);line-height:1.25}
+table.t td,table.t th{border:1px solid var(--line);padding:.7mm 1.4mm;vertical-align:middle;overflow-wrap:anywhere}
+table.t th.sh{background:var(--green);color:#fff;text-align:left;font-size:calc(var(--fs) + .5pt);font-weight:700;padding:.6mm 2mm;border-color:var(--green)}
+table.t td.k{background:var(--tint);font-weight:700;color:#244236}
+table.t td.v{font-weight:400}
+
+/* Documents checklist (inside the table, 3 columns) */
+table.t td.docs-td{padding:.8mm 2mm}
+.docs{display:flex;flex-wrap:wrap}
+.docs div{width:33.333%;padding:.2mm 0}
+.docs .none{width:100%}
+
+/* =====================================================
+   6. SIGNATURES + FOOTER (pinned to the bottom)
+   ===================================================== */
+.sign-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12mm;padding:9mm 4mm 0;font-size:9.5pt;font-weight:700;break-inside:avoid;page-break-inside:avoid}
+.sign-row div{border-top:1px solid #4d6358;text-align:center;padding-top:1mm}
+.foot{margin-top:2.2mm;display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;gap:3mm;text-align:center;color:var(--green);font-size:8.5pt;font-weight:700}
+.foot .left{text-align:left}
+.foot .center{text-align:center}
+.foot .right{text-align:right}
+.foot a{color:var(--green);text-decoration:none}
+
+/* =====================================================
+   7. PAYMENT SLIP PAGE
+   ===================================================== */
+.slip{position:relative;isolation:isolate;border:1px solid #52675d;border-radius:1mm;overflow:hidden;height:131mm;display:flex;flex-direction:column}
+.slip-head{display:flex;align-items:center;gap:4mm;padding:3mm 5mm;background:#dce9e1;color:var(--green-d);border-bottom:1px solid #9eafa3}
+.slip-head img{width:15mm;height:15mm;border-radius:50%;background:#fff;border:1.5px solid var(--gold-l);padding:.8mm;object-fit:contain}
+.slip-head .sn{font-size:14pt;font-weight:800;line-height:1.3}
+.slip-head .ss{font-size:8pt;color:#53675d}
+.slip-head .badge-copy{margin-left:auto;padding:1mm 3mm;border:1px solid #8aa398;border-radius:1mm;color:var(--green);font-weight:700;font-size:9pt;white-space:nowrap}
+.slip-title{text-align:center;font-size:12pt;font-weight:800;color:var(--green);padding:2mm 0;background:#f4f7f5;border-bottom:1px solid #b9cbc2}
+.slip-body{padding:3mm 5mm 0;flex:1;display:flex;flex-direction:column}
+.slip-id{display:flex;justify-content:space-between;align-items:center;padding:1.8mm 3mm;margin-bottom:2mm;background:#f6faf8;border:1px solid #b9cbc2}
+.slip-id small{color:#44574e;font-size:8.5pt}
+.slip-id b{font-size:12pt;color:var(--green);letter-spacing:.2px}
+.slip-t{width:100%;border-collapse:collapse;table-layout:fixed;font-size:9.5pt}
+.slip-t th,.slip-t td{border:1px solid #b9cbc2;padding:1.6mm 2.2mm;text-align:left;vertical-align:middle;overflow-wrap:anywhere}
+.slip-t thead th{background:#e8f0eb;color:var(--green);font-size:8.5pt;font-weight:700}
+.slip-t td.k{width:22%;background:#f6faf8;font-weight:700;color:#2d463b}
+.slip-t .slip-total th,.slip-t .slip-total td{background:#fff8e3;border-top:1.5px solid var(--gold)}
+.slip-t .slip-total th{color:#2d463b;font-weight:700}
+.slip-t .slip-total td{color:var(--green);font-size:13pt;font-weight:800;text-align:right;white-space:nowrap}
+.slip-t .slip-status th,.slip-t .slip-status td{background:#f6faf8;font-weight:700}
+.slip-note{margin:2.5mm 0 0;font-size:8pt;color:#55685e}
+.slip-sign{display:flex;justify-content:space-between;gap:20mm;margin-top:auto;padding:9mm 4mm 3mm;font-size:9pt}
+.slip-sign div{flex:1;border-top:1px solid #4d6358;text-align:center;padding-top:1mm}
+.cut-line{position:relative;margin:4.5mm 0;border-top:1.5px dashed #6f8a7d;text-align:center;height:0}
+.cut-line span{position:relative;top:-3.2mm;padding:0 3mm;background:#fff;font-size:8.5pt;color:#55685e}
+
+/* =====================================================
+   8. RESPONSIVE & PRINT
+   ===================================================== */
+@media (max-width:575.98px){.application-actions{display:grid;grid-template-columns:1fr}.application-actions .btn{width:100%;margin:0!important}}
+@media print{
+  @page{size:A4;margin:0}
+  body{background:#fff}
+  .no-print{display:none!important}
+  .sheet-wrap{padding:0;overflow:visible}
+  .sheet{margin:0;box-shadow:none;width:210mm;height:297mm;page-break-after:always;break-after:page}
+  .sheet:last-of-type{page-break-after:auto;break-after:auto}
+}
+</style>
 </head>
 <body>
-    <div class="no-print application-actions">
-        {% if application and application.pdf_file %}
-            <a href="{% url 'admission_application_download_pdf' %}" class="btn btn-success px-4 py-2">
-                <i class="fas fa-file-download me-2"></i>আবেদনের PDF ডাউনলোড
-            </a>
-            <a href="{% url 'admission_status_lookup' %}" class="btn btn-outline-primary px-4 py-2">আবেদনের বর্তমান অবস্থা</a>
-        {% endif %}
-        <button class="btn btn-primary px-4 py-2" onclick="window.print()">
-            <i class="fas fa-download me-2"></i> PDF ডাউনলোড / প্রিন্ট
-        </button>
-        <a href="{% url 'admission_application_form' %}" class="btn btn-outline-primary px-4 py-2 ms-2">ফিরে যান</a>
+
+<div class="no-print application-actions">
+  {% if application and application.pdf_file %}
+    <a href="{% url 'admission_application_download_pdf' %}" class="btn btn-success px-4 py-2"><i class="fas fa-file-download me-2"></i>আবেদনের PDF ডাউনলোড</a>
+    <a href="{% url 'admission_status_lookup' %}" class="btn btn-outline-primary px-4 py-2">আবেদনের বর্তমান অবস্থা</a>
+  {% endif %}
+  <button class="btn btn-primary px-4 py-2" onclick="window.print()"><i class="fas fa-print me-2"></i>PDF ডাউনলোড / প্রিন্ট</button>
+  <a href="{% url 'admission_application_form' %}" class="btn btn-outline-primary px-4 py-2">ফিরে যান</a>
+</div>
+
+<div class="sheet-wrap">
+
+<!-- ===================== PAGE 1 : আবেদন ফরম ===================== -->
+<div class="sheet admission-sheet{% if application.status == 'APPROVED' %} approved-sheet{% endif %}">
+
+  <!-- Letterhead -->
+  <div class="lh">
+    <img src="{% static 'images/logo.png' %}" alt="School Logo" class="logo">
+    <div class="mid">
+      <div class="name">খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়</div>
+      <div class="en english-field">Khondoker Naser Uddin High School</div>
+      <div class="addr">হাজী ফয়েজ উদ্দীন ক্রস রোড, পোস্টঃ জিপিও-৯০০০, থানাঃ সোনাডাঙ্গা, জেলাঃ খুলনা</div>
+      <div class="addr">মোবাঃ ০১৩০৯১১৭৪০৭, ০১৭১৪৯৩৯১২২ | বিদ্যালয় কোডঃ ৩৫৭৪ <span class="english-field">| EIIN: 117407</span></div>
     </div>
+    {% if application and application.student_photo %}
+      <img src="{% url 'admission_application_student_photo' %}" class="photo" alt="Student Photo">
+    {% else %}
+      <div class="photo">ছবি নেই</div>
+    {% endif %}
+  </div>
+  <div class="gold-rule"></div>
 
-    <div class="paper">
-        <div class="school-head">
-            <img src="{% static 'images/logo.png' %}" alt="School Logo" class="school-logo">
-            <div class="school-name">খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়</div>
-            <div class="school-sub">
-                <strong class="english-field">Khondoker Naser Uddin High School</strong><br>
-                হাজী ফয়েজ উদ্দীন ক্রস রোড<br>
-                পোস্টঃ জিপিও-৯০০০, থানাঃ সোনাডাঙ্গা, জেলাঃ খুলনা<br>
-                মোবাঃ ০১৩০৯১১৭৪০৭, ০১৭১৪৯৩৯১২২<br>
-                বিদ্যালয় কোডঃ ৩৫৭৪ <span class="english-field">| EIIN: 117407</span>
-            </div>
-        </div>
+  <!-- Title -->
+  <div class="title-bar">
+    <h1>ভর্তি আবেদন ফরম</h1>
+    {% if application %}<div class="app-id english-field">Application ID: {{ application.application_id }}</div>{% endif %}
+  </div>
 
-        <div class="text-center mb-3">
-            <h3 class="fw-bold text-primary mb-0">ভর্তি আবেদন ফরম</h3>
-            {% if application %}
-                <div class="mt-2 text-primary fw-bold">Application ID: {{ application.application_id }}</div>
-            {% endif %}
-        </div>
+  <!-- Main form: ৮ কলাম গ্রিড -->
+  <table class="t">
+    <colgroup>
+      <col style="width:13%"><col style="width:12%"><col style="width:13%"><col style="width:12%">
+      <col style="width:13%"><col style="width:12%"><col style="width:13%"><col style="width:12%">
+    </colgroup>
 
-        <div class="row g-3">
-            <div class="col-md-2 text-center">
-                {% if application and application.student_photo %}
-                    <img src="{% url 'admission_application_student_photo' %}" class="photo" alt="Student Photo">
-                {% else %}
-                    <div class="photo d-flex align-items-center justify-content-center text-muted">ছবি নেই</div>
-                {% endif %}
-            </div>
-            <div class="col-md-10">
-                <div class="info-row"><span class="key">শিক্ষার্থীর পূর্ণ নাম (বাংলা):</span> <span class="value">{{ form_data.student_name_bn|default:'-' }}</span></div>
-                <div class="info-row"><span class="key">শিক্ষার্থীর নাম (ইংরেজি):</span> <span class="value english-field">{{ form_data.student_name_en|default:'-' }}</span></div>
-                <div class="info-row"><span class="key">জন্মতারিখ:</span> <span class="value">{{ form_data.date_of_birth|default:'-' }}</span></div>
-                <div class="info-row"><span class="key">জন্মনিবন্ধন নম্বর:</span> <span class="value">{{ form_data.birth_reg_no|default:'-' }}</span></div>
-            </div>
-        </div>
+    <!-- ১. শিক্ষার্থীর ব্যক্তিগত তথ্য -->
+    <tr><th class="sh" colspan="8">১. শিক্ষার্থীর ব্যক্তিগত তথ্য</th></tr>
+    <tr>
+      <td class="k">নাম (বাংলা)</td><td class="v" colspan="3">{{ form_data.student_name_bn|default:'-' }}</td>
+      <td class="k">নাম (ইংরেজি)</td><td class="v english-field" colspan="3">{{ form_data.student_name_en|default:'-' }}</td>
+    </tr>
+    <tr>
+      <td class="k">জন্মতারিখ</td><td class="v">{{ form_data.date_of_birth|default:'-' }}</td>
+      <td class="k">লিঙ্গ</td><td class="v">{{ form_data.gender|default:'-' }}</td>
+      <td class="k">ধর্ম</td><td class="v">{{ form_data.religion|default:'-' }}</td>
+      <td class="k">রক্তের গ্রুপ</td><td class="v">{{ form_data.blood_group|default:'-' }}</td>
+    </tr>
+    <tr>
+      <td class="k">জন্মনিবন্ধন নং</td><td class="v" colspan="2">{{ form_data.birth_reg_no|default:'-' }}</td>
+      <td class="k">জাতীয়তা</td><td class="v">{{ form_data.nationality|default:'-' }}</td>
+      <td class="k">বিশেষ সহায়তা</td><td class="v" colspan="2">{{ form_data.special_support_info|default:'-' }}</td>
+    </tr>
 
-        <div class="section-title">১. শিক্ষার্থীর ব্যক্তিগত তথ্য</div>
-        <div class="row g-3">
-            <div class="col-md-4"><div class="info-row"><span class="key">লিঙ্গ:</span> <span class="value">{{ form_data.gender|default:'-' }}</span></div></div>
-            <div class="col-md-4"><div class="info-row"><span class="key">ধর্ম:</span> <span class="value">{{ form_data.religion|default:'-' }}</span></div></div>
-            <div class="col-md-4"><div class="info-row"><span class="key">রক্তের গ্রুপ:</span> <span class="value">{{ form_data.blood_group|default:'-' }}</span></div></div>
-            <div class="col-md-4"><div class="info-row"><span class="key">জাতীয়তা:</span> <span class="value">{{ form_data.nationality|default:'-' }}</span></div></div>
-            <div class="col-md-8"><div class="info-row"><span class="key">প্রতিবন্ধিতা বা বিশেষ শিক্ষাসহায়তার তথ্য:</span> <span class="value">{{ form_data.special_support_info|default:'-' }}</span></div></div>
-        </div>
+    <!-- ২. ভর্তি-সংক্রান্ত তথ্য -->
+    <tr><th class="sh" colspan="8">২. ভর্তি-সংক্রান্ত তথ্য</th></tr>
+    <tr>
+      <td class="k">শ্রেণি</td><td class="v">{{ form_data.admission_class|default:'-' }}</td>
+      <td class="k">শিক্ষাবর্ষ</td><td class="v">{{ form_data.academic_year|default:'-' }}</td>
+      <td class="k">শাখা</td><td class="v">{{ form_data.section|default:'-' }}</td>
+      <td class="k">নির্ধারিত রোল</td><td class="v">{{ form_data.assigned_roll|default:'-' }}</td>
+    </tr>
+    <tr>
+      <td class="k">গ্রুপ</td><td class="v">{% if form_data.group == 'Arts' %}Humanities{% elif form_data.group == 'Commerce' %}Business Studies{% else %}{{ form_data.group|default:'-' }}{% endif %}</td>
+      <td class="k">শিফট</td><td class="v">{{ form_data.shift|default:'-' }}</td>
+      <td class="k">ভর্তির তারিখ</td><td class="v">{{ form_data.admission_date|default:'-' }}</td>
+      <td class="k">ভর্তির ধরন</td><td class="v">{{ form_data.admission_type|default:'-' }}</td>
+    </tr>
 
-        <div class="section-title">২. ভর্তি-সংক্রান্ত তথ্য</div>
-        <div class="row g-3">
-            <div class="col-md-3"><div class="info-row"><span class="key">শ্রেণি:</span> <span class="value">{{ form_data.admission_class|default:'-' }}</span></div></div>
-            <div class="col-md-3"><div class="info-row"><span class="key">শিক্ষাবর্ষ:</span> <span class="value">{{ form_data.academic_year|default:'-' }}</span></div></div>
-            <div class="col-md-2"><div class="info-row"><span class="key">শাখা:</span> <span class="value">{{ form_data.section|default:'-' }}</span></div></div>
-            <div class="col-md-2"><div class="info-row"><span class="key">আবেদন রোল:</span> <span class="value">{{ form_data.class_roll_number|default:'-' }}</span></div></div>
-            <div class="col-md-2"><div class="info-row"><span class="key">গ্রুপ:</span> <span class="value">{{ form_data.group|default:'-' }}</span></div></div>
-            <div class="col-md-3"><div class="info-row"><span class="key">শিফট:</span> <span class="value">{{ form_data.shift|default:'-' }}</span></div></div>
-            <div class="col-md-3"><div class="info-row"><span class="key">ভর্তির তারিখ:</span> <span class="value">{{ form_data.admission_date|default:'-' }}</span></div></div>
-            <div class="col-md-6"><div class="info-row"><span class="key">ভর্তির ধরন:</span> <span class="value">{{ form_data.admission_type|default:'-' }}</span></div></div>
-        </div>
+    <!-- ৩. পিতা-মাতা ও অভিভাবকের তথ্য -->
+    <tr><th class="sh" colspan="8">৩. পিতা-মাতা ও অভিভাবকের তথ্য</th></tr>
+    <tr>
+      <td class="k">পিতা (বাংলা)</td><td class="v" colspan="3">{% if form_data.father_name_bn %}{{ form_data.father_name_bn }}{% elif form_data.father_name %}{{ form_data.father_name }}{% else %}-{% endif %}</td>
+      <td class="k">পিতা (ইংরেজি)</td><td class="v english-field" colspan="3">{{ form_data.father_name_en|default:'-' }}</td>
+    </tr>
+    <tr>
+      <td class="k">মাতা (বাংলা)</td><td class="v" colspan="3">{% if form_data.mother_name_bn %}{{ form_data.mother_name_bn }}{% elif form_data.mother_name %}{{ form_data.mother_name }}{% else %}-{% endif %}</td>
+      <td class="k">মাতা (ইংরেজি)</td><td class="v english-field" colspan="3">{{ form_data.mother_name_en|default:'-' }}</td>
+    </tr>
+    <tr>
+      <td class="k">পিতার পেশা</td><td class="v">{{ form_data.father_occupation|default:'-' }}</td>
+      <td class="k">পিতার মোবাইল</td><td class="v">{{ form_data.father_mobile|default:'-' }}</td>
+      <td class="k">মাতার পেশা</td><td class="v">{{ form_data.mother_occupation|default:'-' }}</td>
+      <td class="k">মাতার মোবাইল</td><td class="v">{{ form_data.mother_mobile|default:'-' }}</td>
+    </tr>
+    <tr>
+      <td class="k">পিতার NID</td><td class="v" colspan="3">{{ form_data.father_nid|default:'-' }}</td>
+      <td class="k">মাতার NID</td><td class="v" colspan="3">{{ form_data.mother_nid|default:'-' }}</td>
+    </tr>
+    <tr>
+      <td class="k">অভিভাবক</td><td class="v">{{ form_data.guardian_name|default:'-' }}</td>
+      <td class="k">সম্পর্ক</td><td class="v">{{ form_data.guardian_relation|default:'-' }}</td>
+      <td class="k">অভি. মোবাইল</td><td class="v">{{ form_data.guardian_mobile|default:'-' }}</td>
+      <td class="k">জরুরি নম্বর</td><td class="v">{{ form_data.emergency_contact|default:'-' }}</td>
+    </tr>
+    <tr>
+      <td class="k">অভিভাবকের NID</td><td class="v" colspan="3">{{ form_data.parent_nid|default:'-' }}</td>
+      <td class="k">ইমেইল</td><td class="v english-field" colspan="3">{{ form_data.email|default:'-' }}</td>
+    </tr>
 
-        <div class="section-title">৩. পিতা-মাতার তথ্য</div>
-        <div class="row g-3">
-            <div class="col-md-6"><div class="info-row"><span class="key">পিতার পূর্ণ নাম (বাংলা):</span> <span class="value">{{ form_data.father_name_bn|default:form_data.father_name|default:'-' }}</span></div></div>
-            <div class="col-md-6"><div class="info-row"><span class="key">পিতার পূর্ণ নাম (ইংরেজি):</span> <span class="value english-field">{{ form_data.father_name_en|default:'-' }}</span></div></div>
-            <div class="col-md-3"><div class="info-row"><span class="key">পেশা:</span> <span class="value">{{ form_data.father_occupation|default:'-' }}</span></div></div>
-            <div class="col-md-3"><div class="info-row"><span class="key">মোবাইল:</span> <span class="value">{{ form_data.father_mobile|default:'-' }}</span></div></div>
-            <div class="col-md-6"><div class="info-row"><span class="key">মাতার পূর্ণ নাম (বাংলা):</span> <span class="value">{{ form_data.mother_name_bn|default:form_data.mother_name|default:'-' }}</span></div></div>
-            <div class="col-md-6"><div class="info-row"><span class="key">মাতার পূর্ণ নাম (ইংরেজি):</span> <span class="value english-field">{{ form_data.mother_name_en|default:'-' }}</span></div></div>
-            <div class="col-md-3"><div class="info-row"><span class="key">পেশা:</span> <span class="value">{{ form_data.mother_occupation|default:'-' }}</span></div></div>
-            <div class="col-md-3"><div class="info-row"><span class="key">মোবাইল:</span> <span class="value">{{ form_data.mother_mobile|default:'-' }}</span></div></div>
-            <div class="col-md-6"><div class="info-row"><span class="key">অভিভাবকের নাম:</span> <span class="value">{{ form_data.guardian_name|default:'-' }}</span></div></div>
-            <div class="col-md-3"><div class="info-row"><span class="key">সম্পর্ক:</span> <span class="value">{{ form_data.guardian_relation|default:'-' }}</span></div></div>
-            <div class="col-md-3"><div class="info-row"><span class="key">মোবাইল:</span> <span class="value">{{ form_data.guardian_mobile|default:'-' }}</span></div></div>
-            <div class="col-md-6"><div class="info-row"><span class="key">জরুরি যোগাযোগ:</span> <span class="value">{{ form_data.emergency_contact|default:'-' }}</span></div></div>
-        </div>
+    <!-- ৪. ঠিকানা -->
+    <tr><th class="sh" colspan="8">৪. ঠিকানা</th></tr>
+    <tr>
+      <td class="k">বর্তমান ঠিকানা</td><td class="v" colspan="3">{{ form_data.present_address|default:'-' }}</td>
+      <td class="k">স্থায়ী ঠিকানা</td><td class="v" colspan="3">{{ form_data.permanent_address|default:'-' }}</td>
+    </tr>
+    <tr>
+      <td class="k">স্থায়ী গ্রাম/মহল্লা</td><td class="v">{{ form_data.permanent_village|default:'-' }}</td>
+      <td class="k">স্থায়ী ডাকঘর/কোড</td><td class="v">{{ form_data.permanent_post_office|default:'-' }} / {{ form_data.permanent_postcode|default:'-' }}</td>
+      <td class="k">উপজেলা/জেলা/বিভাগ</td><td class="v" colspan="3">{{ form_data.permanent_upazila|default:'-' }} / {{ form_data.permanent_district|default:'-' }} / {{ form_data.permanent_division|default:'-' }}</td>
+    </tr>
+    <tr>
+      <td class="k">বর্তমান গ্রাম/মহল্লা</td><td class="v">{{ form_data.present_village|default:'-' }}</td>
+      <td class="k">বর্তমান ডাকঘর/কোড</td><td class="v">{{ form_data.present_post_office|default:'-' }} / {{ form_data.present_postcode|default:'-' }}</td>
+      <td class="k">উপজেলা/জেলা/বিভাগ</td><td class="v" colspan="3">{{ form_data.present_upazila|default:'-' }} / {{ form_data.present_district|default:'-' }} / {{ form_data.present_division|default:'-' }}</td>
+    </tr>
 
-        <div class="section-title">৪. ঠিকানা</div>
-        <div class="row g-3">
-            <div class="col-md-6"><div class="info-row"><span class="key">বর্তমান ঠিকানা:</span> <span class="value">{{ form_data.present_address|default:'-' }}</span></div></div>
-            <div class="col-md-6"><div class="info-row"><span class="key">স্থায়ী ঠিকানা:</span> <span class="value">{{ form_data.permanent_address|default:'-' }}</span></div></div>
-            <div class="col-md-3"><div class="info-row"><span class="key">গ্রাম/মহল্লা:</span> <span class="value">{{ form_data.village|default:'-' }}</span></div></div>
-            <div class="col-md-3"><div class="info-row"><span class="key">ডাকঘর:</span> <span class="value">{{ form_data.post_office|default:'-' }}</span></div></div>
-            <div class="col-md-3"><div class="info-row"><span class="key">উপজেলা:</span> <span class="value">{{ form_data.upazila|default:'-' }}</span></div></div>
-            <div class="col-md-3"><div class="info-row"><span class="key">জেলা:</span> <span class="value">{{ form_data.district|default:'-' }}</span></div></div>
-            <div class="col-md-3"><div class="info-row"><span class="key">পোস্টকোড:</span> <span class="value">{{ form_data.postcode|default:'-' }}</span></div></div>
-        </div>
+    <!-- ৫. পূর্ববর্তী শিক্ষাপ্রতিষ্ঠান -->
+    <tr><th class="sh" colspan="8">৫. পূর্ববর্তী শিক্ষাপ্রতিষ্ঠানের তথ্য</th></tr>
+    <tr>
+      <td class="k">স্কুলের নাম</td><td class="v" colspan="3">{{ form_data.previous_school_name|default:'-' }}</td>
+      <td class="k">স্কুলের ঠিকানা</td><td class="v" colspan="3">{{ form_data.previous_school_address|default:'-' }}</td>
+    </tr>
+    <tr>
+      <td class="k">সর্বশেষ শ্রেণি</td><td class="v">{{ form_data.last_study_class|default:'-' }}</td>
+      <td class="k">ফলাফল</td><td class="v">{{ form_data.last_exam_result|default:'-' }}</td>
+      <td class="k">পূর্ববর্তী রোল</td><td class="v" colspan="3">{{ form_data.previous_roll|default:'-' }}</td>
+    </tr>
+    <tr>
+      <td class="k">বোর্ড তথ্য</td><td class="v" colspan="3">{{ form_data.board_exam_info|default:'-' }}</td>
+      <td class="k">TC সংযুক্তি</td><td class="v" colspan="3">{{ form_data.tc_reference|default:'-' }}</td>
+    </tr>
 
-        <div class="section-title">৫. পূর্ববর্তী শিক্ষাপ্রতিষ্ঠানের তথ্য</div>
-        <div class="row g-3">
-            <div class="col-md-6"><div class="info-row"><span class="key">স্কুলের নাম:</span> <span class="value">{{ form_data.previous_school_name|default:'-' }}</span></div></div>
-            <div class="col-md-6"><div class="info-row"><span class="key">স্কুলের ঠিকানা:</span> <span class="value">{{ form_data.previous_school_address|default:'-' }}</span></div></div>
-            <div class="col-md-3"><div class="info-row"><span class="key">সর্বশেষ শ্রেণি:</span> <span class="value">{{ form_data.last_study_class|default:'-' }}</span></div></div>
-            <div class="col-md-3"><div class="info-row"><span class="key">ফলাফল:</span> <span class="value">{{ form_data.last_exam_result|default:'-' }}</span></div></div>
-            <div class="col-md-3"><div class="info-row"><span class="key">পূর্ববর্তী রোল:</span> <span class="value">{{ form_data.previous_roll|default:'-' }}</span></div></div>
-            <div class="col-md-3"><div class="info-row"><span class="key">বোর্ড তথ্য:</span> <span class="value">{{ form_data.board_exam_info|default:'-' }}</span></div></div>
-            <div class="col-md-12"><div class="info-row"><span class="key">TC সংযুক্তির বিবরণ:</span> <span class="value">{{ form_data.tc_reference|default:'-' }}</span></div></div>
+    <!-- ৬. জমা দেওয়া কাগজপত্র -->
+    <tr><th class="sh" colspan="8">৬. জমা দেওয়া কাগজপত্র</th></tr>
+    <tr>
+      <td class="docs-td" colspan="8">
+        <div class="docs">
+          {% if form_data.attached_documents %}
+            {% for document in form_data.attached_documents %}<div><span aria-hidden="true">☑</span> {{ document }}</div>{% endfor %}
+          {% else %}
+            <div class="none">কোনো কাগজপত্রের পাশে টিক দেওয়া হয়নি।</div>
+          {% endif %}
         </div>
+      </td>
+    </tr>
 
-        <div class="section-title">৬. প্রয়োজনীয় কাগজপত্র</div>
-        {% if form_data.attached_documents %}
-            <ul class="mb-0">
-                {% for document in form_data.attached_documents %}
-                    <li><span aria-hidden="true">☑</span> {{ document }}</li>
-                {% endfor %}
-            </ul>
-        {% else %}
-            <div class="info-row"><span class="value">কোনো কাগজপত্রের পাশে টিক দেওয়া হয়নি।</span></div>
-        {% endif %}
+    <!-- ৭. আবেদন ফি ও পেমেন্ট -->
+    <tr><th class="sh" colspan="8">৭. আবেদন ফি ও পেমেন্ট</th></tr>
+    <tr>
+      <td class="k">আবেদন ফি</td><td class="v">৳ {{ form_data.application_fee|default:'0.00' }}</td>
+      <td class="k">পেমেন্ট মাধ্যম</td><td class="v">{{ form_data.payment_method_display|default:'-' }}</td>
+      <td class="k">Transaction ID</td><td class="v english-field" colspan="3">{{ form_data.payment_reference|default:'-' }}</td>
+    </tr>
+    {% if form_data.fee_charge_items %}
+    <tr>
+      <td class="k">অন্তর্ভুক্ত চার্জ</td>
+      <td class="v" colspan="7">{{ form_data.fee_charge_items|join:", " }}</td>
+    </tr>
+    {% endif %}
 
-        <div class="section-title">৭. আবেদন ফি ও পেমেন্ট</div>
-        <div class="row g-3">
-            <div class="col-md-4"><div class="info-row"><span class="key">আবেদন ফি:</span> <span class="value">৳ {{ form_data.application_fee|default:'0.00' }}</span></div></div>
-            <div class="col-md-4"><div class="info-row"><span class="key">পেমেন্টের মাধ্যম:</span> <span class="value">{{ form_data.payment_method_display|default:'-' }}</span></div></div>
-            <div class="col-md-4"><div class="info-row"><span class="key">Transaction ID / রেফারেন্স:</span> <span class="value">{{ form_data.payment_reference|default:'-' }}</span></div></div>
-            <div class="col-md-6"><div class="info-row"><span class="key">আবেদনকারীর ইমেইল:</span> <span class="value english-field">{{ form_data.email|default:'-' }}</span></div></div>
-        </div>
+    <!-- ৮. অফিস ব্যবহারের জন্য (শুধু অনুমোদিত আবেদনে) -->
+    {% if application.status == 'APPROVED' %}
+    <tr><th class="sh" colspan="8">৮. স্কুল অফিসের ব্যবহারের জন্য</th></tr>
+    <tr>
+      <td class="k">Admission ID</td><td class="v english-field">{{ form_data.application_id|default:'-' }}</td>
+      <td class="k">অবস্থা</td><td class="v">{{ form_data.admission_status|default:'-' }}</td>
+      <td class="k">পেমেন্ট অবস্থা</td><td class="v">{{ form_data.payment_status|default:'-' }}</td>
+      <td class="k">নির্ধারিত শ্রেণি</td><td class="v">{{ form_data.assigned_class|default:'-' }}</td>
+    </tr>
+    <tr>
+      <td class="k">শাখা</td><td class="v">{{ form_data.assigned_section|default:'-' }}</td>
+      <td class="k">রোল</td><td class="v">{{ form_data.assigned_roll|default:form_data.class_roll_number|default:'-' }}</td>
+      <td class="k">অনুমোদনকারী</td><td class="v">{{ form_data.approver_name|default:'-' }}</td>
+      <td class="k">নিশ্চিতের তারিখ</td><td class="v">{{ form_data.approval_date|default:'-' }}</td>
+    </tr>
+    <tr>
+      <td class="k">মন্তব্য</td><td class="v" colspan="7">{{ form_data.office_comment|default:'-' }}</td>
+    </tr>
+    {% endif %}
+  </table>
 
-        <div class="section-title">৮. স্কুল অফিসের ব্যবহারের জন্য</div>
-        <div class="row g-3">
-            <div class="col-md-3"><div class="info-row"><span class="key">Admission ID:</span> <span class="value english-field">{{ form_data.application_id|default:'-' }}</span></div></div>
-            <div class="col-md-3"><div class="info-row"><span class="key">অবস্থা:</span> <span class="value">{{ form_data.admission_status|default:'-' }}</span></div></div>
-            <div class="col-md-3"><div class="info-row"><span class="key">পেমেন্টের অবস্থা:</span> <span class="value">{{ form_data.payment_status|default:'-' }}</span></div></div>
-            <div class="col-md-3"><div class="info-row"><span class="key">নির্ধারিত শ্রেণি:</span> <span class="value">{{ form_data.assigned_class|default:'-' }}</span></div></div>
-            <div class="col-md-3"><div class="info-row"><span class="key">শাখা:</span> <span class="value">{{ form_data.assigned_section|default:'-' }}</span></div></div>
-            <div class="col-md-3"><div class="info-row"><span class="key">রোল:</span> <span class="value">{{ form_data.assigned_roll|default:form_data.class_roll_number|default:'-' }}</span></div></div>
-            <div class="col-md-3"><div class="info-row"><span class="key">অনুমোদনকারীর নাম:</span> <span class="value">{{ form_data.approver_name|default:'-' }}</span></div></div>
-            <div class="col-md-3"><div class="info-row"><span class="key">ভর্তি নিশ্চিত হওয়ার তারিখ:</span> <span class="value">{{ form_data.approval_date|default:'-' }}</span></div></div>
-            <div class="col-12"><div class="info-row"><span class="key">মন্তব্য:</span> <span class="value">{{ form_data.office_comment|default:'-' }}</span></div></div>
-        </div>
+  <!-- ফাঁকা জায়গা: স্বাক্ষর নিচে ঠেলে দেয় -->
+  <div class="spacer"></div>
 
-        <div class="signature-area">
-            <div class="headmaster-signature">প্রধান শিক্ষকের স্বাক্ষর</div>
-        </div>
-        <div class="school-footer">
-            <div class="school-motto">শিক্ষাই জাতির মেরুদন্ড</div>
-        </div>
+  <!-- স্বাক্ষর -->
+  <div class="sign-row">
+    <div>আবেদনকারীর স্বাক্ষর</div>
+    <div>অভিভাবকের স্বাক্ষর</div>
+    <div>প্রধান শিক্ষকের স্বাক্ষর</div>
+  </div>
+  <div class="foot">
+    <span class="left"><a href="https://knuhighschool.pythonanywhere.com/">Web:knuhighschool.pythonanywhere.com</a></span>
+    <span class="center">শিক্ষাই জাতির মেরুদন্ড</span>
+    <span class="right">Website Developed by: Md. Imtiaz Sarder</span>
+  </div>
+</div>
+
+{% if application %}
+<!-- ===================== PAGE 2 : পেমেন্ট স্লিপ ===================== -->
+<div class="sheet">
+
+  <div class="slip">
+    <div class="slip-head">
+      <img src="{% static 'images/logo.png' %}" alt="School Logo">
+      <div>
+        <div class="sn">খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়</div>
+        <div class="ss">স্কুল কোডঃ ৩৫৭৪ | EIIN: 117407 | মোবাঃ ০১৩০৯১১৭৪০৭</div>
+      </div>
+      <div class="badge-copy">শিক্ষার্থী কপি</div>
     </div>
+    <div class="slip-title">আবেদন ফি পেমেন্ট স্লিপ</div>
+    <div class="slip-body">
+      <div class="slip-id"><small>Application ID</small><b class="english-field">{{ application.application_id }}</b></div>
+      <table class="slip-t">
+        <thead><tr><th colspan="4">আবেদন ও পেমেন্টের বিবরণ</th></tr></thead>
+        <tbody>
+          <tr>
+            <td class="k">শিক্ষার্থীর নাম</td><td>{{ form_data.student_name_bn|default:'-' }}</td>
+            <td class="k">শ্রেণি / শিক্ষাবর্ষ</td><td>{{ application.admission_class }} / {{ application.academic_year }}</td>
+          </tr>
+          <tr>
+            <td class="k">আবেদনকারীর মোবাইল</td><td>{{ form_data.guardian_mobile|default:'-' }}</td>
+            <td class="k">পেমেন্টের মাধ্যম</td><td>{{ form_data.payment_method_display|default:'-' }}</td>
+          </tr>
+          <tr>
+            <td class="k">Transaction ID / রেফারেন্স</td>
+            <td colspan="3">{% if application.application_data.payment_method == 'in_school' %}স্কুলে পরিশোধ / অফিসে প্রদর্শন{% else %}<span class="english-field">{{ form_data.payment_reference|default:'-' }}</span>{% endif %}</td>
+          </tr>
+          {% if form_data.fee_charge_items %}
+          <tr><td class="k">ফিতে অন্তর্ভুক্ত চার্জ</td><td colspan="3">{{ form_data.fee_charge_items|join:", " }}</td></tr>
+          {% endif %}
+          <tr class="slip-total"><th colspan="3">মোট প্রদেয় আবেদন ফি</th><td>৳ {{ application.application_fee|floatformat:2 }}</td></tr>
+          <tr class="slip-status"><th colspan="3">পেমেন্টের অবস্থা</th><td>{{ application.get_payment_status_display }}</td></tr>
+        </tbody>
+      </table>
+      <p class="slip-note">এই স্লিপটি সংরক্ষণ করুন এবং প্রয়োজনে বিদ্যালয় অফিসে প্রদর্শন করুন।</p>
+      <div class="slip-sign"><div>অভিভাবকের স্বাক্ষর</div><div>গ্রহণকারীর স্বাক্ষর ও সিল</div></div>
+    </div>
+  </div>
+
+  <div class="cut-line"><span>✂ এখানে কাটুন</span></div>
+
+  <div class="slip">
+    <div class="slip-head">
+      <img src="{% static 'images/logo.png' %}" alt="School Logo">
+      <div>
+        <div class="sn">খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়</div>
+        <div class="ss">স্কুল কোডঃ ৩৫৭৪ | EIIN: 117407 | মোবাঃ ০১৩০৯১১৭৪০৭</div>
+      </div>
+      <div class="badge-copy">স্কুল কপি</div>
+    </div>
+    <div class="slip-title">আবেদন ফি পেমেন্ট স্লিপ</div>
+    <div class="slip-body">
+      <div class="slip-id"><small>Application ID</small><b class="english-field">{{ application.application_id }}</b></div>
+      <table class="slip-t">
+        <thead><tr><th colspan="4">আবেদন ও পেমেন্টের বিবরণ</th></tr></thead>
+        <tbody>
+          <tr>
+            <td class="k">শিক্ষার্থীর নাম</td><td>{{ form_data.student_name_bn|default:'-' }}</td>
+            <td class="k">শ্রেণি / শিক্ষাবর্ষ</td><td>{{ application.admission_class }} / {{ application.academic_year }}</td>
+          </tr>
+          <tr>
+            <td class="k">আবেদনকারীর মোবাইল</td><td>{{ form_data.guardian_mobile|default:'-' }}</td>
+            <td class="k">পেমেন্টের মাধ্যম</td><td>{{ form_data.payment_method_display|default:'-' }}</td>
+          </tr>
+          <tr>
+            <td class="k">Transaction ID / রেফারেন্স</td>
+            <td colspan="3">{% if application.application_data.payment_method == 'in_school' %}স্কুলে পরিশোধ / অফিসে প্রদর্শন{% else %}<span class="english-field">{{ form_data.payment_reference|default:'-' }}</span>{% endif %}</td>
+          </tr>
+          {% if form_data.fee_charge_items %}
+          <tr><td class="k">ফিতে অন্তর্ভুক্ত চার্জ</td><td colspan="3">{{ form_data.fee_charge_items|join:", " }}</td></tr>
+          {% endif %}
+          <tr class="slip-total"><th colspan="3">মোট প্রদেয় আবেদন ফি</th><td>৳ {{ application.application_fee|floatformat:2 }}</td></tr>
+          <tr class="slip-status"><th colspan="3">পেমেন্টের অবস্থা</th><td>{{ application.get_payment_status_display }}</td></tr>
+        </tbody>
+      </table>
+      <p class="slip-note">অফিস ব্যবহারের জন্য: পেমেন্ট যাচাই করে স্লিপে সিল ও স্বাক্ষর দিন।</p>
+      <div class="slip-sign"><div>অভিভাবকের স্বাক্ষর</div><div>গ্রহণকারীর স্বাক্ষর ও সিল</div></div>
+    </div>
+  </div>
+
+</div>
+{% endif %}
+
+</div>
+
+<!-- Auto-fit: ফরম এক পাতায় না ধরলে ফন্ট সামান্য করে কমায় (সর্বনিম্ন 7.8pt) -->
+<script>
+(function () {
+  function fit() {
+    document.querySelectorAll('.admission-sheet').forEach(function (sheet) {
+      var cs = getComputedStyle(sheet);
+      var size = parseFloat(cs.getPropertyValue('--fs')) || 9;
+      var padBottom = parseFloat(cs.paddingBottom) || 0;
+      function overflow() {
+        var limit = sheet.getBoundingClientRect().bottom - padBottom;
+        return sheet.lastElementChild.getBoundingClientRect().bottom > limit + 0.5;
+      }
+      var guard = 0;
+      while (overflow() && size > 7.8 && guard++ < 40) {
+        size = Math.round((size - 0.1) * 10) / 10;
+        sheet.style.setProperty('--fs', size + 'pt');
+      }
+    });
+  }
+  window.addEventListener('load', function () {
+    if (document.fonts && document.fonts.ready) { document.fonts.ready.then(fit); } else { fit(); }
+  });
+  window.addEventListener('beforeprint', fit);
+})();
+</script>
 </body>
 </html>

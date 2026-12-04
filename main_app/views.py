@@ -1,3 +1,4 @@
+from io import BytesIO
 import mimetypes
 import os
 import logging
@@ -16,8 +17,8 @@ from django.urls import reverse
 from PIL import Image, UnidentifiedImageError
 from .admission_pdf import (
     admission_pdf_download_filename,
-    ensure_admission_pdf,
     generate_admission_pdf,
+    render_admission_print_pdf,
 )
 from .models import (
     AdmissionSequence, Notice, Slider, EntryPopupImage, SchoolInfo, LeadershipProfile,
@@ -25,6 +26,8 @@ from .models import (
     GalleryImage, ContactMessage, ExamRoutine, StudentCornerData,
     AdmissionInfo, AdmissionApplication, AdmissionApplySettings, ResultData
 )
+from core.names import format_person_name
+from .security import form_submission_allowed, is_spam_honeypot_filled
 
 logger = logging.getLogger(__name__)
 
@@ -180,7 +183,7 @@ def admission_application_form(request):
     if not admission_settings:
         return render(request, 'admission_application_closed.html', {'school_info': school_info})
 
-    def render_form(form_values=None):
+    def render_form(form_values=None, status=200):
         class_fees = {
             admission_class: str(admission_settings.fee_for_class(admission_class))
             for admission_class, _ in AdmissionApplication.ADMISSION_CLASS_CHOICES
@@ -189,6 +192,7 @@ def admission_application_form(request):
             'school_info': school_info,
             'admission_settings': admission_settings,
             'class_fees': class_fees,
+            'fee_charge_items': admission_settings.fee_charge_list(),
             'form_values': form_values or {},
             'document_options': {
                 admission_class: admission_settings.documents_for_class(admission_class)
@@ -198,23 +202,41 @@ def admission_application_form(request):
                 form_values.getlist('submitted_documents')
                 if hasattr(form_values, 'getlist') else []
             ),
-        })
+        }, status=status)
 
     if request.method == 'POST':
+        if is_spam_honeypot_filled(request):
+            messages.error(request, 'ফর্মটি গ্রহণ করা যায়নি।')
+            return render_form(request.POST, status=400)
+        submission_allowed = form_submission_allowed(request, 'admission')
+        if submission_allowed is None:
+            messages.error(request, 'আপনার অনুরোধ যাচাই করা যায়নি। অনুগ্রহ করে পরে চেষ্টা করুন।')
+            return render_form(request.POST, status=503)
+        if not submission_allowed:
+            messages.error(request, 'অনেকবার আবেদন পাঠানো হয়েছে। ১০ মিনিট পরে আবার চেষ্টা করুন।')
+            return render_form(request.POST, status=429)
+
         allowed_fields = (
             'email', 'student_name_bn', 'student_name_en', 'date_of_birth', 'birth_reg_no', 'gender',
             'religion', 'blood_group', 'nationality', 'special_support_info', 'admission_class',
             'academic_year', 'section', 'roll_no', 'group', 'shift', 'admission_date',
             'admission_type', 'father_name', 'father_occupation', 'father_mobile', 'mother_name',
             'father_name_bn', 'father_name_en', 'mother_name_bn', 'mother_name_en',
-            'mother_occupation', 'mother_mobile', 'guardian_name', 'guardian_relation',
-            'guardian_mobile', 'parent_nid', 'emergency_contact', 'present_address',
+            'father_nid', 'mother_occupation', 'mother_mobile', 'mother_nid',
+            'guardian_name', 'guardian_relation', 'guardian_mobile', 'parent_nid',
+            'emergency_contact', 'present_address',
             'permanent_address', 'village', 'post_office', 'upazila', 'district', 'postcode',
+            'present_village', 'present_post_office', 'present_postcode', 'present_upazila',
+            'present_district', 'present_division', 'permanent_village', 'permanent_post_office',
+            'permanent_postcode', 'permanent_upazila', 'permanent_district', 'permanent_division',
             'previous_school_name', 'previous_school_address', 'last_study_class',
             'last_exam_result', 'previous_roll', 'board_exam_info', 'tc_reference',
             'payment_reference',
         )
         form_data = {key: request.POST.get(key, '').strip() for key in allowed_fields}
+        for name_field in ('student_name_en', 'father_name_en', 'mother_name_en', 'father_name', 'mother_name'):
+            if form_data.get(name_field):
+                form_data[name_field] = format_person_name(form_data[name_field])
         selected_document_values = set(request.POST.getlist('submitted_documents'))
         form_data['attached_documents'] = []
         form_data['same_as_permanent'] = 'হ্যাঁ' if request.POST.get('same_as_permanent') else 'না'
@@ -258,9 +280,11 @@ def admission_application_form(request):
         uploaded_photo = request.FILES.get('student_photo')
         if not all(form_data[key] for key in (
             'student_name_bn', 'student_name_en', 'date_of_birth', 'birth_reg_no', 'gender', 'nationality',
-            'father_name_bn', 'father_name_en', 'mother_name_bn', 'mother_name_en',
+            'father_name_bn', 'father_name_en', 'father_occupation', 'father_mobile', 'father_nid',
+            'mother_name_bn', 'mother_name_en', 'mother_occupation', 'mother_mobile', 'mother_nid',
+            'guardian_name', 'guardian_relation', 'guardian_mobile', 'parent_nid', 'emergency_contact',
         )) or not uploaded_photo:
-            messages.error(request, 'শিক্ষার্থী ও পিতা-মাতার আবশ্যক তথ্য পূরণ করে শিক্ষার্থীর ছবি আপলোড করুন।')
+            messages.error(request, 'শিক্ষার্থী, পিতা-মাতা ও অভিভাবকের সকল আবশ্যক তথ্য পূরণ করে শিক্ষার্থীর ছবি আপলোড করুন।')
             return render_form(request.POST)
         if uploaded_photo.size > 300 * 1024:
             messages.error(request, 'শিক্ষার্থীর ছবির আকার ৩০০ KB-এর মধ্যে হতে হবে।')
@@ -269,6 +293,16 @@ def admission_application_form(request):
         if not 7 <= len(guardian_phone) <= 15:
             messages.error(request, 'Application ID তৈরির জন্য অভিভাবকের সঠিক মোবাইল নম্বর দিন।')
             return render_form(request.POST)
+        required_phone_fields = (
+            ('father_mobile', 'পিতার মোবাইল নম্বর'),
+            ('mother_mobile', 'মাতার মোবাইল নম্বর'),
+            ('emergency_contact', 'জরুরি যোগাযোগ নম্বর'),
+        )
+        for field_name, label in required_phone_fields:
+            phone = _normalize_phone_number(form_data[field_name])
+            if not 7 <= len(phone) <= 15:
+                messages.error(request, f'{label} সঠিকভাবে লিখুন।')
+                return render_form(request.POST)
         try:
             image = Image.open(uploaded_photo)
             image.verify()
@@ -302,19 +336,18 @@ def admission_application_form(request):
                 )
                 application_number = sequence.next_application_number
                 class_roll = sequence.next_roll_number
-                application_id = (
-                    f'KNU-{guardian_phone}-{academic_year}-{class_code}-{application_number:04d}'
-                )
+                year_code = str(academic_year)[-2:]
+                application_id = f'KNU-{year_code}{class_code}-{application_number:03d}'
                 form_data.update({
                     'application_id': application_id,
                     'class_roll_number': str(class_roll).zfill(2),
                     'payment_method': selected_payment,
                     'payment_method_display': payment_methods[selected_payment][0],
                     'application_fee': str(fee),
+                    'fee_charge_items': admission_settings.fee_charge_list(),
                     'payment_status': 'অপেক্ষমাণ' if fee > 0 else 'মওকুফ',
                     'admission_status': 'অপেক্ষমাণ',
                     'assigned_class': form_data['admission_class'],
-                    'assigned_roll': str(class_roll).zfill(2),
                 })
                 application = AdmissionApplication.objects.create(
                     application_id=application_id,
@@ -325,7 +358,6 @@ def admission_application_form(request):
                     application_fee=fee,
                     payment_status='PENDING' if fee > 0 else 'WAIVED',
                     assigned_class=form_data['admission_class'],
-                    assigned_roll=class_roll,
                     application_data=form_data,
                     student_photo=uploaded_photo,
                 )
@@ -369,36 +401,80 @@ def admission_application_form(request):
 
 
 def admission_status_lookup(request):
+    applications = []
     application = None
     searched = False
     if request.method == 'POST':
         searched = True
-        application_id = request.POST.get('application_id', '').strip()
-        email = request.POST.get('email', '').strip()
-        if application_id and email:
-            application = AdmissionApplication.objects.filter(
-                application_id__iexact=application_id,
-                email__iexact=email,
-            ).first()
-        if application:
+        search_value = (
+            request.POST.get('search_value')
+            or request.POST.get('application_id')
+            or request.POST.get('email')
+            or request.POST.get('mobile')
+            or ''
+        ).strip()
+        legacy_application_id = request.POST.get('application_id', '').strip()
+        legacy_email = request.POST.get('email', '').strip()
+        normalized_search = _normalize_phone_number(search_value)
+        if search_value:
+            if legacy_application_id and legacy_email:
+                applications = list(AdmissionApplication.objects.filter(
+                    application_id__iexact=legacy_application_id,
+                    email__iexact=legacy_email,
+                ))
+            elif '@' in search_value:
+                applications = list(AdmissionApplication.objects.filter(
+                    email__iexact=search_value,
+                ).order_by('admission_class', '-submitted_at'))
+            elif search_value.upper().startswith('KNU-'):
+                matched = AdmissionApplication.objects.filter(
+                    application_id__iexact=search_value,
+                ).first()
+                applications = [matched] if matched else []
+            else:
+                applications = [
+                    item for item in AdmissionApplication.objects.all().order_by('admission_class', '-submitted_at')
+                    if any(
+                        normalized_search and normalized_search in _normalize_phone_number(str(item.application_data.get(key, '') or ''))
+                        for key in (
+                            'guardian_mobile', 'father_mobile', 'mother_mobile',
+                            'emergency_contact',
+                        )
+                    )
+                ]
+        if applications:
+            application = applications[0]
+            request.session['admission_status_application_ids'] = [item.pk for item in applications]
             request.session['admission_status_application_id'] = application.pk
         else:
             request.session.pop('admission_status_application_id', None)
+            request.session.pop('admission_status_application_ids', None)
     return render(request, 'admission_application_status.html', {
         'application': application,
+        'applications': applications,
         'searched': searched,
     })
 
 
 def admission_status_pdf(request):
-    application_id = request.session.get('admission_status_application_id')
+    application_id = request.GET.get('application_id')
+    if application_id:
+        allowed_ids = request.session.get('admission_status_application_ids', [])
+        allowed_application = AdmissionApplication.objects.filter(
+            application_id__iexact=application_id,
+        ).first()
+        if not allowed_application or allowed_application.pk not in allowed_ids:
+            raise Http404
+        application = allowed_application
+    else:
+        application_id = request.session.get('admission_status_application_id')
     if not application_id:
         raise Http404
-    application = get_object_or_404(AdmissionApplication, pk=application_id)
-    ensure_admission_pdf(application)
+    application = get_object_or_404(AdmissionApplication, pk=application_id) if not request.GET.get('application_id') else application
+    pdf_content = _render_admission_application_pdf(request, application)
     download = request.GET.get('download') == '1'
     response = FileResponse(
-        application.pdf_file.open('rb'),
+        BytesIO(pdf_content),
         as_attachment=download,
         filename=admission_pdf_download_filename(application),
         content_type='application/pdf',
@@ -408,15 +484,25 @@ def admission_status_pdf(request):
 
 
 # --- ভর্তি আবেদন ফরম প্রিভিউ/প্রিন্ট ---
-def admission_application_print(request):
-    application_id = request.session.get('admission_application_id')
-    application = get_object_or_404(AdmissionApplication, pk=application_id) if application_id else None
+def admission_application_print(request, pdf_export=False, application=None):
+    if application is None:
+        application_id = request.session.get('admission_application_id')
+        application = get_object_or_404(AdmissionApplication, pk=application_id) if application_id else None
     form_data = dict(application.application_data) if application else {}
     if application:
         attached_documents = form_data.get('attached_documents', [])
         if isinstance(attached_documents, str):
             attached_documents = [item.strip() for item in attached_documents.split(',') if item.strip()]
         form_data['attached_documents'] = attached_documents
+        fee_charge_items = form_data.get('fee_charge_items', [])
+        if 'fee_charge_items' not in form_data:
+            admission_settings = AdmissionApplySettings.objects.filter(is_active=True).first()
+            fee_charge_items = admission_settings.fee_charge_list() if admission_settings else []
+        if isinstance(fee_charge_items, str):
+            fee_charge_items = fee_charge_items.splitlines()
+        form_data['fee_charge_items'] = [
+            item.strip() for item in fee_charge_items if isinstance(item, str) and item.strip()
+        ]
         form_data.update({
             'email': application.email,
             'application_id': application.application_id,
@@ -449,8 +535,17 @@ def admission_application_print(request):
         'form_data': merged_data,
         'school_info': school_info,
         'application': application,
+        'pdf_export': pdf_export,
     }
     return render(request, 'admission_application_print.html', context)
+
+
+def _render_admission_application_pdf(request, application):
+    print_response = admission_application_print(request, pdf_export=True, application=application)
+    return render_admission_print_pdf(
+        print_response.content.decode(print_response.charset or 'utf-8'),
+        application,
+    )
 
 
 def admission_application_download_pdf(request):
@@ -458,11 +553,12 @@ def admission_application_download_pdf(request):
     if not application_id:
         raise Http404
     application = get_object_or_404(AdmissionApplication, pk=application_id)
-    ensure_admission_pdf(application)
+    pdf_content = _render_admission_application_pdf(request, application)
     return FileResponse(
-        application.pdf_file.open('rb'),
+        BytesIO(pdf_content),
         as_attachment=True,
         filename=admission_pdf_download_filename(application),
+        content_type='application/pdf',
     )
 
 
@@ -583,11 +679,33 @@ def gallery_view(request):
 
 # যোগাযোগ পেজের জন্য ভিউ (অভিযোগ সেভ করার লজিকসহ)
 def contact_view(request):
+    school_info = SchoolInfo.objects.first()
+    context = {'school_info': school_info}
+
     if request.method == 'POST':
-        name = request.POST.get('name')
-        phone = request.POST.get('phone')
-        subject = request.POST.get('subject')
-        message_text = request.POST.get('message')
+        if is_spam_honeypot_filled(request):
+            messages.error(request, 'ফর্মটি গ্রহণ করা যায়নি।')
+            return render(request, 'contact.html', context, status=400)
+        submission_allowed = form_submission_allowed(request, 'contact')
+        if submission_allowed is None:
+            messages.error(request, 'আপনার অনুরোধ যাচাই করা যায়নি। অনুগ্রহ করে পরে চেষ্টা করুন।')
+            return render(request, 'contact.html', context, status=503)
+        if not submission_allowed:
+            messages.error(request, 'অনেকবার বার্তা পাঠানো হয়েছে। ১০ মিনিট পরে আবার চেষ্টা করুন।')
+            return render(request, 'contact.html', context, status=429)
+
+        name = request.POST.get('name', '').strip()
+        phone = request.POST.get('phone', '').strip()
+        subject = request.POST.get('subject', '').strip()
+        message_text = request.POST.get('message', '').strip()
+        if (
+            not all((name, phone, subject, message_text))
+            or len(name) > 100
+            or len(phone) > 15
+            or len(subject) > 200
+        ):
+            messages.error(request, 'অনুগ্রহ করে সব তথ্য সঠিকভাবে পূরণ করুন।')
+            return render(request, 'contact.html', context, status=400)
 
         ContactMessage.objects.create(
             name=name,
@@ -600,10 +718,4 @@ def contact_view(request):
         
         return redirect('contact')
 
-    school_info = SchoolInfo.objects.first()
-    
-    context = {
-        'school_info': school_info,
-    }
-    
     return render(request, 'contact.html', context)

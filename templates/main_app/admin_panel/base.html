@@ -161,8 +161,12 @@
             <nav class="ap-nav" aria-label="Admin panel navigation">
                 <a href="{% url 'website_admin_panel' %}" class="{% if request.resolver_match.url_name == 'website_admin_panel' %}is-active{% endif %}" aria-label="Overview" title="Overview"><i class="fas fa-gauge-high"></i><span>Overview</span></a>
                 <a href="{% url 'home' %}" aria-label="Visit website" title="Visit website"><i class="fas fa-globe"></i><span>Visit website</span></a>
+                {% if can_manage_admissions or perms.main_app.view_admissionapplication or perms.main_app.change_admissionapplication or request.user.is_superuser %}
+                <a href="{% url 'website_admin_model_list' 'main_app' 'admissionapplication' %}" aria-label="ভর্তি আবেদন" title="ভর্তি আবেদন"><i class="fas fa-user-graduate"></i><span>ভর্তি আবেদন</span></a>
+                {% endif %}
                 {% if request.user.is_superuser %}
                 <a href="{% url 'admin:index' %}" aria-label="Django Admin" title="Django Admin"><i class="fas fa-sliders"></i><span>Django Admin</span></a>
+                <a href="{% url 'admin_upload_permission_list' %}" aria-label="ভর্তি ও সাইট permission" title="Teacher permission"><i class="fas fa-user-shield"></i><span>Teacher Permissions</span></a>
                 {% endif %}
             </nav>
             <div class="ap-sidebar-bottom">

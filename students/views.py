@@ -10,7 +10,11 @@ from django.views.decorators.http import require_POST
 from .models import Student, StudentPromotionHistory, StudentTicker, StudentResultPublication
 from django.shortcuts import get_object_or_404
 from django.http import HttpResponseForbidden
-from myteacher.views import get_student_result_summary, is_head_or_admin
+from myteacher.views import (
+    _result_card_verification_url,
+    get_student_result_summary,
+    is_head_or_admin,
+)
 
 
 def student_home(request):
@@ -229,6 +233,13 @@ def student_profile(request, student_id):
         result_published = publication.is_published if publication else False
         if result_published:
             result_summary = get_student_result_summary(student, selected_exam, selected_year)
+            result_summary['verification_url'] = _result_card_verification_url(
+                request,
+                student,
+                selected_exam,
+                selected_year,
+            )
+            result_summary['result_published'] = True
 
     return render(request, 'student_profile.html', {
         'student': student,

@@ -195,7 +195,7 @@
                     {% for item in print_rows %}
                     <tr>
                         <td>{{ item.date|date:"d/m/Y" }}<br>{{ item.date|date:"l" }}</td>
-                        {% if single_class_name == '9' or single_class_name == '10' %}<td>{{ item.group_name|default:"সাধারণ" }}</td>{% endif %}
+                        {% if single_class_name == '9' or single_class_name == '10' %}<td>{% if item.group_name == 'Arts' %}Humanities{% elif item.group_name == 'Commerce' %}Business Studies{% else %}{{ item.group_name|default:"সাধারণ" }}{% endif %}</td>{% endif %}
                         <td class="subject-cell">{{ item.routine.subject_name }}</td>
                         <td>{{ item.routine.subject_code|default:"-" }}</td>
                         <td>{{ item.routine.exam_time }}</td>

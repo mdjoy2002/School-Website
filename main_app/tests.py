@@ -1,14 +1,18 @@
 import os
 import re
 import tempfile
+from datetime import timedelta
 from io import BytesIO
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
+from django.core.cache import cache
 from django.core import mail
+from django.db import connection
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.shortcuts import render
-from django.test import Client, SimpleTestCase, TestCase, override_settings
+from django.test import Client, RequestFactory, SimpleTestCase, TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from PIL import Image
 
@@ -18,6 +22,8 @@ from main_app.models import (
     AdmissionApplication,
     AdmissionApplySettings,
     AdmissionSequence,
+    BlockedIP,
+    ContactMessage,
     CommitteeMember,
     DailyVisitor,
     EntryPopupImage,
@@ -27,8 +33,10 @@ from main_app.models import (
     Notice,
     VisitorProfile,
 )
+from main_app.security import get_client_ip
 from myteacher.models import Teacher as PortalTeacher
 from students.models import Student
+from django.utils import timezone
 
 
 def home(request):
@@ -36,6 +44,9 @@ def home(request):
 
 
 class VisitorTrackingTests(TestCase):
+    def setUp(self):
+        cache.clear()
+
     def test_counts_unique_visitors_and_new_visitors(self):
         first_response = self.client.get(reverse('home'))
 
@@ -68,13 +79,96 @@ class VisitorTrackingTests(TestCase):
         })
 
         second_client = Client()
-        second_response = second_client.get(reverse('home'))
+        second_response = second_client.get(
+            reverse('home'),
+            REMOTE_ADDR='127.0.0.2',
+        )
 
         self.assertEqual(second_response.context['visitor_counts'], {
             'today': 2,
             'total': 2,
             'new': 2,
         })
+
+    def test_every_dynamic_request_increments_the_same_daily_ip_record(self):
+        first_response = self.client.get(reverse('home'), REMOTE_ADDR='192.0.2.10')
+        profile = VisitorProfile.objects.get()
+        last_visit = profile.last_visit
+
+        with CaptureQueriesContext(connection) as captured_queries:
+            self.client.get(reverse('home'), REMOTE_ADDR='192.0.2.10')
+        profile.refresh_from_db()
+        visitor_queries = [
+            query for query in captured_queries
+            if 'visitorprofile' in query['sql'].lower() or 'dailyvisitor' in query['sql'].lower()
+        ]
+
+        second_browser = Client()
+        second_browser.get(reverse('home'), REMOTE_ADDR='192.0.2.10')
+
+        self.assertEqual(len(visitor_queries), 1)
+        self.assertIn('UPDATE', visitor_queries[0]['sql'].upper())
+        self.assertEqual(profile.last_visit, last_visit)
+        self.assertEqual(DailyVisitor.objects.filter(ip_address='192.0.2.10').count(), 1)
+        self.assertEqual(
+            DailyVisitor.objects.get(ip_address='192.0.2.10').request_count,
+            3,
+        )
+        self.assertEqual(VisitorProfile.objects.count(), 2)
+
+    def test_existing_daily_ip_row_with_legacy_session_key_is_reused(self):
+        profile = VisitorProfile.objects.create(
+            visitor_uuid='legacy-visitor',
+            ip_address='192.0.2.11',
+        )
+        DailyVisitor.objects.create(
+            date=timezone.localdate(),
+            ip_address='192.0.2.11',
+            session_key='legacy-session',
+            visitor_profile=profile,
+        )
+
+        response = self.client.get(reverse('home'), REMOTE_ADDR='192.0.2.11')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            DailyVisitor.objects.filter(
+                date=timezone.localdate(),
+                ip_address='192.0.2.11',
+            ).count(),
+            1,
+        )
+        self.assertEqual(
+            DailyVisitor.objects.get(
+                date=timezone.localdate(),
+                ip_address='192.0.2.11',
+            ).request_count,
+            2,
+        )
+
+    def test_static_and_invalid_ip_requests_are_not_recorded(self):
+        self.client.get('/static/css/responsive.css')
+        self.client.get(reverse('home'), REMOTE_ADDR='not-an-ip')
+
+        self.assertEqual(VisitorProfile.objects.count(), 0)
+        self.assertEqual(DailyVisitor.objects.count(), 0)
+
+    def test_client_ip_uses_forwarded_ip_only_for_secure_proxy_requests(self):
+        factory = RequestFactory()
+        forwarded_request = factory.get(
+            '/',
+            REMOTE_ADDR='10.0.0.2',
+            HTTP_X_FORWARDED_FOR='192.0.2.44, 10.0.0.2',
+            HTTP_X_FORWARDED_PROTO='https',
+        )
+        direct_request = factory.get(
+            '/',
+            REMOTE_ADDR='192.0.2.45',
+            HTTP_X_FORWARDED_FOR='198.51.100.99',
+        )
+
+        self.assertEqual(get_client_ip(forwarded_request), '192.0.2.44')
+        self.assertEqual(get_client_ip(direct_request), '192.0.2.45')
 
     def test_replaces_invalid_visitor_cookie(self):
         self.client.cookies['visitor_uuid'] = 'not-a-uuid'
@@ -90,6 +184,175 @@ class VisitorTrackingTests(TestCase):
 
         self.assertEqual(response.status_code, 302)
         self.assertEqual(VisitorProfile.objects.count(), 0)
+
+    def test_authorized_admin_dashboard_shows_tracked_counts_and_blocked_status(self):
+        user = get_user_model().objects.create_superuser(
+            'visitor_admin',
+            'visitor-admin@example.com',
+            'secret123',
+        )
+        first_profile = VisitorProfile.objects.create(
+            visitor_uuid='visitor-one',
+            ip_address='192.0.2.10',
+        )
+        second_profile = VisitorProfile.objects.create(
+            visitor_uuid='visitor-two',
+            ip_address='192.0.2.11',
+        )
+        today = timezone.localdate()
+        DailyVisitor.objects.create(
+            date=today,
+            ip_address='192.0.2.10',
+            session_key='',
+            visitor_profile=first_profile,
+        )
+        DailyVisitor.objects.create(
+            date=today - timedelta(days=1),
+            ip_address='192.0.2.10',
+            session_key='',
+            visitor_profile=first_profile,
+        )
+        DailyVisitor.objects.create(
+            date=today,
+            ip_address='192.0.2.11',
+            session_key='',
+            visitor_profile=second_profile,
+        )
+        BlockedIP.objects.create(ip_address='192.0.2.11', reason='Review only')
+        self.client.force_login(user)
+
+        response = self.client.get(reverse('admin:index'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Visitor Security Dashboard')
+        self.assertContains(response, '192.0.2.10')
+        self.assertContains(response, '192.0.2.11')
+        self.assertContains(response, 'Blocked')
+        self.assertEqual(response.context['visitor_dashboard']['total_visits'], 3)
+        self.assertEqual(response.context['visitor_dashboard']['unique_ips'], 2)
+        self.assertEqual(response.context['visitor_dashboard']['today_visitors'], 2)
+        self.assertEqual(response.context['visitor_dashboard']['blocked_ips'], 1)
+        self.assertEqual(
+            next(
+                row['hits'] for row in response.context['visitor_dashboard']['recent_activity']
+                if row['ip_address'] == '192.0.2.10'
+            ),
+            2,
+        )
+
+    def test_admin_dashboard_hides_ip_data_from_staff_without_visitor_permissions(self):
+        user = get_user_model().objects.create_user(
+            'limited_staff',
+            'limited@example.com',
+            'secret123',
+            is_staff=True,
+        )
+        self.client.force_login(user)
+
+        response = self.client.get(reverse('admin:index'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, 'Visitor Security Dashboard')
+
+    def test_visitor_admin_list_is_consolidated_and_ordered_before_blocked_ips(self):
+        user = get_user_model().objects.create_superuser(
+            'visitor_list_admin',
+            'visitor-list-admin@example.com',
+            'secret123',
+        )
+        self.client.force_login(user)
+
+        response = self.client.get(reverse('admin:index'))
+        content = response.content.decode()
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('model-dailyvisitor', content)
+        self.assertIn('model-blockedip', content)
+        self.assertLess(
+            content.index('model-dailyvisitor'),
+            content.index('model-blockedip'),
+        )
+        self.assertNotIn('model-visitorprofile', content)
+
+    def test_blocked_ip_is_denied_public_access_but_can_reach_admin_login(self):
+        BlockedIP.objects.create(ip_address='192.0.2.12')
+
+        response = self.client.get(reverse('home'), REMOTE_ADDR='192.0.2.12')
+        admin_login = self.client.get(
+            reverse('admin:login'),
+            REMOTE_ADDR='192.0.2.12',
+        )
+
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(admin_login.status_code, 200)
+
+    def test_login_is_locked_after_repeated_bad_passwords(self):
+        user = get_user_model().objects.create_user(
+            'axes_user',
+            'axes@example.com',
+            'correct-secret',
+        )
+        login_url = reverse('login')
+        for _ in range(5):
+            self.client.post(
+                login_url,
+                {'username': user.username, 'password': 'wrong-password'},
+                REMOTE_ADDR='192.0.2.20',
+            )
+
+        locked_response = self.client.post(
+            login_url,
+            {'username': user.username, 'password': 'correct-secret'},
+            REMOTE_ADDR='192.0.2.20',
+        )
+
+        self.assertEqual(locked_response.status_code, 429)
+
+
+class PublicFormProtectionTests(TestCase):
+    def test_contact_honeypot_submission_is_rejected(self):
+        response = self.client.post(
+            reverse('contact'),
+            {
+                'name': 'Bot',
+                'phone': '01234567890',
+                'subject': 'Spam',
+                'message': 'Automated message',
+                'website': 'https://spam.example',
+            },
+            REMOTE_ADDR='192.0.2.30',
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(ContactMessage.objects.exists())
+        self.assertEqual(
+            DailyVisitor.objects.get(ip_address='192.0.2.30').request_count,
+            1,
+        )
+
+    def test_contact_submissions_are_rate_limited_per_ip(self):
+        payload = {
+            'name': 'Parent',
+            'phone': '01712345678',
+            'subject': 'Admission question',
+            'message': 'Please contact me.',
+        }
+        for _ in range(5):
+            response = self.client.post(
+                reverse('contact'),
+                payload,
+                REMOTE_ADDR='192.0.2.31',
+            )
+            self.assertEqual(response.status_code, 302)
+
+        limited_response = self.client.post(
+            reverse('contact'),
+            payload,
+            REMOTE_ADDR='192.0.2.31',
+        )
+
+        self.assertEqual(limited_response.status_code, 429)
+        self.assertEqual(ContactMessage.objects.count(), 5)
 
 
 class CompressionTests(SimpleTestCase):
@@ -110,12 +373,58 @@ class CompressionTests(SimpleTestCase):
 
 
 class AdmissionApplicationTests(TestCase):
+    def test_application_print_page_renders_without_an_application_session(self):
+        response = self.client.get(reverse('admission_application_print'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'ভর্তি আবেদন ফরম')
+        self.assertContains(response, 'পিতা (বাংলা)')
+        self.assertContains(response, 'Khondakar Naser Uddin Secondary School')
+        self.assertContains(response, 'Website Developed by: Md. Imtiaz Sarder')
+
     def test_admission_application_is_closed_by_default(self):
         response = self.client.get(reverse('admission_application_form'))
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'বর্তমানে অনলাইন ভর্তি আবেদন গ্রহণ বন্ধ আছে')
         self.assertNotContains(response, 'ফরম জমা দিন')
+
+    def test_admission_honeypot_submission_is_rejected(self):
+        AdmissionApplySettings.objects.create(
+            is_active=True,
+            in_school_enabled=True,
+        )
+
+        response = self.client.post(
+            reverse('admission_application_form'),
+            {'website': 'https://spam.example'},
+            REMOTE_ADDR='192.0.2.32',
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(AdmissionApplication.objects.exists())
+
+    def test_admission_form_submission_rate_limit(self):
+        AdmissionApplySettings.objects.create(
+            is_active=True,
+            in_school_enabled=True,
+        )
+        for _ in range(5):
+            response = self.client.post(
+                reverse('admission_application_form'),
+                {},
+                REMOTE_ADDR='192.0.2.33',
+            )
+            self.assertEqual(response.status_code, 200)
+
+        limited_response = self.client.post(
+            reverse('admission_application_form'),
+            {},
+            REMOTE_ADDR='192.0.2.33',
+        )
+
+        self.assertEqual(limited_response.status_code, 429)
+        self.assertFalse(AdmissionApplication.objects.exists())
 
     def test_admin_can_configure_and_activate_admission(self):
         user = get_user_model().objects.create_superuser(
@@ -134,6 +443,7 @@ class AdmissionApplicationTests(TestCase):
                 'fee_class_8': '200.00',
                 'fee_class_9': '300.00',
                 'fee_class_10': '300.00',
+                'fee_charge_items': 'আবেদন ফরম ফি\nঅনলাইন পেমেন্ট চার্জ',
                 'documents_class_6': 'জন্মনিবন্ধন সনদ\nমার্কশিট',
                 'documents_class_7': 'জন্মনিবন্ধন সনদ\nবার্ষিক পরীক্ষার ফলাফল',
                 'bkash_enabled': 'on',
@@ -150,6 +460,7 @@ class AdmissionApplicationTests(TestCase):
         settings = AdmissionApplySettings.objects.get()
         self.assertTrue(settings.is_active)
         self.assertEqual(settings.fee_class_6, 250)
+        self.assertEqual(settings.fee_charge_list(), ['আবেদন ফরম ফি', 'অনলাইন পেমেন্ট চার্জ'])
         self.assertEqual(settings.documents_for_class('ষষ্ঠ'), ['জন্মনিবন্ধন সনদ', 'মার্কশিট'])
         self.assertEqual(settings.documents_for_class('সপ্তম'), ['জন্মনিবন্ধন সনদ', 'বার্ষিক পরীক্ষার ফলাফল'])
         self.assertEqual(settings.bkash_number, '01700000000')
@@ -157,6 +468,9 @@ class AdmissionApplicationTests(TestCase):
         form_response = self.client.get(reverse('admission_application_form'))
         self.assertContains(form_response, 'id="admissionClass"')
         self.assertContains(form_response, '250.00')
+        self.assertContains(form_response, 'আবেদন ফরম ফি')
+        self.assertContains(form_response, 'অনলাইন পেমেন্ট চার্জ')
+        self.assertNotContains(form_response, 'স্কুল অফিসের ব্যবহারের জন্য')
         self.assertEqual(
             self.client.get(reverse('admin:main_app_admissionapplysettings_changelist')).status_code,
             200,
@@ -170,6 +484,7 @@ class AdmissionApplicationTests(TestCase):
                 'fee_class_8': '200.00',
                 'fee_class_9': '300.00',
                 'fee_class_10': '300.00',
+                'fee_charge_items': 'আবেদন ফরম ফি\nঅনলাইন পেমেন্ট চার্জ',
                 'documents_class_6': 'জন্মনিবন্ধন সনদ\nমার্কশিট',
                 'documents_class_7': 'জন্মনিবন্ধন সনদ\nবার্ষিক পরীক্ষার ফলাফল',
                 'bkash_enabled': 'on',
@@ -225,17 +540,19 @@ class AdmissionApplicationTests(TestCase):
         response = self.client.get(reverse('home'))
 
         self.assertContains(response, '২০২৭ শিক্ষাবর্ষে ভর্তি চলছে')
-        self.assertContains(response, 'এডমিশন আবেদন')
+        self.assertContains(response, 'এডমিশন')
         self.assertContains(response, reverse('admission_application_form'))
         self.assertContains(response, reverse('admission_status_lookup'))
         application_form = self.client.get(reverse('admission_application_form'))
         self.assertContains(application_form, reverse('home'))
         self.assertContains(application_form, 'হোম পেজে ফিরে যান')
+        self.assertContains(application_form, reverse('admission_status_lookup'))
+        self.assertContains(application_form, 'আবেদনের বর্তমান অবস্থা')
 
         AdmissionApplySettings.objects.update(is_active=False)
         inactive_response = self.client.get(reverse('home'))
         self.assertNotContains(inactive_response, '২০২৭ শিক্ষাবর্ষে ভর্তি চলছে')
-        self.assertNotContains(inactive_response, 'এডমিশন আবেদন')
+        self.assertNotContains(inactive_response, 'এডমিশন')
 
     def test_online_payment_requires_reference_and_disabled_methods_are_rejected(self):
         AdmissionApplySettings.objects.create(
@@ -291,6 +608,16 @@ class AdmissionApplicationTests(TestCase):
                 'father_name_en': 'Abdul Karim',
                 'mother_name_bn': 'রহিমা খাতুন',
                 'mother_name_en': 'Rahima Khatun',
+                'father_occupation': 'Teacher',
+                'father_mobile': '01714939122',
+                'father_nid': '1234567890123',
+                'mother_occupation': 'Homemaker',
+                'mother_mobile': '01714939123',
+                'mother_nid': '1234567890124',
+                'guardian_name': 'Abdul Karim',
+                'guardian_relation': 'Father',
+                'parent_nid': '1234567890123',
+                'emergency_contact': '01714939124',
                 'email': 'applicant@example.com',
                 'admission_class': 'ষষ্ঠ',
                 'academic_year': '2027',
@@ -328,6 +655,16 @@ class AdmissionApplicationTests(TestCase):
                         'father_name_en': 'Abdul Karim',
                         'mother_name_bn': 'রহিমা খাতুন',
                         'mother_name_en': 'Rahima Khatun',
+                        'father_occupation': 'Teacher',
+                        'father_mobile': '01714939122',
+                        'father_nid': '1234567890123',
+                        'mother_occupation': 'Homemaker',
+                        'mother_mobile': '01714939123',
+                        'mother_nid': '1234567890124',
+                        'guardian_name': 'Abdul Karim',
+                        'guardian_relation': 'Father',
+                        'parent_nid': '1234567890123',
+                        'emergency_contact': '01714939124',
                         'email': f'applicant{index}@example.com',
                         'guardian_mobile': '01714939122',
                         'admission_class': 'ষষ্ঠ',
@@ -348,8 +685,8 @@ class AdmissionApplicationTests(TestCase):
             self.assertEqual(
                 [application.application_id for application in applications],
                 [
-                    'KNU-01714939122-2027-06-0001',
-                    'KNU-01714939122-2027-06-0002',
+                    'KNU-2706-001',
+                    'KNU-2706-002',
                 ],
             )
             self.assertEqual(
@@ -364,6 +701,7 @@ class AdmissionApplicationTests(TestCase):
         AdmissionApplySettings.objects.create(
             is_active=True,
             fee_class_6='250.00',
+            fee_charge_items='আবেদন ফরম ফি\nঅনলাইন পেমেন্ট চার্জ',
             documents_class_6='জন্মনিবন্ধন সনদ\nমার্কশিট\nছাড়পত্র (TC)',
             bkash_enabled=True,
             nagad_enabled=False,
@@ -399,6 +737,16 @@ class AdmissionApplicationTests(TestCase):
                     'father_name_en': 'Abdul Karim',
                     'mother_name_bn': 'রহিমা খাতুন',
                     'mother_name_en': 'Rahima Khatun',
+                    'father_occupation': 'Teacher',
+                    'father_mobile': '01714939122',
+                    'father_nid': '1234567890123',
+                    'mother_occupation': 'Homemaker',
+                    'mother_mobile': '01714939123',
+                    'mother_nid': '1234567890124',
+                    'guardian_name': 'Abdul Karim',
+                    'guardian_relation': 'Father',
+                    'parent_nid': '1234567890123',
+                    'emergency_contact': '01714939124',
                     'guardian_mobile': '০১৭১৪৯৩৯১২২',
                     'email': 'applicant@example.com',
                     'admission_class': 'ষষ্ঠ',
@@ -419,23 +767,29 @@ class AdmissionApplicationTests(TestCase):
             self.assertEqual(application.application_data['attached_documents'], ['জন্মনিবন্ধন সনদ', 'মার্কশিট'])
             self.assertEqual(application.application_data['payment_method'], 'bkash')
             self.assertEqual(application.application_data['application_fee'], '250.00')
+            self.assertEqual(
+                application.application_data['fee_charge_items'],
+                ['আবেদন ফরম ফি', 'অনলাইন পেমেন্ট চার্জ'],
+            )
             self.assertEqual(application.application_fee, 250)
-            self.assertEqual(application.application_id, 'KNU-01714939122-2027-06-0001')
+            self.assertEqual(application.application_id, 'KNU-2706-001')
             self.assertEqual(application.class_roll_number, 1)
-            self.assertEqual(application.assigned_roll, 1)
+            self.assertIsNone(application.assigned_roll)
             self.assertEqual(len(mail.outbox), 1)
             self.assertEqual(mail.outbox[0].to, ['applicant@example.com'])
             self.assertEqual(mail.outbox[0].from_email, 'imtiazsarderjoy@gmail.com')
             self.assertIn(application.application_id, mail.outbox[0].body)
             self.assertEqual(application.application_data['payment_reference'], 'TXN-123456')
             self.assertEqual(application.application_data['father_name_bn'], 'আব্দুল করিম')
-            self.assertEqual(application.application_data['father_name_en'], 'Abdul Karim')
+            self.assertEqual(application.application_data['father_name_en'], 'ABDUL KARIM')
             self.assertEqual(application.application_data['mother_name_bn'], 'রহিমা খাতুন')
-            self.assertEqual(application.application_data['mother_name_en'], 'Rahima Khatun')
+            self.assertEqual(application.application_data['mother_name_en'], 'RAHIMA KHATUN')
             self.assertNotIn('admission_id', application.application_data)
             with application.pdf_file.open('rb') as pdf:
                 pdf_content = pdf.read()
             self.assertTrue(pdf_content.startswith(b'%PDF-'))
+            self.assertIn(b'/ExtGState', pdf_content)
+            self.assertEqual(len(re.findall(rb'/Type\s*/Page\b', pdf_content)), 2)
             self.assertIn(b'Kalpurush', pdf_content)
             media_boxes = re.findall(rb'/MediaBox\s*\[([^\]]+)\]', pdf_content)
             self.assertTrue(media_boxes)
@@ -447,24 +801,37 @@ class AdmissionApplicationTests(TestCase):
             print_view = self.client.get(reverse('admission_application_print'))
             self.assertContains(print_view, reverse('admission_application_download_pdf'))
             self.assertContains(print_view, reverse('admission_application_student_photo'))
-            self.assertContains(print_view, 'পিতার পূর্ণ নাম (বাংলা)')
-            self.assertContains(print_view, 'Abdul Karim')
+            self.assertContains(print_view, 'পিতা (বাংলা)')
+            self.assertContains(print_view, 'ABDUL KARIM')
             self.assertContains(print_view, 'রহিমা খাতুন')
             self.assertContains(print_view, application.application_id)
+            self.assertContains(print_view, 'আবেদন ও পেমেন্টের বিবরণ')
+            self.assertContains(print_view, 'মোট প্রদেয় আবেদন ফি')
+            self.assertContains(print_view, 'অন্তর্ভুক্ত চার্জ')
+            self.assertContains(print_view, 'অনলাইন পেমেন্ট চার্জ')
             self.assertContains(print_view, 'জন্মনিবন্ধন সনদ')
             self.assertContains(print_view, 'Khondoker Naser Uddin High School')
-            self.assertContains(print_view, 'হাজী ফয়েজ উদ্দীন ক্রস রোড')
-            self.assertContains(print_view, 'পোস্টঃ জিপিও-৯০০০, থানাঃ সোনাডাঙ্গা, জেলাঃ খুলনা')
+            self.assertContains(print_view, 'হাজী ফয়েজ উদ্দীন ক্রস রোড')
             self.assertContains(print_view, 'মোবাঃ ০১৩০৯১১৭৪০৭, ০১৭১৪৯৩৯১২২')
-            self.assertContains(print_view, 'বিদ্যালয় কোডঃ ৩৫৭৪')
+            self.assertContains(print_view, 'বিদ্যালয় কোডঃ ৩৫৭৪')
             self.assertContains(print_view, 'EIIN: 117407')
+            self.assertContains(print_view, '.admission-sheet::before')
+            self.assertContains(print_view, '.slip::before')
             self.assertContains(print_view, 'প্রধান শিক্ষকের স্বাক্ষর')
             self.assertContains(print_view, 'শিক্ষাই জাতির মেরুদন্ড')
             self.assertNotContains(print_view, '৮. অন্যান্য তথ্য')
+            self.assertNotContains(print_view, 'স্কুল অফিসের ব্যবহারের জন্য')
+            application.application_data.pop('fee_charge_items')
+            application.save(update_fields=['application_data'])
+            legacy_print_view = self.client.get(reverse('admission_application_print'))
+            self.assertContains(legacy_print_view, 'অন্তর্ভুক্ত চার্জ')
+            self.assertContains(legacy_print_view, 'অনলাইন পেমেন্ট চার্জ')
             public_pdf = self.client.get(reverse('admission_application_download_pdf'))
             self.assertEqual(public_pdf.status_code, 200)
             self.assertIn('test-student-class-6-2027.pdf', public_pdf['Content-Disposition'])
+            public_pdf_content = b''.join(public_pdf.streaming_content)
             public_pdf.close()
+            self.assertEqual(len(re.findall(rb'/Type\s*/Page\b', public_pdf_content)), 2)
             self.assertEqual(Client().get(reverse('admission_application_download_pdf')).status_code, 404)
 
             self.client.force_login(user)
@@ -492,6 +859,7 @@ class AdmissionApplicationTests(TestCase):
                     'payment_status': 'PAID',
                     'assigned_class': 'ষষ্ঠ',
                     'assigned_section': 'ক',
+                    'assigned_roll': '15',
                     'approver_name': 'প্রধান শিক্ষক',
                     'admission_confirmed_at': '2027-01-15',
                     'office_comment': 'ভর্তি অনুমোদিত',
@@ -503,7 +871,14 @@ class AdmissionApplicationTests(TestCase):
             self.assertEqual(application.status, 'APPROVED')
             self.assertEqual(application.payment_status, 'PAID')
             self.assertIn('ভর্তি অনুমোদিত', application.application_data['office_comment'])
-            self.assertTrue(application.pdf_file.name.rsplit('/', 1)[-1].startswith('admission-application-v9-'))
+            approved_student = Student.objects.get(registration_number=application.application_id)
+            self.assertEqual(approved_student.current_class, '6')
+            self.assertEqual(approved_student.class_roll, 15)
+            self.assertTrue(approved_student.user)
+            approved_print = self.client.get(reverse('admission_application_print'))
+            self.assertContains(approved_print, 'স্কুল অফিসের ব্যবহারের জন্য')
+            self.assertContains(approved_print, 'ভর্তি অনুমোদিত')
+            self.assertTrue(application.pdf_file.name.rsplit('/', 1)[-1].startswith('admission-application-v16-'))
             self.assertNotEqual(application.pdf_file.name, original_pdf_name)
             download = self.client.get(
                 reverse('admin:main_app_admissionapplication_download_pdf', args=[application.pk])
@@ -514,6 +889,8 @@ class AdmissionApplicationTests(TestCase):
             self.assertEqual(download['Content-Type'], 'application/pdf')
             self.assertIn('test-student-class-6-2027.pdf', download['Content-Disposition'])
             self.assertTrue(downloaded_pdf.startswith(b'%PDF-'))
+            page_count = len(re.findall(rb'/Type\s*/Page\b', downloaded_pdf))
+            self.assertGreaterEqual(page_count, 2)
             self.assertEqual(photo['Content-Type'], 'image/jpeg')
             self.assertTrue(photo_content)
 
@@ -534,7 +911,7 @@ class AdmissionApplicationTests(TestCase):
             upgraded.close()
             application.refresh_from_db()
             self.assertTrue(upgraded_pdf.startswith(b'%PDF-'))
-            self.assertTrue(application.pdf_file.name.rsplit('/', 1)[-1].startswith('admission-application-v9-'))
+            self.assertTrue(application.pdf_file.name.rsplit('/', 1)[-1].startswith('admission-application-v16-'))
 
             application.pdf_file.delete(save=True)
             application.student_photo.delete(save=True)
@@ -561,6 +938,11 @@ class AdmissionApplicationTests(TestCase):
             self.assertContains(status_response, 'result-grid')
             self.assertContains(status_response, 'আবেদনের বর্তমান অবস্থা')
             self.assertContains(status_response, reverse('admission_status_pdf'))
+            mobile_status_response = self.client.post(
+                reverse('admission_status_lookup'),
+                {'search_value': '01714939122'},
+            )
+            self.assertContains(mobile_status_response, application.application_id)
             status_pdf = self.client.get(reverse('admission_status_pdf'))
             status_pdf_bytes = b''.join(status_pdf.streaming_content)
             status_pdf.close()
@@ -568,6 +950,8 @@ class AdmissionApplicationTests(TestCase):
             self.assertEqual(status_pdf['Content-Type'], 'application/pdf')
             self.assertIn('inline', status_pdf['Content-Disposition'])
             self.assertTrue(status_pdf_bytes.startswith(b'%PDF-'))
+            self.assertNotEqual(status_pdf_bytes, regenerated_pdf)
+            self.assertEqual(len(re.findall(rb'/Type\s*/Page\b', status_pdf_bytes)), 2)
             status_pdf_download = self.client.get(
                 reverse('admission_status_pdf'),
                 {'download': '1'},
@@ -1171,6 +1555,62 @@ class WebsiteAdminPanelTests(TestCase):
         self.assertTrue(target_user.has_perm('main_app.change_schoolinfo'))
         self.assertTrue(target_user.is_staff)
         self.assertTrue(target_user.user_permissions.filter(pk=unrelated_permission.pk).exists())
+
+    def test_headmaster_can_assign_admission_permissions_to_teacher(self):
+        target_user = self.create_portal_teacher_user('admission-permission-teacher')
+        manager = get_user_model().objects.create_superuser(
+            'admission-manager',
+            'admission-manager@example.com',
+            'secret123',
+        )
+        self.login_to_panel(manager)
+        access_url = reverse('admin_upload_permission_edit', args=(target_user.pk,))
+
+        permission_page = self.client.get(access_url)
+        admission_row = next(
+            row
+            for section in permission_page.context['sections']
+            for row in section['models']
+            if row['model_name'] == 'admissionapplication'
+        )
+        permissions_by_action = {
+            permission['action']: permission
+            for permission in admission_row['permissions']
+        }
+        view_permission = Permission.objects.get(
+            content_type__app_label='main_app',
+            codename='view_admissionapplication',
+        )
+        change_permission = Permission.objects.get(
+            content_type__app_label='main_app',
+            codename='change_admissionapplication',
+        )
+        save_response = self.client.post(access_url, {
+            'permissions': [view_permission.pk, change_permission.pk],
+        })
+        self.assertEqual(save_response.status_code, 302)
+        target_user.refresh_from_db()
+        self.assertTrue(target_user.has_perm('main_app.view_admissionapplication'))
+        self.assertTrue(target_user.has_perm('main_app.change_admissionapplication'))
+        dashboard = self.client.get(reverse('website_admin_panel'))
+        self.assertContains(dashboard, 'ভর্তি আবেদনসমূহ দেখুন')
+        self.assertContains(dashboard, 'ভর্তি ব্যবস্থাপনা')
+
+    def test_headmaster_dashboard_shows_admission_card_without_extra_permission(self):
+        headmaster = self.create_portal_teacher_user('headmaster-dashboard')
+        headmaster.teacher.designation = 'Headmaster'
+        headmaster.teacher.save(update_fields=['designation'])
+        headmaster.is_staff = True
+        headmaster.save(update_fields=['is_staff'])
+        self.login_to_panel(headmaster)
+
+        dashboard = self.client.get(reverse('website_admin_panel'))
+        self.assertContains(dashboard, 'ভর্তি আবেদনসমূহ')
+        self.assertContains(dashboard, 'সব আবেদন দেখুন')
+        admission_list = self.client.get(
+            reverse('website_admin_model_list', args=('main_app', 'admissionapplication'))
+        )
+        self.assertEqual(admission_list.status_code, 200)
 
     def test_staff_can_add_students_only_when_django_permission_is_assigned(self):
         target_user = self.create_portal_teacher_user('student-add-permission-teacher')

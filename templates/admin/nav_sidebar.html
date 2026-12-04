@@ -1,20 +1,20 @@
-{% load i18n %}
+{% load i18n visitor_admin %}
 <button class="sticky toggle-nav-sidebar" id="toggle-nav-sidebar" aria-label="{% translate 'Toggle navigation' %}"></button>
 <nav class="sticky" id="nav-sidebar" aria-label="{% translate 'Sidebar' %}">
   <input type="search" id="nav-filter"
          placeholder="{% translate 'Filter navigation items' %}"
          aria-label="{% translate 'Filter navigation items' %}">
-  {% include 'admin/app_list.html' with app_list=available_apps show_changelinks=False %}
+  {% include 'admin/app_list.html' with app_list=available_apps|visitor_admin_model_order show_changelinks=False %}
   {% if user.is_superuser %}
     <div class="app-upload_permission module{% if request.resolver_match.url_name == 'admin_upload_permission_list' or request.resolver_match.url_name == 'admin_upload_permission_edit' %} current-app{% endif %}">
       <table>
         <caption>
-          <a href="{% url 'admin_upload_permission_list' %}" class="section" title="Upload permission">Upload permission</a>
+            <a href="{% url 'admin_upload_permission_list' %}" class="section" title="Teacher admission & upload permissions">ভর্তি ও Teacher Permission</a>
         </caption>
         <tbody>
           <tr class="model-upload-permission{% if request.resolver_match.url_name == 'admin_upload_permission_list' or request.resolver_match.url_name == 'admin_upload_permission_edit' %} current-model{% endif %}">
             <th scope="row">
-              <a href="{% url 'admin_upload_permission_list' %}"{% if request.resolver_match.url_name == 'admin_upload_permission_list' or request.resolver_match.url_name == 'admin_upload_permission_edit' %} aria-current="page"{% endif %}>Manage permissions</a>
+              <a href="{% url 'admin_upload_permission_list' %}"{% if request.resolver_match.url_name == 'admin_upload_permission_list' or request.resolver_match.url_name == 'admin_upload_permission_edit' %} aria-current="page"{% endif %}>ভর্তি / Teacher অনুমতি দিন</a>
             </th>
           </tr>
         </tbody>

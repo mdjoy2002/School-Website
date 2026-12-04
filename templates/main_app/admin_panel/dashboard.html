@@ -5,6 +5,40 @@
 {% block page_subtitle %}নোটিশ, ছবি, PDF এবং অনুমতি থাকলে নতুন শিক্ষার্থী যোগ করুন।{% endblock %}
 
 {% block panel_content %}
+{% if can_manage_admissions or request.user.is_superuser %}
+<div style="display:flex;justify-content:flex-end;flex-wrap:wrap;gap:10px;margin:-8px 0 14px;">
+    <a class="ap-btn ap-btn-primary" href="{% url 'website_admin_model_list' 'main_app' 'admissionapplication' %}">
+        <i class="fas fa-user-graduate"></i> ভর্তি আবেদনসমূহ দেখুন
+    </a>
+    <a class="ap-btn" href="{% url 'admin_upload_permission_list' %}" style="border-color:#c99e42;color:#174e38;">
+        <i class="fas fa-user-shield"></i> Teacher permission / ভর্তি অ্যাক্সেস
+    </a>
+</div>
+{% endif %}
+{% if can_manage_admissions or request.user.is_superuser %}
+<section class="ap-section admission-dashboard-section">
+    <div class="ap-section-title">
+        <span class="ap-section-icon"><i class="fas fa-user-graduate"></i></span>
+        <div>
+            <h2>ভর্তি ব্যবস্থাপনা</h2>
+            <p>সব admission application review, approve/reject এবং student conversion</p>
+        </div>
+    </div>
+    <article class="ap-model-card admission-dashboard-card">
+        <div class="ap-card-top">
+            <span class="ap-model-icon"><i class="fas fa-file-signature"></i></span>
+            <span class="ap-count">{{ admission_application_count }}টি আবেদন</span>
+        </div>
+        <h3>ভর্তি আবেদনসমূহ</h3>
+        <p>Application PDF, payment, status, assigned class/section/roll ও final approval এখানে পরিচালনা করুন।</p>
+        <div class="ap-card-actions">
+            <a class="ap-btn ap-btn-primary" href="{% url 'website_admin_model_list' 'main_app' 'admissionapplication' %}">
+                <i class="fas fa-folder-open"></i>সব আবেদন দেখুন
+            </a>
+        </div>
+    </article>
+</section>
+{% endif %}
 <section class="ap-summary">
     <div class="ap-summary-copy">
         <span class="ap-eyebrow"><i class="fas fa-shield-halved"></i> Secure staff workspace</span>
@@ -38,6 +72,8 @@
                 <h3>{{ model.label }}</h3>
                 {% if model.model_name == 'student' %}
                 <p>নতুন শিক্ষার্থীর তথ্য যোগ করুন। এই প্যানেল থেকে বিদ্যমান শিক্ষার্থীর তথ্য দেখা বা সম্পাদনা করা যাবে না।</p>
+                {% elif model.model_name == 'admissionapplication' %}
+                <p>ভর্তি আবেদন দেখুন, পেমেন্ট ও আবেদন অবস্থা পর্যালোচনা করে final admission approval দিন।</p>
                 {% elif model.model_name == 'gallerycategory' %}
                 <p>একই ফর্মে ইভেন্ট/ফোল্ডার তৈরি করে গ্যালারির ছবি যোগ ও পরিচালনা করুন।</p>
                 {% else %}

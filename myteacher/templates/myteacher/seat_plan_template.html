@@ -175,7 +175,7 @@
             <tr><td class="label">Roll No</td><td class="val">: {{ student.class_roll|default:'N/A' }}</td></tr>
             <tr><td class="label">Section</td><td class="val">: {{ student.section|default:'N/A' }}</td></tr>
             <tr><td class="label">Session</td><td class="val">: {{ student.session|default:exam_year }}</td></tr>
-            <tr><td class="label">Group</td><td class="val">: {{ student.group|default:'General' }}</td></tr>
+            <tr><td class="label">Group</td><td class="val">: {{ student.get_group_display|default:'General' }}</td></tr>
         </table>
         </div>
 

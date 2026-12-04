@@ -1,0 +1,91 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <title>Result Card · {{ result_data.student.full_name }}</title>
+
+    <style>
+        /* =====================================================
+           1. FONT & PAGE SETUP
+           ===================================================== */
+        @font-face {
+            font-family: 'Kalpurush';
+            src: url('{% static "fonts/Kalpurush-v0.258.ttf" %}') format('truetype');
+            font-display: block;
+        }
+
+        @page {
+            size: A4 portrait;
+            margin: 6mm;
+        }
+
+        /* =====================================================
+           2. BASE
+           ===================================================== */
+        * { box-sizing: border-box; }
+
+        html, body {
+            width: 100%;
+            margin: 0;
+            padding: 0;
+            background: #fff;
+            color: #17231d;
+        }
+
+        body {
+            font-family: 'Kalpurush', 'Times New Roman', serif;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+
+        /* =====================================================
+           3. PRINT LAYOUT
+           ===================================================== */
+        @media print {
+
+            /* --- wrapper that holds one or many cards --- */
+            .print-collection {
+                position: static !important;
+                display: block !important;
+                width: 100% !important;
+                max-width: 190mm !important;
+                margin: 0 auto !important;
+                padding: 0 !important;
+                overflow: visible !important;
+                background: #fff !important;
+                box-shadow: none !important;
+                border: none !important;
+                font-size: 12px !important;
+                line-height: 1.35 !important;
+            }
+
+            /* --- one student's card = one page --- */
+            .print-card-item {
+                display: block !important;
+                margin: 0 !important;
+                page-break-inside: avoid !important;
+                break-inside: avoid !important;
+                page-break-after: always;
+                break-after: page;
+            }
+
+            /* no blank page after the last card */
+            .print-card-item:last-child {
+                page-break-after: auto;
+                break-after: auto;
+            }
+        }
+    </style>
+</head>
+
+<body class="printing-active">
+
+    <div id="print-collection" class="result-print-card print-collection">
+        <div class="print-card-item" data-student-id="{{ result_data.student.id }}">
+            {% include 'myteacher/result_card_display.html' %}
+        </div>
+    </div>
+
+</body>
+</html>

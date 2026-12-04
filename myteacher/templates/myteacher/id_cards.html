@@ -609,7 +609,7 @@
 
                         <div class="info-row"><span class="label">Blood Group</span><span class="colon">:</span><span class="value blood-group-value">{{ student.blood_group|default:"N/A" }}</span></div>
 
-                        <div class="info-row"><span class="label">Group</span><span class="colon">:</span><span class="value">{{ student.group|default:"General" }}</span></div>
+                        <div class="info-row"><span class="label">Group</span><span class="colon">:</span><span class="value">{{ student.get_group_display|default:"General" }}</span></div>
 
                         <div class="info-row"><span class="label">Religion</span><span class="colon">:</span><span class="value">{{ student.religion|default:"N/A" }}</span></div>
 
@@ -694,7 +694,7 @@
                                 data-student-shift="{{ student.shift }}"
                                 data-student-dob="{{ student.date_of_birth|date:'d M Y'|default:'N/A' }}"
                                 data-student-blood-group="{{ student.blood_group|default:'N/A' }}"
-                                data-student-group="{{ student.group|default:'General' }}"
+                                data-student-group="{{ student.get_group_display|default:'General' }}"
                                 data-student-religion="{{ student.religion|default:'N/A' }}"
                                 aria-label="QR code with student and school information"
                             ></div>

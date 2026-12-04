@@ -8,8 +8,8 @@ from django.conf import settings
 ACADEMIC_GROUP_CHOICES = [
     ('', 'General'),
     ('Science', 'Science'),
-    ('Commerce', 'Commerce'),
-    ('Arts', 'Arts'),
+    ('Commerce', 'Business Studies'),
+    ('Arts', 'Humanities'),
 ]
 
 # 1. Subject Model

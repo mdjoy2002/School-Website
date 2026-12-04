@@ -24,6 +24,8 @@
         body {
             min-height: 100vh;
             margin: 0;
+            display: flex;
+            flex-direction: column;
             color: var(--ink);
             background:
                 radial-gradient(ellipse at 10% 5%, #dceeff 0, transparent 32rem),
@@ -31,9 +33,44 @@
                 #f4f7fb;
             font-family: 'Kalpurush', 'Noto Sans Bengali', sans-serif;
         }
-        .page-wrap { width: min(100% - 32px, 900px); margin: 0 auto; padding: 28px 0 48px; }
-        .top-link { color: var(--navy); font-weight: 700; text-decoration: none; }
-        .top-link:hover { color: var(--blue); }
+        .site-header {
+            color: #fff;
+            border-bottom: 4px solid #e8c777;
+            background: linear-gradient(120deg, #082f23, #0c4f3c 70%, #14715d);
+            box-shadow: 0 8px 24px #123f701c;
+        }
+        .header-inner {
+            width: min(100% - 32px, 1100px);
+            min-height: 86px;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+        }
+        .brand { display: flex; align-items: center; gap: 12px; min-width: 0; color: #fff; text-decoration: none; }
+        .brand img { width: 54px; height: 54px; flex: none; padding: 3px; border: 2px solid #e8c777; border-radius: 50%; background: #fff; object-fit: contain; }
+        .brand-text strong { display: block; font-size: 1.08rem; line-height: 1.3; }
+        .brand-text span { color: #f2d994; font-size: .82rem; }
+        .header-links { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+        .header-link {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            min-height: 42px;
+            padding: 8px 14px;
+            border: 1px solid #ffffff55;
+            border-radius: 999px;
+            color: #fff;
+            text-decoration: none;
+            font-weight: 700;
+            transition: background .2s, color .2s, border-color .2s;
+        }
+        .header-link:hover { color: #082f23; border-color: #e8c777; background: #e8c777; }
+        .header-link.primary { color: #082f23; border-color: #e8c777; background: #e8c777; }
+        .header-link.primary:hover { border-color: #f2d994; background: #f2d994; }
+        .page-wrap { width: min(100% - 32px, 900px); flex: 1; margin: 0 auto; padding: 32px 0 48px; }
         .hero {
             position: relative;
             overflow: hidden;
@@ -130,8 +167,32 @@
         .pdf-frame { display: block; width: 100%; height: min(78vh, 900px); min-height: 420px; border: 1px solid #dce5ef; border-radius: 12px; background: white; }
         .not-found { margin-top: 22px; padding: 16px 18px; border: 1px solid #f2d899; border-radius: 13px; background: #fff8e7; }
         .footer-note { color: var(--muted); font-size: .95rem; }
+        .site-footer {
+            margin-top: 12px;
+            color: #dce9e3;
+            border-top: 4px solid #e8c777;
+            background: linear-gradient(120deg, #082f23, #0c4f3c 72%, #124c3b);
+        }
+        .footer-inner {
+            width: min(100% - 32px, 1100px);
+            min-height: 112px;
+            margin: 0 auto;
+            padding: 20px 0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 18px;
+        }
+        .footer-inner strong { display: block; color: #fff; font-size: 1.05rem; }
+        .footer-inner p { margin: 4px 0 0; color: #dce9e3; font-size: .9rem; }
+        .footer-copy { color: #dce9e3; font-size: .83rem; text-align: right; }
         @media (max-width: 575.98px) {
-            .page-wrap { width: min(100% - 20px, 900px); padding-top: 14px; }
+            .header-inner { width: min(100% - 24px, 1100px); padding: 12px 0; flex-wrap: wrap; }
+            .brand img { width: 46px; height: 46px; }
+            .brand-text strong { font-size: .94rem; }
+            .header-links { width: 100%; }
+            .header-link { min-height: 40px; padding: 7px 12px; font-size: .88rem; }
+            .page-wrap { width: min(100% - 20px, 900px); padding-top: 18px; }
             .hero { border-radius: 20px; }
             .panel { margin-top: -12px; border-radius: 18px; }
             .result-grid { grid-template-columns: minmax(0, 1fr); gap: 9px; padding: 14px; }
@@ -140,15 +201,28 @@
             .pdf-frame { height: 68vh; min-height: 360px; }
             .actions { display: grid; grid-template-columns: 1fr; }
             .actions .btn { width: 100%; margin: 0 !important; }
+            .footer-inner { width: min(100% - 24px, 1100px); flex-direction: column; align-items: flex-start; gap: 12px; }
+            .footer-copy { text-align: left; }
         }
     </style>
 </head>
 <body>
+    <header class="site-header">
+        <div class="header-inner">
+            <a class="brand" href="{% url 'home' %}">
+                <img src="{% static 'images/logo.png' %}" alt="">
+                <span class="brand-text">
+                    <strong>খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়</strong>
+                    <span>ভর্তি আবেদন বিভাগ</span>
+                </span>
+            </a>
+            <nav class="header-links" aria-label="প্রধান নেভিগেশন">
+                <a class="header-link primary" href="{% url 'admission_application_form' %}">অনলাইন ভর্তি আবেদন</a>
+                <a class="header-link" href="{% url 'home' %}">হোম পেজ</a>
+            </nav>
+        </div>
+    </header>
     <main class="page-wrap">
-        <a class="top-link d-inline-flex align-items-center gap-2 mb-3" href="{% url 'home' %}">
-            <span aria-hidden="true">←</span> হোম পেজ
-        </a>
-
         <header class="hero">
             <div class="hero-icon" aria-hidden="true">✓</div>
             <h1>আবেদনের বর্তমান অবস্থা</h1>
@@ -160,17 +234,12 @@
             <p class="text-secondary mb-4">ইমেইলে পাওয়া Application ID ব্যবহার করুন। আপনার তথ্য শুধু ID ও ইমেইল—দুটো মিললেই দেখানো হবে।</p>
             <form method="post" class="row g-3">
                 {% csrf_token %}
-                <div class="col-12 col-md-6">
-                    <label class="form-label" for="applicationId">Application ID</label>
-                    <input class="form-control" id="applicationId" name="application_id"
-                           value="{{ request.POST.application_id|default:'' }}" placeholder="উদাহরণ: ADM-2027-06-0001"
-                           autocomplete="off" autocapitalize="characters" required>
-                </div>
-                <div class="col-12 col-md-6">
-                    <label class="form-label" for="applicantEmail">আবেদনে দেওয়া ইমেইল</label>
-                    <input class="form-control" id="applicantEmail" type="email" name="email"
-                           value="{{ request.POST.email|default:'' }}" placeholder="name@example.com"
-                           autocomplete="email" inputmode="email" required>
+                <div class="col-12">
+                    <label class="form-label" for="applicationSearch">Application ID / ইমেইল / মোবাইল নম্বর</label>
+                    <input class="form-control" id="applicationSearch" name="search_value"
+                           value="{{ request.POST.search_value|default:'' }}"
+                           placeholder="Application ID, ইমেইল বা অভিভাবকের মোবাইল নম্বর লিখুন"
+                           autocomplete="off" required>
                 </div>
                 <div class="col-12 actions d-flex flex-wrap gap-2 pt-2">
                     <button class="btn btn-primary px-4" type="submit">আবেদনের অবস্থা দেখুন</button>
@@ -185,12 +254,19 @@
                 </div>
             {% endif %}
 
-            {% if application %}
-                <section class="result-card" aria-live="polite" aria-labelledby="result-title">
+            {% if applications %}
+                {% regroup applications by admission_class as class_groups %}
+                {% for class_group in class_groups %}
+                <section class="result-card" aria-live="polite" aria-labelledby="result-title-{{ forloop.counter }}">
+                    <div class="result-head">
+                        <h2 id="result-title-{{ forloop.counter }}" class="mb-0">{{ class_group.grouper|default:'শ্রেণি নির্ধারিত নয়' }} শ্রেণির আবেদন ({{ class_group.list|length }}টি)</h2>
+                    </div>
+                    {% for application in class_group.list %}
+                    <div class="result-card" style="margin:12px 16px;">
                     <div class="result-head">
                         <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3">
                             <div>
-                                <h2 id="result-title" class="mb-2">আবেদনের তথ্য</h2>
+                                <h2 class="mb-2">আবেদনের তথ্য</h2>
                                 <span class="application-id">{{ application.application_id }}</span>
                             </div>
                             {% if application.status == 'APPROVED' %}
@@ -242,19 +318,31 @@
                                 <p class="text-secondary mb-0">নিচে ফরমটি দেখুন অথবা ডাউনলোড করে রাখুন।</p>
                             </div>
                             <a class="btn btn-success px-4 flex-shrink-0"
-                               href="{% url 'admission_status_pdf' %}?download=1">
+                               href="{% url 'admission_status_pdf' %}?download=1&application_id={{ application.application_id|urlencode }}">
                                 PDF ডাউনলোড
                             </a>
                         </div>
-                        <iframe class="pdf-frame" src="{% url 'admission_status_pdf' %}"
+                        <iframe class="pdf-frame" src="{% url 'admission_status_pdf' %}?application_id={{ application.application_id|urlencode }}"
                                 title="ভর্তি আবেদন ফরম PDF" loading="lazy">
                             আপনার ব্রাউজারে PDF দেখা যাচ্ছে না। উপরের PDF ডাউনলোড বাটন ব্যবহার করুন।
                         </iframe>
                     </div>
+                    </div>
+                    {% endfor %}
                 </section>
+                {% endfor %}
             {% endif %}
         </section>
         <p class="footer-note text-center mt-4 mb-0">আবেদন-সংক্রান্ত সহায়তার জন্য সরাসরি বিদ্যালয়ের অফিসে যোগাযোগ করুন।</p>
     </main>
+    <footer class="site-footer">
+        <div class="footer-inner">
+            <div>
+                <strong>খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়</strong>
+                <p>হাজী ফয়েজ উদ্দীন ক্রস রোড, বয়রা, খুলনা · মোবাইল: ০১৩০৯১১৭৪০৭</p>
+            </div>
+            <div class="footer-copy">© ২০২৬ সর্বস্বত্ব সংরক্ষিত</div>
+        </div>
+    </footer>
 </body>
 </html>

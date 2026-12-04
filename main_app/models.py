@@ -1,5 +1,7 @@
 from django.db import models
 from django.core.validators import MinValueValidator
+from django.core.exceptions import ValidationError
+from django.utils import timezone
 from core.compression import CompressedUploadMixin
 from .storage import PrivateAdmissionStorage
 
@@ -404,6 +406,14 @@ class AdmissionApplication(models.Model):
     office_comment = models.TextField(blank=True, verbose_name="মন্তব্য")
     submitted_at = models.DateTimeField(auto_now_add=True, verbose_name="আবেদনের সময়")
 
+    def clean(self):
+        super().clean()
+        if self.status == 'APPROVED':
+            if not self.assigned_roll:
+                raise ValidationError({'assigned_roll': 'ভর্তি approve করার আগে নির্ধারিত রোল লিখুন।'})
+            if not self.assigned_class:
+                raise ValidationError({'assigned_class': 'ভর্তি approve করার আগে নির্ধারিত শ্রেণি লিখুন।'})
+
     def save(self, *args, **kwargs):
         if not self.assigned_class and self.admission_class:
             self.assigned_class = self.admission_class
@@ -477,6 +487,11 @@ class AdmissionApplySettings(models.Model):
     fee_class_8 = models.DecimalField(max_digits=8, decimal_places=2, default=0, validators=[MinValueValidator(0)], verbose_name="অষ্টম শ্রেণির আবেদন ফি")
     fee_class_9 = models.DecimalField(max_digits=8, decimal_places=2, default=0, validators=[MinValueValidator(0)], verbose_name="নবম শ্রেণির আবেদন ফি")
     fee_class_10 = models.DecimalField(max_digits=8, decimal_places=2, default=0, validators=[MinValueValidator(0)], verbose_name="দশম শ্রেণির আবেদন ফি")
+    fee_charge_items = models.TextField(
+        blank=True,
+        verbose_name="আবেদন ফি-তে অন্তর্ভুক্ত চার্জসমূহ",
+        help_text="প্রতি লাইনে একটি চার্জের নাম লিখুন। ফর্মে এগুলো দেখানো হবে; মোট টাকা শ্রেণিভিত্তিক আবেদন ফি থেকে নেওয়া হবে।",
+    )
     documents_class_6 = models.TextField(blank=True, verbose_name="ষষ্ঠ শ্রেণির প্রয়োজনীয় কাগজপত্র (প্রতি লাইনে একটি)")
     documents_class_7 = models.TextField(blank=True, verbose_name="সপ্তম শ্রেণির প্রয়োজনীয় কাগজপত্র (প্রতি লাইনে একটি)")
     documents_class_8 = models.TextField(blank=True, verbose_name="অষ্টম শ্রেণির প্রয়োজনীয় কাগজপত্র (প্রতি লাইনে একটি)")
@@ -497,6 +512,11 @@ class AdmissionApplySettings(models.Model):
     def fee_for_class(self, admission_class):
         field_name = self.CLASS_FEE_FIELDS.get(admission_class)
         return getattr(self, field_name) if field_name else 0
+
+    def fee_charge_list(self):
+        return list(dict.fromkeys(
+            line.strip() for line in self.fee_charge_items.splitlines() if line.strip()
+        ))
 
     def documents_for_class(self, admission_class):
         field_name = self.CLASS_DOCUMENT_FIELDS.get(admission_class)
@@ -588,6 +608,12 @@ class DailyVisitor(models.Model):
     ip_address = models.CharField(max_length=45, verbose_name='আইপি ঠিকানা')
     session_key = models.CharField(max_length=40, verbose_name='সেশন কী')
     created_at = models.DateTimeField(auto_now_add=True, verbose_name='সৃষ্টি সময়')
+    last_request_at = models.DateTimeField(default=timezone.now, verbose_name='সর্বশেষ রিকোয়েস্ট')
+    request_count = models.PositiveBigIntegerField(default=1, verbose_name='রিকোয়েস্ট সংখ্যা')
+    admission_submission_count = models.PositiveSmallIntegerField(default=0)
+    admission_submission_window = models.DateTimeField(null=True, blank=True)
+    contact_submission_count = models.PositiveSmallIntegerField(default=0)
+    contact_submission_window = models.DateTimeField(null=True, blank=True)
     visitor_profile = models.ForeignKey(
         VisitorProfile,
         on_delete=models.CASCADE,
@@ -601,6 +627,23 @@ class DailyVisitor(models.Model):
         verbose_name_plural = 'দৈনিক ভিজিটর'
         indexes = [
             models.Index(fields=['date'], name='main_app_daily_date_idx'),
-            models.Index(fields=['ip_address', 'session_key'], name='main_app_daily_vis_idx'),
         ]
-        unique_together = (('date', 'ip_address', 'session_key'),)
+        constraints = [
+            models.UniqueConstraint(
+                fields=['date', 'ip_address'],
+                name='main_app_daily_ip_date_uniq',
+            ),
+        ]
+
+
+class BlockedIP(models.Model):
+    ip_address = models.GenericIPAddressField(unique=True, verbose_name='আইপি ঠিকানা')
+    reason = models.CharField(max_length=250, blank=True, verbose_name='কারণ')
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name='তালিকাভুক্তির সময়')
+
+    def __str__(self):
+        return str(self.ip_address)
+
+    class Meta:
+        verbose_name = 'Blocked IP'
+        verbose_name_plural = 'Blocked IPs'

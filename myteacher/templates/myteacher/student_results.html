@@ -21,6 +21,23 @@
         </div>
     </header>
 
+    {% if selected_class and selected_exam and selected_year %}
+    <div class="rc-summary-downloads" aria-label="Download result summaries">
+        {% if can_download %}
+        <a class="btn btn-gradient-primary rc-pill-btn"
+           href="{% url 'myteacher:student_results_summary_pdf' %}?class_level={{ selected_class|urlencode }}&exam_type={{ selected_exam|urlencode }}&exam_year={{ selected_year|urlencode }}">
+            <i class="fas fa-file-pdf me-1" aria-hidden="true"></i>এই ক্লাসের ফলাফল সারাংশ PDF
+        </a>
+        {% endif %}
+        {% if is_head_teacher %}
+        <a class="btn btn-gradient-info rc-pill-btn"
+           href="{% url 'myteacher:student_results_summary_pdf' %}?scope=all&exam_type={{ selected_exam|urlencode }}&exam_year={{ selected_year|urlencode }}">
+            <i class="fas fa-layer-group me-1" aria-hidden="true"></i>সব ক্লাসের ফলাফল সারাংশ PDF
+        </a>
+        {% endif %}
+    </div>
+    {% endif %}
+
     {% if not allowed_classes %}
     <div class="rc-alert rc-alert-warn">
         <i class="fas fa-exclamation-triangle"></i>
@@ -379,6 +396,7 @@
         border: 1px solid rgba(255, 255, 255, .28);
     }
     .rc-chip i { color: var(--rc-gold-2); }
+    .rc-summary-downloads { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin: -8px 0 20px; }
     @media (min-width: 992px) {
         .rc-hero { flex-direction: row; align-items: center; justify-content: space-between; padding: 26px 30px; }
         .rc-chips { justify-content: flex-end; max-width: 48%; }

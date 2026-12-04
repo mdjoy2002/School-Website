@@ -8,6 +8,7 @@ from django.contrib.auth import get_user_model
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import models
 from django.db.models import Q
+from core.names import format_person_name
 
 
 CLASS_PROMOTION_MAP = {
@@ -30,8 +31,8 @@ class Student(models.Model):
     GROUP_CHOICES = [
         (None, 'None'),
         ('Science', 'Science'),
-        ('Arts', 'Arts'),
-        ('Commerce', 'Commerce'),
+        ('Arts', 'Humanities'),
+        ('Commerce', 'Business Studies'),
     ]
 
     GENDER_CHOICES = [
@@ -148,6 +149,9 @@ class Student(models.Model):
             old_student_id = Student.objects.filter(pk=self.pk).values_list('student_id', flat=True).first()
 
         new_record = self.pk is None
+        self.full_name = format_person_name(self.full_name)
+        self.father_name = format_person_name(self.father_name)
+        self.mother_name = format_person_name(self.mother_name)
         if new_record and not self.student_id:
             while True:
                 self.student_id = str(secrets.randbelow(10_000_000)).zfill(7)

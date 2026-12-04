@@ -135,7 +135,7 @@
                             <td><span class="id-badge">{{ student.student_id }}</span></td>
                             <td><strong>Class {{ student.current_class }}</strong></td>
                             <td>{{ student.shift }}</td>
-                            <td>{{ student.group|default:'General' }}</td>
+                            <td>{{ student.get_group_display|default:'General' }}</td>
                         </tr>
                     {% endfor %}
                 {% else %}

@@ -1,20 +1,25 @@
 from decimal import Decimal
 from types import SimpleNamespace
 import datetime
+import re
+import tempfile
+from io import BytesIO
 from urllib.parse import urlsplit
 from unittest.mock import patch
 
 from django.contrib.messages.storage.fallback import FallbackStorage
 from django.contrib.auth.models import AnonymousUser
+from django.contrib.staticfiles import finders
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.signing import TimestampSigner
 from django.template.loader import render_to_string
-from django.test import RequestFactory, TestCase
+from django.test import RequestFactory, TestCase, override_settings
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 
 from django.contrib import admin
+from PyPDF2 import PdfReader
 
 from myteacher.admin import ExamRoutineAdminForm, SubjectAdmin, SubjectAdminForm
 from myteacher.models import ExamRoutine, Mark, Subject, Teacher, TeacherSubjectAssignment, Testimonial
@@ -25,6 +30,7 @@ from myteacher.views import (
     pisa,
     render_to_pdf,
 )
+from myteacher.result_card_pdf import render_result_card_pdf, render_result_summary_pdf
 from students.models import ManualASRBatch, Student, StudentResultPublication
 
 
@@ -34,7 +40,7 @@ class TeacherProfilePageTests(TestCase):
             username='profile-teacher',
             password='test-password',
         )
-        Teacher.objects.create(
+        teacher = Teacher.objects.create(
             user=user,
             teacher_id='PROFILE-1',
             teacher_name='Profile Teacher',
@@ -93,7 +99,7 @@ class TeacherProfilePageTests(TestCase):
             username='profile-photo-teacher',
             password='test-password',
         )
-        teacher = Teacher.objects.create(
+        Teacher.objects.create(
             user=user,
             teacher_id='PROFILE-PHOTO-1',
             teacher_name='Photo Profile Teacher',
@@ -402,6 +408,63 @@ class TeacherPortalFooterTests(TestCase):
 
 
 class StudentResultPDFTests(TestCase):
+    @patch('myteacher.views.render_result_card_pdf', return_value=b'%PDF-test')
+    def test_download_uses_the_shared_print_card_template(self, render_pdf):
+        user = get_user_model().objects.create_superuser(
+            username='result-card-admin',
+            email='result-card-admin@example.com',
+            password='test-password',
+        )
+        Teacher.objects.create(
+            user=user,
+            teacher_id='RESULT-CARD-ADMIN',
+            teacher_name='Result Card Admin',
+            designation='Headmaster',
+            mobile='01700000000',
+            email='result-card-admin@example.com',
+            teacher_img='',
+            assigned_class='6',
+        )
+        student = Student.objects.create(
+            photo='',
+            full_name='Print Preview Student',
+            father_name='Test Father',
+            mother_name='Test Mother',
+            student_id='1234567',
+            gender='Male',
+            date_of_birth='2008-01-01',
+            current_class='6',
+            class_roll=1,
+            shift='Day',
+            mobile_num='01700000001',
+            group=None,
+            religion='Islam',
+        )
+        self.client.force_login(user)
+
+        response = self.client.get(
+            reverse('myteacher:student_result_pdf', args=[student.pk]),
+            {'exam_type': 'Annual', 'exam_year': '2026'},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response['Content-Type'], 'application/pdf')
+        self.assertEqual(response.content, b'%PDF-test')
+        html, rendered_student = render_pdf.call_args.args
+        self.assertIn('class="tc-sheet"', html)
+        self.assertIn('Print Preview Student', html)
+        self.assertNotIn('pdf-wrapper', html)
+        self.assertEqual(rendered_student, student)
+
+    def test_chromium_result_card_renderer_returns_a_pdf(self):
+        pdf = render_result_card_pdf(
+            '<!doctype html><html><body><div>Academic Transcript</div></body></html>',
+            SimpleNamespace(photo=None),
+        )
+
+        self.assertTrue(pdf.startswith(b'%PDF-'))
+        self.assertEqual(len(re.findall(rb'/Type\s*/Page\b', pdf)), 1)
+
     def test_result_card_pdf_renders_without_invalid_table_row_heights(self):
         if pisa is None:
             self.skipTest('xhtml2pdf is not installed')
@@ -456,6 +519,304 @@ class StudentResultPDFTests(TestCase):
         self.assertTrue(pdf.startswith(b'%PDF-'))
 
 
+class StudentResultSummaryPDFTests(TestCase):
+    def setUp(self):
+        user = get_user_model().objects.create_superuser(
+            username='summary-admin',
+            email='summary-admin@example.com',
+            password='test-password',
+        )
+        Teacher.objects.create(
+            user=user,
+            teacher_id='SUMMARY-ADMIN',
+            teacher_name='Summary Admin',
+            designation='Headmaster',
+            mobile='01700000000',
+            email='summary-admin@example.com',
+            teacher_img='',
+            assigned_class='6',
+        )
+        self.client.force_login(user)
+        self.class_six_student = self._create_student(
+            'Summary Student Six', 'SUMMARY6', '6', 1,
+        )
+        self.class_seven_student = self._create_student(
+            'Summary Student Seven', 'SUMMARY7', '7', 1,
+        )
+        self._create_student('Summary Student Ten', 'SUMMARY10', '10', 1)
+        self._create_student('Summary Student Five', 'SUMMARY5', '5', 1)
+
+    def _create_student(self, name, student_id, class_level, roll):
+        student = Student.objects.create(
+            photo='',
+            full_name=name,
+            father_name=f'{name} Father',
+            mother_name=f'{name} Mother',
+            student_id=student_id,
+            gender='Male',
+            date_of_birth='2010-01-01',
+            current_class=class_level,
+            class_roll=roll,
+            shift='Day',
+            mobile_num='01700000000',
+            group=None,
+            religion='Islam',
+        )
+        subject = Subject.objects.create(
+            subject_name='Mathematics',
+            subject_code=f'M{class_level}01',
+            subject_type='1',
+            religion='None',
+            class_level=class_level,
+            full_mark=Decimal('100.00'),
+        )
+        Mark.objects.create(
+            student=student,
+            subject=subject,
+            exam_type='Annual',
+            exam_year=2026,
+            objective_mark=Decimal('30.00'),
+            subjective_mark=Decimal('40.00'),
+            class_test_mark=Decimal('10.00'),
+            practical_mark=Decimal('0.00'),
+        )
+        return student
+
+    @patch('myteacher.views.render_result_summary_pdf', return_value=b'%PDF-summary')
+    def test_headmaster_can_download_class_and_all_class_reports(self, render_pdf):
+        page_response = self.client.get(
+            reverse('myteacher:student_results'),
+            {'class_level': '6', 'exam_type': 'Annual', 'exam_year': '2026'},
+        )
+        self.assertContains(page_response, 'এই ক্লাসের ফলাফল সারাংশ PDF')
+        self.assertContains(page_response, 'সব ক্লাসের ফলাফল সারাংশ PDF')
+
+        all_response = self.client.get(
+            reverse('myteacher:student_results_summary_pdf'),
+            {'scope': 'all', 'exam_type': 'Annual', 'exam_year': '2026'},
+        )
+        self.assertEqual(all_response.status_code, 200)
+        self.assertEqual(all_response['Content-Type'], 'application/pdf')
+        all_html = render_pdf.call_args.args[0]
+        self.assertIn('Summary Student Six', all_html)
+        self.assertIn('Summary Student Seven', all_html)
+        self.assertIn('Summary Student Ten', all_html)
+        self.assertNotIn('Summary Student Five', all_html)
+        self.assertIn('Summary Student Six Father', all_html)
+        self.assertLess(
+            all_html.index('Summary Student Six'),
+            all_html.index('Summary Student Seven'),
+        )
+        self.assertLess(
+            all_html.index('Summary Student Seven'),
+            all_html.index('Summary Student Ten'),
+        )
+        self.assertIn('Student Result Summary', all_html)
+        self.assertIn('https://knuhighschool.pythonanywhere.com/', all_html)
+
+        class_response = self.client.get(
+            reverse('myteacher:student_results_summary_pdf'),
+            {'class_level': '6', 'exam_type': 'Annual', 'exam_year': '2026'},
+        )
+        self.assertEqual(class_response.status_code, 200)
+        class_html = render_pdf.call_args.args[0]
+        self.assertIn('Summary Student Six', class_html)
+        self.assertNotIn('Summary Student Seven', class_html)
+
+    def test_class_teacher_cannot_download_other_or_all_class_reports(self):
+        user = get_user_model().objects.create_user(
+            username='class-teacher',
+            email='class-teacher@example.com',
+            password='test-password',
+        )
+        Teacher.objects.create(
+            user=user,
+            teacher_id='SUMMARY-CLASS-TEACHER',
+            teacher_name='Class Teacher',
+            designation='Teacher',
+            mobile='01700000002',
+            email='class-teacher@example.com',
+            teacher_img='',
+            assigned_class='6',
+            is_class_teacher=True,
+            class_teacher_of='6',
+        )
+        self.client.force_login(user)
+
+        page_response = self.client.get(
+            reverse('myteacher:student_results'),
+            {'class_level': '6', 'exam_type': 'Annual', 'exam_year': '2026'},
+        )
+        self.assertContains(page_response, 'এই ক্লাসের ফলাফল সারাংশ PDF')
+        self.assertNotContains(page_response, 'সব ক্লাসের ফলাফল সারাংশ PDF')
+
+        all_response = self.client.get(
+            reverse('myteacher:student_results_summary_pdf'),
+            {'scope': 'all', 'exam_type': 'Annual', 'exam_year': '2026'},
+        )
+        other_class_response = self.client.get(
+            reverse('myteacher:student_results_summary_pdf'),
+            {'class_level': '7', 'exam_type': 'Annual', 'exam_year': '2026'},
+        )
+        self.assertEqual(all_response.status_code, 403)
+        self.assertEqual(other_class_response.status_code, 403)
+
+    def test_summary_renderer_outputs_landscape_pdf_with_student_details(self):
+        result = {
+            'student': self.class_six_student,
+            'photo_available': False,
+            'total_marks': Decimal('80.00'),
+            'total_possible_marks': Decimal('100.00'),
+            'percentage': Decimal('80.00'),
+            'overall_gpa': '4.00',
+            'overall_grade': 'A',
+            'position_display': '1st',
+        }
+        html = render_to_string('myteacher/student_results_summary_pdf.html', {
+            'result_groups': [{'class_level': '6', 'results': [result]}],
+            'selected_exam': 'Annual',
+            'selected_year': 2026,
+            'all_classes': False,
+        })
+
+        pdf = render_result_summary_pdf(html, [self.class_six_student])
+
+        self.assertTrue(pdf.startswith(b'%PDF-'))
+        pdf_reader = PdfReader(BytesIO(pdf))
+        page_text = [page.extract_text() for page in pdf_reader.pages]
+        self.assertEqual(len(pdf_reader.pages), 1, repr(page_text))
+        media_box = re.search(rb'/MediaBox\s*\[([^\]]+)\]', pdf)
+        self.assertIsNotNone(media_box)
+        dimensions = [float(value) for value in media_box.group(1).split()]
+        self.assertGreater(dimensions[2], dimensions[3])
+        text_positions = {}
+
+        def capture_position(text, _cm, text_matrix, _font, _font_size):
+            if 'KNS' in text:
+                text_positions['header'] = text_matrix[5]
+            if 'Photo' in text or text.strip() in ('P', 'hoto'):
+                text_positions['table'] = text_matrix[5]
+            if 'https://knuhighschool.pythonanywhere.com/' in text:
+                text_positions['footer'] = text_matrix[5]
+
+        pdf_reader.pages[0].extract_text(visitor_text=capture_position)
+        self.assertIn('header', text_positions)
+        self.assertIn('table', text_positions)
+        self.assertIn('footer', text_positions)
+        self.assertGreater(
+            text_positions['table'],
+            text_positions['header'] + 20,
+        )
+
+    def test_summary_renderer_embeds_student_photo(self):
+        logo_path = finders.find('images/logo.png')
+        with open(logo_path, 'rb') as image_file:
+            image_content = image_file.read()
+
+        with tempfile.TemporaryDirectory() as media_root:
+            with override_settings(MEDIA_ROOT=media_root):
+                self.class_six_student.photo.save(
+                    'summary-student.png',
+                    SimpleUploadedFile(
+                        'summary-student.png',
+                        image_content,
+                        content_type='image/png',
+                    ),
+                    save=True,
+                )
+                result = {
+                    'student': self.class_six_student,
+                    'photo_available': True,
+                    'total_marks': Decimal('80.00'),
+                    'total_possible_marks': Decimal('100.00'),
+                    'percentage': Decimal('80.00'),
+                    'overall_gpa': '4.00',
+                    'overall_grade': 'A',
+                    'position_display': '1st',
+                }
+                html = render_to_string('myteacher/student_results_summary_pdf.html', {
+                    'result_groups': [{'class_level': '6', 'results': [result]}],
+                    'selected_exam': 'Annual',
+                    'selected_year': 2026,
+                    'all_classes': False,
+                })
+
+                pdf = render_result_summary_pdf(html, [self.class_six_student])
+
+        self.assertTrue(pdf.startswith(b'%PDF-'))
+        self.assertEqual(len(PdfReader(BytesIO(pdf)).pages), 1)
+
+    def test_ten_students_fit_a4_page_and_each_class_starts_a_new_page(self):
+        students = [self.class_six_student]
+        for roll in range(2, 11):
+            students.append(self._create_student(
+                f'Summary Class Six Student {roll}',
+                f'SUMMARY6{roll:02d}',
+                '6',
+                roll,
+            ))
+
+        class_six_results = [{
+            'student': student,
+            'photo_available': False,
+            'total_marks': Decimal('80.00'),
+            'total_possible_marks': Decimal('100.00'),
+            'percentage': Decimal('80.00'),
+            'overall_gpa': '4.00',
+            'overall_grade': 'A',
+            'position_display': f'{student.class_roll}th',
+        } for student in students]
+        class_seven_results = [{
+            'student': self.class_seven_student,
+            'photo_available': False,
+            'total_marks': Decimal('80.00'),
+            'total_possible_marks': Decimal('100.00'),
+            'percentage': Decimal('80.00'),
+            'overall_gpa': '4.00',
+            'overall_grade': 'A',
+            'position_display': '1st',
+        }]
+        html = render_to_string('myteacher/student_results_summary_pdf.html', {
+            'result_groups': [
+                {'class_level': '6', 'results': class_six_results},
+                {'class_level': '7', 'results': class_seven_results},
+            ],
+            'selected_exam': 'Annual',
+            'selected_year': 2026,
+            'all_classes': True,
+            'school_info': SimpleNamespace(
+                school_name_bangla='খন্দকার নাসের উদ্দিন মাধ্যমিক বিদ্যালয়',
+                school_name_english='Khondakar Naser Uddin Secondary School',
+                address='বয়রা, খুলনা, বাংলাদেশ',
+                phone_main='+৮৮০',
+                phone_alt='',
+                email='info@example.com',
+                school_code='KNS-001',
+            ),
+        })
+
+        pdf = render_result_summary_pdf(
+            html,
+            students + [self.class_seven_student],
+        )
+
+        pages = PdfReader(BytesIO(pdf)).pages
+        self.assertEqual(len(pages), 2)
+        first_page_text = pages[0].extract_text()
+        second_page_text = pages[1].extract_text()
+        self.assertIn('Summary Class Six Student 10', first_page_text)
+        self.assertIn('Khondakar Naser Uddin Secondary School', first_page_text)
+        self.assertIn('Religion: Islam', first_page_text)
+        self.assertIn('Group: None', first_page_text)
+        self.assertNotIn('+৮৮০', first_page_text)
+        self.assertNotIn('info@example.com', first_page_text)
+        self.assertIn('SL', first_page_text)
+        self.assertIn('Developed by Md. Imtiaz Sarder', second_page_text)
+        self.assertIn('Headmaster', second_page_text)
+        self.assertNotIn('Summary Student Seven', first_page_text)
+        self.assertIn('Summary Student Seven', second_page_text)
+
+
 class ResultCardVerificationTests(TestCase):
     def test_signed_result_page_and_plain_text_show_published_marks(self):
         student = Student.objects.create(
@@ -497,10 +858,16 @@ class ResultCardVerificationTests(TestCase):
         path = urlsplit(url).path
         self.assertTrue(path.startswith('/published/student-result-online/'))
 
-        response = self.client.get(path)
-        self.assertEqual(response.status_code, 404)
+        unpublished_response = self.client.get(path)
+        self.assertEqual(unpublished_response.status_code, 200)
+        self.assertEqual(unpublished_response['Content-Type'], 'text/plain; charset=utf-8')
+        self.assertContains(unpublished_response, 'SUBJECT-WISE RESULT')
+        self.assertContains(
+            unpublished_response,
+            'This result has not been published by the school.',
+        )
 
-        StudentResultPublication.objects.create(
+        publication = StudentResultPublication.objects.create(
             class_level='6',
             exam_type='Annual',
             exam_year=2026,
@@ -559,6 +926,16 @@ class ResultCardVerificationTests(TestCase):
         self.assertContains(text_response, 'Bangla 1st [B101]')
         self.assertContains(text_response, 'Total obtained:')
         self.assertContains(text_response, 'Highest scorer(s): Top Score Student (Roll 2)')
+        self.assertContains(text_response, 'This result has been published by the school.')
+
+        publication.is_published = False
+        publication.save(update_fields=['is_published', 'updated_at'])
+        unpublished_again = self.client.get(path)
+        self.assertEqual(unpublished_again['Content-Type'], 'text/plain; charset=utf-8')
+        self.assertContains(
+            unpublished_again,
+            'This result has not been published by the school.',
+        )
 
         token = path.split('/')[-2]
         for legacy_path in (
@@ -615,6 +992,7 @@ class DashboardWithoutTeacherProfileTests(TestCase):
 
         self.assertRedirects(post_response, reverse('login'))
         self.assertNotIn('_auth_user_id', self.client.session)
+        self.assertIn('no-store', post_response['Cache-Control'])
 
     def test_regular_user_without_teacher_profile_is_forbidden(self):
         user = get_user_model().objects.create_user(
@@ -1684,6 +2062,7 @@ class ResultSummarySubjectCodeTests(TestCase):
         result_data = {
             'student': student,
             'verification_url': 'https://example.test/verify/signed-result/',
+            'result_published': True,
             'marks': [
                 {
                     'subject_code': 'B101',
@@ -1737,6 +2116,16 @@ class ResultSummarySubjectCodeTests(TestCase):
         self.assertIn('<tr class="failing-row">', html)
         self.assertIn('Open web preview', html)
         self.assertIn('https://example.test/verify/signed-result/?format=text', html)
+
+        result_data['result_published'] = False
+        unpublished_html = render_to_string('myteacher/result_card_display.html', {
+            'result_data': result_data,
+            'selected_exam': 'Half Yearly',
+            'selected_year': '2026',
+        })
+        self.assertNotIn('Open web preview', unpublished_html)
+        self.assertIn('Open plain-text result', unpublished_html)
+        self.assertIn('data-qr="https://example.test/verify/signed-result/"', unpublished_html)
 
     def test_optional_subject_failure_does_not_change_pass_status_or_bonus(self):
         student = Student.objects.create(
@@ -2543,7 +2932,7 @@ class RoutineOnlySubjectAdminTests(TestCase):
     def test_subject_form_has_group_all_and_class_specific_routine_fields(self):
         form = SubjectAdminForm()
 
-        self.assertIn(('ALL', 'All groups (Science, Arts, Commerce)'), form.fields['group_name'].choices)
+        self.assertIn(('ALL', 'All groups (Science, Humanities, Business Studies)'), form.fields['group_name'].choices)
         self.assertIn('middle_routine_subject', form.fields)
         self.assertIn('senior_routine_subject', form.fields)
         self.assertIn('subject_admin_form.js', str(form.media))
@@ -2695,7 +3084,7 @@ class RoutineOnlySubjectAdminTests(TestCase):
 
         add_page = self.client.get(reverse('admin:myteacher_subject_add'))
         self.assertEqual(add_page.status_code, 200)
-        self.assertContains(add_page, 'All groups (Science, Arts, Commerce)')
+        self.assertContains(add_page, 'All groups (Science, Humanities, Business Studies)')
         self.assertContains(add_page, 'subject_admin_form.js')
 
         response = self.client.post(

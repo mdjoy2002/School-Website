@@ -1,9 +1,11 @@
 import json
 import mimetypes
+from datetime import datetime
 
 from django import forms
 from django.contrib import admin
 from django.core.exceptions import PermissionDenied
+from django.core.files.base import ContentFile
 from django.http import FileResponse, Http404
 from django.urls import path, reverse
 from django.utils.html import format_html
@@ -16,8 +18,9 @@ from .models import (
 
     Headmaster, GeneralTeacher, Staff, GalleryCategory, GalleryImage,
     ContactMessage, ExamRoutine, StudentCornerData, AdmissionInfo, AdmissionApplication,
-    AdmissionApplySettings, ResultData
+    AdmissionApplySettings, ResultData, DailyVisitor, BlockedIP
 )
+from students.models import Student
 
 LEADERSHIP_PROFILE_DESIGNATIONS = {
     'FOUNDER': 'প্রতিষ্ঠাতা',
@@ -54,6 +57,40 @@ class LeadershipProfileForm(forms.ModelForm):
         initial_profile_type = self.initial.get('profile_type') or getattr(self.instance, 'profile_type', '')
         if initial_profile_type and not self.initial.get('designation') and not self.instance.designation:
             self.fields['designation'].initial = self.get_default_designation(initial_profile_type)
+
+
+@admin.register(DailyVisitor)
+class DailyVisitorAdmin(admin.ModelAdmin):
+    list_display = ('date', 'ip_address', 'request_count', 'last_request_at', 'visitor_id')
+    list_filter = ('date',)
+    search_fields = ('ip_address', 'visitor_profile__visitor_uuid')
+    date_hierarchy = 'date'
+    list_per_page = 50
+    ordering = ('-last_request_at',)
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related('visitor_profile')
+
+    @admin.display(description='ভিজিটর আইডি')
+    def visitor_id(self, obj):
+        return obj.visitor_profile.visitor_uuid
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(BlockedIP)
+class BlockedIPAdmin(admin.ModelAdmin):
+    list_display = ('ip_address', 'reason', 'created_at')
+    search_fields = ('ip_address', 'reason')
+    list_per_page = 50
+    readonly_fields = ('created_at',)
 
 
 
@@ -150,7 +187,7 @@ class AdmissionApplicationAdmin(admin.ModelAdmin):
     )
     readonly_fields = (
         'application_id', 'email', 'admission_class', 'academic_year',
-        'class_roll_number', 'assigned_roll', 'application_fee',
+        'class_roll_number', 'application_fee',
         'payment_method_display', 'submitted_at',
         'student_photo_preview', 'pdf_download', 'application_data_display',
     )
@@ -259,18 +296,67 @@ class AdmissionApplicationAdmin(admin.ModelAdmin):
         obj.application_data.update({
             'application_id': obj.application_id,
             'admission_class': obj.get_assigned_class_display() or obj.assigned_class,
-            'roll_no': str(obj.assigned_roll or obj.class_roll_number or ''),
+            'roll_no': str(obj.assigned_roll or ''),
             'admission_status': obj.get_status_display(),
             'payment_status': obj.get_payment_status_display(),
             'assigned_class': obj.get_assigned_class_display() or obj.assigned_class,
             'assigned_section': obj.get_assigned_section_display() or obj.assigned_section,
-            'assigned_roll': str(obj.assigned_roll or obj.class_roll_number or ''),
+            'assigned_roll': str(obj.assigned_roll or ''),
             'approver_name': obj.approver_name,
             'approval_date': obj.admission_confirmed_at.isoformat() if obj.admission_confirmed_at else '',
             'office_comment': obj.office_comment,
         })
         obj.save(update_fields=['application_data'])
         generate_admission_pdf(obj)
+        if obj.status == 'APPROVED':
+            self._create_approved_student(obj)
+
+    def _create_approved_student(self, application):
+        existing = Student.objects.filter(registration_number=application.application_id).first()
+        if existing:
+            class_map = {'ষষ্ঠ': '6', 'সপ্তম': '7', 'অষ্টম': '8', 'নবম': '9', 'দশম': '10'}
+            assigned_class = application.get_assigned_class_display() or application.admission_class
+            existing.current_class = class_map.get(assigned_class, existing.current_class)
+            existing.class_roll = application.assigned_roll
+            existing.save(update_fields=['current_class', 'class_roll'])
+            return existing
+
+        data = application.application_data or {}
+        class_map = {'ষষ্ঠ': '6', 'সপ্তম': '7', 'অষ্টম': '8', 'নবম': '9', 'দশম': '10'}
+        assigned_class = application.get_assigned_class_display() or application.admission_class
+        gender_map = {'ছেলে': 'Male', 'মেয়ে': 'Female', 'অন্যান্য': 'Other'}
+        religion_map = {'ইসলাম': 'Islam', 'হিন্দু': 'Hindu', 'বৌদ্ধ': 'Buddhist', 'খ্রিস্টান': 'Christian'}
+
+        date_of_birth = None
+        raw_birth_date = data.get('date_of_birth', '')
+        if raw_birth_date:
+            try:
+                date_of_birth = datetime.strptime(str(raw_birth_date), '%Y-%m-%d').date()
+            except ValueError:
+                date_of_birth = None
+
+        student = Student(
+            full_name=data.get('student_name_en') or data.get('student_name_bn') or 'Unnamed Student',
+            father_name=data.get('father_name_en') or data.get('father_name_bn') or '-',
+            mother_name=data.get('mother_name_en') or data.get('mother_name_bn') or '-',
+            registration_number=application.application_id,
+            gender=gender_map.get(data.get('gender'), 'Male'),
+            date_of_birth=date_of_birth,
+            blood_group=data.get('blood_group') or '',
+            current_class=class_map.get(assigned_class, class_map.get(application.admission_class, '6')),
+            class_roll=application.assigned_roll,
+            old_student_year=application.academic_year,
+            shift=data.get('shift') or 'Day',
+            mobile_num=data.get('guardian_mobile') or data.get('father_mobile') or data.get('mother_mobile') or '',
+            group=data.get('group') or None,
+            religion=religion_map.get(data.get('religion'), 'Islam'),
+            login_enabled=True,
+        )
+        if application.student_photo:
+            with application.student_photo.open('rb') as photo:
+                student.photo.save(application.student_photo.name.rsplit('/', 1)[-1], ContentFile(photo.read()), save=False)
+        student.save()
+        return student
 
 
 @admin.register(AdmissionApplySettings)
@@ -282,6 +368,7 @@ class AdmissionApplySettingsAdmin(admin.ModelAdmin):
         'fee_class_8',
         'fee_class_9',
         'fee_class_10',
+        'fee_charge_items',
         'documents_class_6',
         'documents_class_7',
         'documents_class_8',

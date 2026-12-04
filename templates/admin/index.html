@@ -1,5 +1,5 @@
 {% extends "admin/base_site.html" %}
-{% load i18n static %}
+{% load i18n static visitor_admin %}
 
 {% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static "admin/css/dashboard.css" %}">{% endblock %}
 {% block coltype %}colMS{% endblock %}
@@ -9,7 +9,59 @@
 
 {% block content %}
 <div id="content-main">
-    {% include "admin/app_list.html" with app_list=app_list show_changelinks=True %}
+    {% if visitor_dashboard %}
+    <section class="visitor-dashboard" aria-labelledby="visitor-dashboard-title">
+        <h1 id="visitor-dashboard-title">Visitor Security Dashboard</h1>
+        <p class="visitor-dashboard__note">
+            Counts include dynamic GET/POST requests; static, media, admin, and utility requests are excluded.
+            Each IP/day uses one aggregate record incremented per request. Historical records start at one
+            because earlier request totals were not stored.
+        </p>
+        <div class="visitor-dashboard__cards">
+            <div class="visitor-dashboard__card"><strong>{{ visitor_dashboard.total_visits }}</strong><span>Total Requests</span></div>
+            <div class="visitor-dashboard__card"><strong>{{ visitor_dashboard.unique_ips }}</strong><span>Unique IPs</span></div>
+            <div class="visitor-dashboard__card"><strong>{{ visitor_dashboard.today_visitors }}</strong><span>Today's Visitors</span></div>
+            <div class="visitor-dashboard__card"><strong>{{ visitor_dashboard.blocked_ips }}</strong><span>Blocked IPs</span></div>
+        </div>
+        <div class="visitor-dashboard__activity">
+            <h2>Recent IP Activity</h2>
+            <table>
+                <thead><tr><th>IP Address</th><th>Hits</th><th>Status</th></tr></thead>
+                <tbody>
+                    {% for visitor in visitor_dashboard.recent_activity %}
+                    <tr>
+                        <td>{{ visitor.ip_address }}</td>
+                        <td>{{ visitor.hits }}</td>
+                        <td>{% if visitor.is_blocked %}<span class="visitor-dashboard__blocked">Blocked</span>{% else %}<span class="visitor-dashboard__active">Active</span>{% endif %}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="3">No visitor records yet.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            <p class="visitor-dashboard__links">
+                <a href="{% url 'admin:main_app_dailyvisitor_changelist' %}">All visitor records</a>
+                &nbsp;|&nbsp;
+                <a href="{% url 'admin:main_app_blockedip_changelist' %}">Manage blocked IPs</a>
+            </p>
+        </div>
+    </section>
+    <style>
+        .visitor-dashboard { margin: 0 0 24px; }
+        .visitor-dashboard h1 { margin-bottom: 6px; }
+        .visitor-dashboard__note { color: var(--body-quiet-color, #666); }
+        .visitor-dashboard__cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 18px 0; }
+        .visitor-dashboard__card { display: flex; flex-direction: column; gap: 5px; padding: 16px; border: 1px solid var(--hairline-color, #ddd); border-radius: 6px; background: var(--body-bg, #fff); }
+        .visitor-dashboard__card strong { font-size: 1.7rem; }
+        .visitor-dashboard__activity { margin-bottom: 24px; }
+        .visitor-dashboard__activity table { width: 100%; }
+        .visitor-dashboard__blocked { color: #ba2121; font-weight: 700; }
+        .visitor-dashboard__active { color: #16803c; font-weight: 700; }
+        .visitor-dashboard__links { margin-top: 12px; }
+        @media (max-width: 767px) { .visitor-dashboard__cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    </style>
+    {% endif %}
+    {% include "admin/app_list.html" with app_list=app_list|visitor_admin_model_order show_changelinks=True %}
 </div>
 {% endblock %}
 

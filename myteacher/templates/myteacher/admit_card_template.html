@@ -134,7 +134,7 @@
                     <div><b>Roll No:</b> {{ s.class_roll }}</div>
                     <div><b>Religion:</b> {{ s.religion|default:"N/A" }}</div>
                     <div><b>Class:</b> {{ s.current_class|default:"N/A" }}</div>
-                    <div><b>Group:</b> {{ s.group|default:"General" }}</div>
+                    <div><b>Group:</b> {{ s.get_group_display|default:"General" }}</div>
                 </div>
 
                 <div class="timetable-title">Examination Time Table</div>

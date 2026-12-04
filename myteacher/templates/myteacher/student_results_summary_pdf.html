@@ -1,0 +1,200 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <style>
+        @font-face {
+            font-family: 'Kalpurush';
+            src: url('{% static "fonts/Kalpurush-v0.258.ttf" %}') format('truetype');
+            font-display: block;
+        }
+        @page { size: A4 landscape; margin: 8mm 8mm 18mm; }
+        * { box-sizing: border-box; }
+        html, body { margin: 0; padding: 0; color: #17231d; background: #fff; }
+        body {
+            font-family: 'Kalpurush', 'Times New Roman', serif;
+            font-size: 8.5pt;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+        .report-watermark {
+            position: fixed;
+            z-index: 0;
+            inset: 0;
+            width: 95mm;
+            height: 95mm;
+            margin: auto;
+            background: url('{% static "images/logo.png" %}') center / contain no-repeat;
+            opacity: .045;
+            pointer-events: none;
+        }
+        .report-header {
+            display: grid;
+            grid-template-columns: 17mm 1fr 48mm;
+            align-items: center;
+            min-height: 19mm;
+            gap: 4mm;
+            padding: 1mm 2mm 2mm;
+            background: #fff;
+        }
+        .report-logo {
+            width: 17mm;
+            height: 17mm;
+            flex: 0 0 17mm;
+            object-fit: contain;
+        }
+        .school-name { width: 100%; text-align: center; line-height: 1.15; white-space: normal; }
+        .school-name strong { display: block; color: #124734; font-size: 13pt; }
+        .school-name span { display: block; margin-top: .4mm; font-size: 7.5pt; }
+        .school-contact { display: block; color: #46564d; font-size: 7pt; }
+        .report-meta { min-width: 48mm; text-align: right; line-height: 1.35; }
+        .report-title { font-size: 9pt; font-weight: 700; color: #124734; }
+        .class-section + .class-section { break-before: page; page-break-before: always; }
+        .result-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 8pt; }
+        .result-table thead { display: table-header-group; }
+        .result-table th, .result-table td { border: .7px solid #52675d; padding: .6mm .8mm; vertical-align: middle; overflow-wrap: anywhere; }
+        .result-table thead th { background: #124734; color: #fff; text-align: center; font-weight: 700; }
+        .result-table thead th.letterhead-cell { padding: 0; border: 0; border-bottom: 1.2px solid #124734; background: #fff; color: #17231d; }
+        .result-table tbody tr { break-inside: avoid; page-break-inside: avoid; }
+        .result-table .class-heading th { padding: .8mm 1.5mm; background: #e8efea; color: #124734; text-align: left; font-size: 8.5pt; }
+        .result-table .student-row:nth-child(even) td { background: #f6f9f7; }
+        .result-table .photo-cell { width: 15mm; text-align: center; }
+        .student-photo { width: 9mm; height: 12mm; object-fit: cover; }
+        .no-photo { color: #69766f; font-size: 7.5pt; }
+        .details strong { display: block; font-size: 8.2pt; }
+        .details small { display: block; margin-top: .3mm; color: #46564d; line-height: 1.15; font-size: 7.2pt; }
+        .numeric { text-align: center; white-space: nowrap; }
+        .grade { text-align: center; font-weight: 700; color: #124734; }
+        .headmaster-signature {
+            width: 48mm;
+            margin: 7mm 8mm 3mm auto;
+            text-align: center;
+            break-inside: avoid;
+            page-break-inside: avoid;
+        }
+        .headmaster-signature .sign-line {
+            display: block;
+            border-top: .8px solid #17231d;
+            padding-top: 1.2mm;
+            font-size: 9pt;
+            font-weight: 700;
+        }
+        .report-footer {
+            position: fixed;
+            z-index: 2;
+            right: 0;
+            bottom: 0;
+            left: 0;
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            align-items: center;
+            padding-top: 1.5mm;
+            border-top: .7px solid #124734;
+            color: #46564d;
+            font-size: 8pt;
+        }
+        .report-footer .developer { text-align: center; }
+        .report-footer .school-name-footer { text-align: right; }
+        .report-footer a { color: #0b5cad; text-decoration: none; }
+        main { position: relative; z-index: 1; }
+    </style>
+</head>
+<body>
+    <div class="report-watermark" aria-hidden="true"></div>
+    <main>
+        {% for group in result_groups %}
+        <section class="class-section">
+        <table class="result-table">
+            <colgroup>
+                <col style="width: 12mm">
+                <col style="width: 15mm">
+                <col style="width: 14mm">
+                <col style="width: 76mm">
+                <col style="width: 14mm">
+                <col style="width: 28mm">
+                <col style="width: 22mm">
+                <col style="width: 18mm">
+                <col style="width: 18mm">
+                <col style="width: 24mm">
+            </colgroup>
+            <thead>
+                <tr>
+                    <th class="letterhead-cell" colspan="10">
+                        <div class="report-header">
+                            <img class="report-logo" src="{% static 'images/logo.png' %}" alt="">
+                            <div class="school-name">
+                                <strong>খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়</strong>
+                                <span>Khondakar Naser Uddin Secondary School</span>
+                                <span class="school-contact">
+                                    বয়রা, খুলনা, বাংলাদেশ
+                                    {% if school_info.phone_main and school_info.phone_main != "+৮৮০" %} · {{ school_info.phone_main }}{% endif %}
+                                    {% if school_info.email and school_info.email != "info@example.com" %} · {{ school_info.email }}{% endif %}
+                                </span>
+                            </div>
+                            <div class="report-meta">
+                                <div class="report-title">Student Result Summary</div>
+                                <div>{{ selected_exam }} · {{ selected_year }}</div>
+                                <div>School code: {{ school_info.school_code|default:"KNS-001" }}</div>
+                            </div>
+                        </div>
+                    </th>
+                </tr>
+                <tr>
+                    <th>SL</th>
+                    <th>Photo</th>
+                    <th>Roll</th>
+                    <th>Student details</th>
+                    <th>Class</th>
+                    <th>Total</th>
+                    <th>Percent</th>
+                    <th>GPA</th>
+                    <th>Grade</th>
+                    <th>Position</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr class="class-heading">
+                    <th colspan="10">Class {{ group.class_level }} · {{ group.results|length }} students</th>
+                </tr>
+                {% for result in group.results %}
+                <tr class="student-row">
+                    <td class="numeric">{{ forloop.counter }}</td>
+                    <td class="photo-cell">
+                        {% if result.photo_available %}
+                            <img class="student-photo" src="{{ result.student.photo.url }}" alt="Student photo">
+                        {% else %}
+                            <span class="no-photo">No photo</span>
+                        {% endif %}
+                    </td>
+                    <td class="numeric">{{ result.student.class_roll }}</td>
+                    <td class="details">
+                        <strong>{{ result.student.full_name }}</strong>
+                        <small>ID: {{ result.student.student_id }} · Father: {{ result.student.father_name }} · Mother: {{ result.student.mother_name }} · Religion: {{ result.student.religion|default:"N/A" }} · Group: {{ result.student.get_group_display|default:"N/A" }}</small>
+                    </td>
+                    <td class="numeric">{{ result.student.current_class }}</td>
+                    <td class="numeric">{{ result.total_marks|floatformat:0 }} / {{ result.total_possible_marks|floatformat:0 }}</td>
+                    <td class="numeric">{{ result.percentage|floatformat:2 }}%</td>
+                    <td class="numeric">{{ result.overall_gpa }}</td>
+                    <td class="grade">{{ result.overall_grade }}</td>
+                    <td class="numeric">{{ result.position_display|default:"-" }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% if forloop.last %}
+        <div class="headmaster-signature">
+            <span class="sign-line">Headmaster</span>
+        </div>
+        {% endif %}
+        </section>
+        {% endfor %}
+    </main>
+
+    <footer class="report-footer">
+        <span>School website: <a href="https://knuhighschool.pythonanywhere.com/">https://knuhighschool.pythonanywhere.com/</a></span>
+        <span class="developer">Developed by Md. Imtiaz Sarder</span>
+        <span class="school-name-footer">{{ school_info.school_name_english|default:"Khondakar Naser Uddin Secondary School" }}</span>
+    </footer>
+</body>
+</html>

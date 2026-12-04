@@ -329,7 +329,7 @@
                         <div class="col-sm-6">
                             <div class="bg-muted-soft rounded-4 p-3 h-100">
                                 <small class="text-uppercase text-secondary fw-bold d-block english-text" style="font-size: 0.72rem; letter-spacing: 0.05em;">Group</small>
-                                <div class="fw-semibold fs-5 text-dark text-truncate mt-1 english-text">{{ student.group|default:'General' }}</div>
+                                <div class="fw-semibold fs-5 text-dark text-truncate mt-1 english-text">{{ student.get_group_display|default:'General' }}</div>
                             </div>
                         </div>
                         <div class="col-sm-6">

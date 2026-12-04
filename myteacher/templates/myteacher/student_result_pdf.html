@@ -204,7 +204,7 @@
             </tr>
             <tr>
                 <td class="label">Father</td><td class="value">{{ result_data.student.father_name }}</td>
-                <td class="label">Group</td><td class="value">{{ result_data.student.group|default:'N/A' }}</td>
+                <td class="label">Group</td><td class="value">{{ result_data.student.get_group_display|default:'N/A' }}</td>
             </tr>
             <tr>
                 <td class="label">Mother</td><td class="value">{{ result_data.student.mother_name }}</td>
