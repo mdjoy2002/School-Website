@@ -69,4 +69,7 @@ def form_submission_allowed(request, form_type, limit=5, window=timedelta(minute
 
 
 def is_spam_honeypot_filled(request):
-    return bool(request.POST.get('website', '').strip())
+    return any(
+        request.POST.get(field_name, '').strip()
+        for field_name in ('form_reference', 'website')
+    )

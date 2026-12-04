@@ -191,8 +191,8 @@ textarea.form-control{min-height:auto}
   <form method="post" enctype="multipart/form-data" id="admissionForm">
     {% csrf_token %}
     <div aria-hidden="true" style="position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden">
-      <label for="admission-website">Leave this field empty</label>
-      <input id="admission-website" type="text" name="website" tabindex="-1" autocomplete="off">
+      <label for="admission-reference">Leave this field empty</label>
+      <input id="admission-reference" type="text" name="form_reference" tabindex="-1" autocomplete="new-password" readonly aria-hidden="true">
     </div>
 
     <!-- ১. ভর্তির শ্রেণি -->

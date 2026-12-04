@@ -310,6 +310,17 @@ class VisitorTrackingTests(TestCase):
 
 
 class PublicFormProtectionTests(TestCase):
+    def test_public_forms_use_honeypot_field_that_avoids_website_autofill(self):
+        AdmissionApplySettings.objects.create(is_active=True, in_school_enabled=True)
+
+        admission_response = self.client.get(reverse('admission_application_form'))
+        contact_response = self.client.get(reverse('contact'))
+
+        for response in (admission_response, contact_response):
+            self.assertContains(response, 'name="form_reference"')
+            self.assertNotContains(response, 'name="website"')
+            self.assertContains(response, 'autocomplete="new-password" readonly')
+
     def test_contact_honeypot_submission_is_rejected(self):
         response = self.client.post(
             reverse('contact'),
@@ -318,7 +329,7 @@ class PublicFormProtectionTests(TestCase):
                 'phone': '01234567890',
                 'subject': 'Spam',
                 'message': 'Automated message',
-                'website': 'https://spam.example',
+                'form_reference': 'https://spam.example',
             },
             REMOTE_ADDR='192.0.2.30',
         )
@@ -395,13 +406,15 @@ class AdmissionApplicationTests(TestCase):
             in_school_enabled=True,
         )
 
-        response = self.client.post(
-            reverse('admission_application_form'),
-            {'website': 'https://spam.example'},
-            REMOTE_ADDR='192.0.2.32',
-        )
+        for field_name in ('form_reference', 'website'):
+            with self.subTest(field_name=field_name):
+                response = self.client.post(
+                    reverse('admission_application_form'),
+                    {field_name: 'https://spam.example'},
+                    REMOTE_ADDR='192.0.2.32',
+                )
+                self.assertEqual(response.status_code, 400)
 
-        self.assertEqual(response.status_code, 400)
         self.assertFalse(AdmissionApplication.objects.exists())
 
     def test_admission_form_submission_rate_limit(self):
