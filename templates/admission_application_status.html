@@ -224,12 +224,12 @@
         <header class="hero">
             <div class="hero-icon" aria-hidden="true">✓</div>
             <h1>আবেদনের বর্তমান অবস্থা</h1>
-            <p class="mb-0">আপনার Application ID এবং আবেদনে দেওয়া ইমেইল দিয়ে আবেদন ও পেমেন্টের সর্বশেষ তথ্য দেখুন।</p>
+            <p class="mb-0">Application ID, ইমেইল অথবা অভিভাবকের মোবাইল নম্বর দিয়ে আবেদন ও পেমেন্টের সর্বশেষ তথ্য দেখুন।</p>
         </header>
 
         <section class="panel" aria-labelledby="lookup-title">
             <h2 id="lookup-title">আবেদন খুঁজুন</h2>
-            <p class="text-secondary mb-4">ইমেইলে পাওয়া Application ID ব্যবহার করুন। আপনার তথ্য শুধু ID ও ইমেইল—দুটো মিললেই দেখানো হবে।</p>
+            <p class="text-secondary mb-4">Application ID, ইমেইল বা অভিভাবকের মোবাইল নম্বর—যেকোনো একটি দিয়ে খুঁজুন।</p>
             <form method="post" class="row g-3">
                 {% csrf_token %}
                 <div class="col-12">
@@ -248,7 +248,7 @@
             {% if searched and not application %}
                 <div class="not-found" role="alert">
                     <strong>আবেদন পাওয়া যায়নি।</strong><br>
-                    Application ID ও ইমেইল ঠিকভাবে লিখেছেন কি না যাচাই করে আবার চেষ্টা করুন।
+                    Application ID, ইমেইল বা মোবাইল নম্বর ঠিকভাবে লিখেছেন কি না যাচাই করে আবার চেষ্টা করুন।
                 </div>
             {% endif %}
 

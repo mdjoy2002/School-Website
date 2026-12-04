@@ -6,6 +6,7 @@ from io import BytesIO
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
+from django.conf import settings
 from django.core.cache import cache
 from django.core import mail
 from django.db import connection
@@ -34,6 +35,7 @@ from main_app.models import (
     VisitorProfile,
 )
 from main_app.security import get_client_ip
+from main_app.templatetags.visitor_admin import visitor_admin_model_order
 from myteacher.models import Teacher as PortalTeacher
 from students.models import Student
 from django.utils import timezone
@@ -274,6 +276,32 @@ class VisitorTrackingTests(TestCase):
         )
         self.assertNotIn('model-visitorprofile', content)
 
+    def test_admission_admin_models_are_adjacent_in_main_app_menu(self):
+        app_list = [{
+            'app_label': 'main_app',
+            'models': [
+                {'object_name': 'AdmissionApplySettings', 'name': 'Admission apply'},
+                {'object_name': 'ContactMessage', 'name': 'Contact messages'},
+                {'object_name': 'AdmissionApplication', 'name': 'ভর্তি আবেদনসমূহ'},
+                {'object_name': 'BlockedIP', 'name': 'Blocked IPs'},
+                {'object_name': 'DailyVisitor', 'name': 'Daily visitors'},
+            ],
+        }]
+
+        ordered_models = visitor_admin_model_order(app_list)[0]['models']
+        ordered_names = [model['object_name'] for model in ordered_models]
+
+        self.assertEqual(
+            ordered_names,
+            [
+                'DailyVisitor',
+                'BlockedIP',
+                'AdmissionApplication',
+                'AdmissionApplySettings',
+                'ContactMessage',
+            ],
+        )
+
     def test_blocked_ip_is_denied_public_access_but_can_reach_admin_login(self):
         BlockedIP.objects.create(ip_address='192.0.2.12')
 
@@ -384,6 +412,20 @@ class CompressionTests(SimpleTestCase):
 
 
 class AdmissionApplicationTests(TestCase):
+    def test_application_email_field_is_optional(self):
+        AdmissionApplySettings.objects.create(is_active=True, in_school_enabled=True)
+
+        response = self.client.get(reverse('admission_application_form'))
+        email_input = re.search(
+            r'<input[^>]*name="email"[^>]*>',
+            response.content.decode(),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'আবেদনকারীর ইমেইল (ঐচ্ছিক)')
+        self.assertIsNotNone(email_input)
+        self.assertNotRegex(email_input.group(0), r'\brequired\b')
+
     def test_application_print_page_renders_without_an_application_session(self):
         response = self.client.get(reverse('admission_application_print'))
 
@@ -678,7 +720,7 @@ class AdmissionApplicationTests(TestCase):
                         'guardian_relation': 'Father',
                         'parent_nid': '1234567890123',
                         'emergency_contact': '01714939124',
-                        'email': f'applicant{index}@example.com',
+                        'email': f'applicant{index}@example.com' if index == 0 else '',
                         'guardian_mobile': '01714939122',
                         'admission_class': 'ষষ্ঠ',
                         'academic_year': '2027',
@@ -706,6 +748,11 @@ class AdmissionApplicationTests(TestCase):
                 [application.class_roll_number for application in applications],
                 [1, 2],
             )
+            self.assertEqual(
+                [application.email for application in applications],
+                ['applicant0@example.com', ''],
+            )
+            self.assertEqual(len(mail.outbox), 1)
             sequence = AdmissionSequence.objects.get(admission_class='ষষ্ঠ', academic_year=2027)
             self.assertEqual(sequence.next_application_number, 3)
             self.assertEqual(sequence.next_roll_number, 3)
@@ -791,7 +838,7 @@ class AdmissionApplicationTests(TestCase):
             self.assertIsNone(application.assigned_roll)
             self.assertEqual(len(mail.outbox), 1)
             self.assertEqual(mail.outbox[0].to, ['applicant@example.com'])
-            self.assertEqual(mail.outbox[0].from_email, 'imtiazsarderjoy@gmail.com')
+            self.assertEqual(mail.outbox[0].from_email, settings.DEFAULT_FROM_EMAIL)
             self.assertIn(application.application_id, mail.outbox[0].body)
             self.assertEqual(application.application_data['payment_reference'], 'TXN-123456')
             self.assertEqual(application.application_data['father_name_bn'], 'আব্দুল করিম')

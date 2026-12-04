@@ -8,9 +8,11 @@ def visitor_admin_model_order(app_list):
     if not isinstance(app_list, (list, tuple)):
         return app_list
 
-    security_model_order = {
+    main_app_model_order = {
         'dailyvisitor': 0,
         'blockedip': 1,
+        'admissionapplication': 2,
+        'admissionapplysettings': 3,
     }
     ordered_apps = []
     for app in app_list:
@@ -19,7 +21,7 @@ def visitor_admin_model_order(app_list):
             app['models'] = sorted(
                 app.get('models', []),
                 key=lambda model: (
-                    security_model_order.get(model.get('object_name', '').lower(), 2),
+                    main_app_model_order.get(model.get('object_name', '').lower(), 4),
                     model.get('name', '').casefold(),
                 ),
             )

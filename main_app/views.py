@@ -242,11 +242,12 @@ def admission_application_form(request):
             academic_year = int(raw_year)
         except ValueError:
             academic_year = None
-        try:
-            validate_email(form_data['email'])
-        except ValidationError:
-            messages.error(request, 'একটি সঠিক ইমেইল ঠিকানা দিন।')
-            return render_form(request.POST)
+        if form_data['email']:
+            try:
+                validate_email(form_data['email'])
+            except ValidationError:
+                messages.error(request, 'একটি সঠিক ইমেইল ঠিকানা দিন।')
+                return render_form(request.POST)
         if (
             form_data['admission_class'] not in dict(AdmissionApplication.ADMISSION_CLASS_CHOICES)
             or not academic_year
@@ -367,30 +368,36 @@ def admission_application_form(request):
         generate_admission_pdf(application)
         request.session['admission_application_id'] = application.pk
         status_url = request.build_absolute_uri(reverse('admission_status_lookup'))
-        email_body = (
-            f"আপনার ভর্তি আবেদন গ্রহণ করা হয়েছে।\n"
-            f"Application ID: {application.application_id}\n"
-            f"শ্রেণিভিত্তিক রোল: {class_roll:02d}\n"
-            f"আবেদনের অবস্থা: অপেক্ষমাণ\n"
-            f"আবেদনের অবস্থা দেখতে: {status_url}\n"
-        )
-        try:
-            send_mail(
-                subject=f'ভর্তি আবেদন গ্রহণ — {application.application_id}',
-                message=email_body,
-                from_email=settings.DEFAULT_FROM_EMAIL,
-                recipient_list=[application.email],
-                fail_silently=False,
+        if application.email:
+            email_body = (
+                f"আপনার ভর্তি আবেদন গ্রহণ করা হয়েছে।\n"
+                f"Application ID: {application.application_id}\n"
+                f"শ্রেণিভিত্তিক রোল: {class_roll:02d}\n"
+                f"আবেদনের অবস্থা: অপেক্ষমাণ\n"
+                f"আবেদনের অবস্থা দেখতে: {status_url}\n"
             )
+            try:
+                send_mail(
+                    subject=f'ভর্তি আবেদন গ্রহণ — {application.application_id}',
+                    message=email_body,
+                    from_email=settings.DEFAULT_FROM_EMAIL,
+                    recipient_list=[application.email],
+                    fail_silently=False,
+                )
+                messages.success(
+                    request,
+                    f'আবেদন জমা হয়েছে। আপনার Application ID: {application.application_id}। নিশ্চিতকরণ ইমেইল পাঠানো হয়েছে।',
+                )
+            except (smtplib.SMTPException, OSError, RuntimeError):
+                logger.exception('Admission confirmation email could not be sent for %s', application.application_id)
+                messages.warning(
+                    request,
+                    f'আবেদন জমা হয়েছে। আপনার Application ID: {application.application_id}। ইমেইল পাঠানো যায়নি; এই ID সংরক্ষণ করুন।',
+                )
+        else:
             messages.success(
                 request,
-                f'আবেদন জমা হয়েছে। আপনার Application ID: {application.application_id}। নিশ্চিতকরণ ইমেইল পাঠানো হয়েছে।',
-            )
-        except (smtplib.SMTPException, OSError, RuntimeError):
-            logger.exception('Admission confirmation email could not be sent for %s', application.application_id)
-            messages.warning(
-                request,
-                f'আবেদন জমা হয়েছে। আপনার Application ID: {application.application_id}। ইমেইল পাঠানো যায়নি; এই ID সংরক্ষণ করুন।',
+                f'আবেদন জমা হয়েছে। আপনার Application ID: {application.application_id}। আবেদন-অবস্থা দেখতে এই ID বা অভিভাবকের মোবাইল নম্বর ব্যবহার করুন।',
             )
         return redirect('admission_application_print')
 

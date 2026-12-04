@@ -204,7 +204,7 @@ EMAIL_HOST_PASSWORD = os.environ.get(
     os.environ.get('GMAIL_APP_PASSWORD', ''),
 )
 EMAIL_TIMEOUT = int(os.environ.get('EMAIL_TIMEOUT', '15'))
-DEFAULT_FROM_EMAIL = 'imtiazsarderjoy@gmail.com'
+DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', EMAIL_HOST_USER)
 
 SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = 'DENY'
