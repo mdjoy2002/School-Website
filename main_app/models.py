@@ -321,7 +321,7 @@ class AdmissionApplication(models.Model):
         ('REJECTED', 'Rejected'),
     ]
     PAYMENT_STATUS_CHOICES = [
-        ('PENDING', 'অপেক্ষমাণ'),
+        ('PENDING', 'Pending'),
         ('PAID', 'পরিশোধিত'),
         ('UNPAID', 'বকেয়া'),
         ('WAIVED', 'মওকুফ'),
