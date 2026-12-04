@@ -799,8 +799,9 @@ class AdmissionApplicationTests(TestCase):
                     r'\s*0\s+0\s+595\.2756\s+841\.8898\s*',
                 )
             print_view = self.client.get(reverse('admission_application_print'))
-            self.assertContains(print_view, reverse('admission_application_download_pdf'))
             self.assertContains(print_view, reverse('admission_application_student_photo'))
+            self.assertContains(print_view, 'onclick="window.print()"')
+            self.assertContains(print_view, 'প্রিন্ট / PDF হিসেবে সংরক্ষণ')
             self.assertContains(print_view, 'পিতা (বাংলা)')
             self.assertContains(print_view, 'ABDUL KARIM')
             self.assertContains(print_view, 'রহিমা খাতুন')
@@ -826,12 +827,10 @@ class AdmissionApplicationTests(TestCase):
             legacy_print_view = self.client.get(reverse('admission_application_print'))
             self.assertContains(legacy_print_view, 'অন্তর্ভুক্ত চার্জ')
             self.assertContains(legacy_print_view, 'অনলাইন পেমেন্ট চার্জ')
-            public_pdf = self.client.get(reverse('admission_application_download_pdf'))
-            self.assertEqual(public_pdf.status_code, 200)
-            self.assertIn('test-student-class-6-2027.pdf', public_pdf['Content-Disposition'])
-            public_pdf_content = b''.join(public_pdf.streaming_content)
-            public_pdf.close()
-            self.assertEqual(len(re.findall(rb'/Type\s*/Page\b', public_pdf_content)), 2)
+            printable_application = self.client.get(reverse('admission_application_download_pdf'))
+            self.assertEqual(printable_application.status_code, 200)
+            self.assertEqual(printable_application['Content-Type'], 'text/html; charset=utf-8')
+            self.assertContains(printable_application, 'প্রিন্ট / PDF হিসেবে সংরক্ষণ')
             self.assertEqual(Client().get(reverse('admission_application_download_pdf')).status_code, 404)
 
             self.client.force_login(user)
@@ -938,27 +937,23 @@ class AdmissionApplicationTests(TestCase):
             self.assertContains(status_response, 'result-grid')
             self.assertContains(status_response, 'আবেদনের বর্তমান অবস্থা')
             self.assertContains(status_response, reverse('admission_status_pdf'))
+            self.assertContains(status_response, 'Save as PDF')
             mobile_status_response = self.client.post(
                 reverse('admission_status_lookup'),
                 {'search_value': '01714939122'},
             )
             self.assertContains(mobile_status_response, application.application_id)
-            status_pdf = self.client.get(reverse('admission_status_pdf'))
-            status_pdf_bytes = b''.join(status_pdf.streaming_content)
-            status_pdf.close()
-            self.assertEqual(status_pdf.status_code, 200)
-            self.assertEqual(status_pdf['Content-Type'], 'application/pdf')
-            self.assertIn('inline', status_pdf['Content-Disposition'])
-            self.assertTrue(status_pdf_bytes.startswith(b'%PDF-'))
-            self.assertNotEqual(status_pdf_bytes, regenerated_pdf)
-            self.assertEqual(len(re.findall(rb'/Type\s*/Page\b', status_pdf_bytes)), 2)
+            printable_status = self.client.get(reverse('admission_status_pdf'))
+            self.assertEqual(printable_status.status_code, 200)
+            self.assertEqual(printable_status['Content-Type'], 'text/html; charset=utf-8')
+            self.assertContains(printable_status, 'প্রিন্ট / PDF হিসেবে সংরক্ষণ')
+            self.assertContains(printable_status, application.application_id)
             status_pdf_download = self.client.get(
                 reverse('admission_status_pdf'),
                 {'download': '1'},
             )
-            self.assertIn('attachment', status_pdf_download['Content-Disposition'])
-            self.assertIn('test-student-class-6-2027.pdf', status_pdf_download['Content-Disposition'])
-            status_pdf_download.close()
+            self.assertEqual(status_pdf_download['Content-Type'], 'text/html; charset=utf-8')
+            self.assertContains(status_pdf_download, 'প্রিন্ট / PDF হিসেবে সংরক্ষণ')
             private_status_response = self.client.post(
                 reverse('admission_status_lookup'),
                 {'application_id': application.application_id, 'email': 'wrong@example.com'},

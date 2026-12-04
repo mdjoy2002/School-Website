@@ -26,13 +26,13 @@
         {% if can_download %}
         <a class="btn btn-gradient-primary rc-pill-btn"
            href="{% url 'myteacher:student_results_summary_pdf' %}?class_level={{ selected_class|urlencode }}&exam_type={{ selected_exam|urlencode }}&exam_year={{ selected_year|urlencode }}">
-            <i class="fas fa-file-pdf me-1" aria-hidden="true"></i>এই ক্লাসের ফলাফল সারাংশ PDF
+            <i class="fas fa-print me-1" aria-hidden="true"></i>এই ক্লাসের সারাংশ প্রিন্ট / PDF
         </a>
         {% endif %}
         {% if is_head_teacher %}
         <a class="btn btn-gradient-info rc-pill-btn"
            href="{% url 'myteacher:student_results_summary_pdf' %}?scope=all&exam_type={{ selected_exam|urlencode }}&exam_year={{ selected_year|urlencode }}">
-            <i class="fas fa-layer-group me-1" aria-hidden="true"></i>সব ক্লাসের ফলাফল সারাংশ PDF
+            <i class="fas fa-layer-group me-1" aria-hidden="true"></i>সব ক্লাসের সারাংশ প্রিন্ট / PDF
         </a>
         {% endif %}
     </div>
@@ -204,11 +204,11 @@
                     <div class="rc-actions">
                         {% if can_download %}
                         <a href="{% url 'myteacher:student_result_pdf' result_data.student.id %}?exam_type={{ selected_exam }}&exam_year={{ selected_year }}" class="btn btn-gradient-danger rc-pill-btn">
-                            <i class="fas fa-file-pdf me-1"></i> PDF ডাউনলোড
+                            <i class="fas fa-print me-1"></i> প্রিন্ট / PDF হিসেবে সংরক্ষণ
                         </a>
                         {% else %}
                         <button class="btn rc-btn-disabled rc-pill-btn" disabled title="অনুমতি নেই">
-                            <i class="fas fa-file-pdf me-1"></i> PDF
+                            <i class="fas fa-print me-1"></i> প্রিন্ট / PDF
                         </button>
                         {% endif %}
                         <button id="printResultButton" class="btn btn-gradient-info rc-pill-btn" onclick="printSelectedResultCards()">
@@ -821,7 +821,7 @@ document.addEventListener('DOMContentLoaded', updatePrintSelectionState);
             <a href="tel:01736712955"><i class="fas fa-phone-alt me-2" aria-hidden="true"></i>01736712955</a>
             <a href="mailto:mdimtiazsarderjoy@gmail.com"><i class="fas fa-envelope me-2" aria-hidden="true"></i>mdimtiazsarderjoy@gmail.com</a>
         </div>
-        <p class="rc-footer-note"><i class="fas fa-circle-info" aria-hidden="true"></i>শিক্ষার্থীর কার্ড যাচাই, ফলাফল প্রকাশ এবং প্রিন্ট/PDF ডাউনলোডের জন্য এই পোর্টাল ব্যবহার করুন। ফলাফল প্রকাশের পর QR link শিক্ষার্থীদের web preview-তে নিয়ে যাবে।</p>
+        <p class="rc-footer-note"><i class="fas fa-circle-info" aria-hidden="true"></i>শিক্ষার্থীর কার্ড যাচাই, ফলাফল প্রকাশ এবং প্রিন্ট/PDF হিসেবে সংরক্ষণের জন্য এই পোর্টাল ব্যবহার করুন। ফলাফল প্রকাশের পর QR link শিক্ষার্থীদের web preview-তে নিয়ে যাবে।</p>
     </div>
     <div class="rc-footer-bar">
         <span>ফলাফল কার্ড ম্যানেজমেন্ট &nbsp;|&nbsp; &copy; {% now "Y" %} Khondoker Naser Uddin High School</span>

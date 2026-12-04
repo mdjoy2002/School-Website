@@ -97,10 +97,26 @@
         .report-footer .developer { text-align: center; }
         .report-footer .school-name-footer { text-align: right; }
         .report-footer a { color: #0b5cad; text-decoration: none; }
+        .print-toolbar { padding: 12px; text-align: center; }
+        .print-toolbar button {
+            padding: 9px 16px;
+            border: 0;
+            border-radius: 6px;
+            color: #fff;
+            background: #124734;
+            font: inherit;
+            cursor: pointer;
+        }
         main { position: relative; z-index: 1; }
+        @media print {
+            .print-toolbar { display: none !important; }
+        }
     </style>
 </head>
 <body>
+    <div class="print-toolbar no-print">
+        <button type="button" onclick="window.print()">প্রিন্ট / PDF হিসেবে সংরক্ষণ</button>
+    </div>
     <div class="report-watermark" aria-hidden="true"></div>
     <main>
         {% for group in result_groups %}

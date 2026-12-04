@@ -7,7 +7,6 @@ from django.core.signing import BadSignature, SignatureExpired, TimestampSigner
 from django.contrib import messages
 from django.shortcuts import render, redirect, get_object_or_404
 from .models import Student, TeacherSubjectAssignment, Mark, Subject, ExamRoutine, TeacherClassAssignment, Teacher, Testimonial
-from .result_card_pdf import render_result_card_pdf, render_result_summary_pdf
 from students.models import StudentAdmitCard, StudentResultPublication
 from sms_management.access import user_can_access_sms
 from django.http import Http404, HttpResponse, HttpResponseBadRequest, HttpResponseForbidden
@@ -2152,10 +2151,7 @@ def student_results_pdf_view(request, student_id):
         'selected_year': selected_year,
     }
     html = get_template('myteacher/result_card_print_pdf.html').render(context)
-    pdf = render_result_card_pdf(html, student)
-    response = HttpResponse(pdf, content_type='application/pdf')
-    response['Content-Disposition'] = f'attachment; filename="result_{student.student_id}_{selected_exam}.pdf"'
-    return response
+    return HttpResponse(html, content_type='text/html; charset=utf-8')
 
 
 @login_required
@@ -2197,7 +2193,6 @@ def student_results_summary_pdf_view(request):
         class_levels = [selected_class]
 
     result_groups = []
-    students_for_pdf = []
     for class_level in class_levels:
         student_ids = marks.filter(
             student__current_class=class_level,
@@ -2212,7 +2207,6 @@ def student_results_summary_pdf_view(request):
                 student.photo and student.photo.storage.exists(student.photo.name)
             )
             results.append(result)
-            students_for_pdf.append(student)
         results.sort(key=lambda result: (
             result['position'] if result['position'] else 999999,
             result['student'].class_roll,
@@ -2232,13 +2226,7 @@ def student_results_summary_pdf_view(request):
         'school_info': SchoolInfo.objects.first(),
     }
     html = get_template('myteacher/student_results_summary_pdf.html').render(context)
-    pdf = render_result_summary_pdf(html, students_for_pdf)
-    report_scope = 'all-classes' if scope == 'all' else f'class-{selected_class}'
-    response = HttpResponse(pdf, content_type='application/pdf')
-    response['Content-Disposition'] = (
-        f'attachment; filename="result-summary-{report_scope}-{exam_year}.pdf"'
-    )
-    return response
+    return HttpResponse(html, content_type='text/html; charset=utf-8')
 
 
 @login_required

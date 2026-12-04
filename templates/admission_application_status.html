@@ -164,7 +164,6 @@
         .status-default { color: #475569; background: #edf1f5; }
         .note { padding: 16px 20px; color: #45556b; border-top: 1px solid #edf1f5; background: #f8fafc; overflow-wrap: anywhere; }
         .pdf-panel { padding: 16px; border-top: 1px solid #edf1f5; background: #f7f9fc; }
-        .pdf-frame { display: block; width: 100%; height: min(78vh, 900px); min-height: 420px; border: 1px solid #dce5ef; border-radius: 12px; background: white; }
         .not-found { margin-top: 22px; padding: 16px 18px; border: 1px solid #f2d899; border-radius: 13px; background: #fff8e7; }
         .footer-note { color: var(--muted); font-size: .95rem; }
         .site-footer {
@@ -198,7 +197,6 @@
             .result-grid { grid-template-columns: minmax(0, 1fr); gap: 9px; padding: 14px; }
             .result-head { padding: 18px; }
             .pdf-panel { padding: 12px; }
-            .pdf-frame { height: 68vh; min-height: 360px; }
             .actions { display: grid; grid-template-columns: 1fr; }
             .actions .btn { width: 100%; margin: 0 !important; }
             .footer-inner { width: min(100% - 24px, 1100px); flex-direction: column; align-items: flex-start; gap: 12px; }
@@ -314,18 +312,14 @@
                     <div class="pdf-panel">
                         <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3 mb-3">
                             <div>
-                                <h3 class="h5 mb-1">আবেদন ফরমের PDF</h3>
-                                <p class="text-secondary mb-0">নিচে ফরমটি দেখুন অথবা ডাউনলোড করে রাখুন।</p>
+                                <h3 class="h5 mb-1">আবেদন ফরম প্রিন্ট / PDF</h3>
+                                <p class="text-secondary mb-0">ফরমটি খুলে ব্রাউজারের Print মেনু থেকে “Save as PDF” নির্বাচন করুন।</p>
                             </div>
-                            <a class="btn btn-success px-4 flex-shrink-0"
-                               href="{% url 'admission_status_pdf' %}?download=1&application_id={{ application.application_id|urlencode }}">
-                                PDF ডাউনলোড
+                            <a class="btn btn-success px-4 flex-shrink-0" target="_blank" rel="noopener"
+                               href="{% url 'admission_status_pdf' %}?application_id={{ application.application_id|urlencode }}">
+                                প্রিন্ট / PDF হিসেবে সংরক্ষণ
                             </a>
                         </div>
-                        <iframe class="pdf-frame" src="{% url 'admission_status_pdf' %}?application_id={{ application.application_id|urlencode }}"
-                                title="ভর্তি আবেদন ফরম PDF" loading="lazy">
-                            আপনার ব্রাউজারে PDF দেখা যাচ্ছে না। উপরের PDF ডাউনলোড বাটন ব্যবহার করুন।
-                        </iframe>
                     </div>
                     </div>
                     {% endfor %}
@@ -339,7 +333,7 @@
         <div class="footer-inner">
             <div>
                 <strong>খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়</strong>
-                <p>হাজী ফয়েজ উদ্দীন ক্রস রোড, বয়রা, খুলনা · মোবাইল: ০১৩০৯১১৭৪০৭</p>
+                <p>হাজী ফয়েজ উদ্দীন ক্রস রোড, বয়রা, খুলনা · মোবাইল: ০১৭১৪৯৩৯১২২</p>
             </div>
             <div class="footer-copy">© ২০২৬ সর্বস্বত্ব সংরক্ষিত</div>
         </div>

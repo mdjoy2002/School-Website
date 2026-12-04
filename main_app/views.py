@@ -1,4 +1,3 @@
-from io import BytesIO
 import mimetypes
 import os
 import logging
@@ -16,9 +15,7 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.urls import reverse
 from PIL import Image, UnidentifiedImageError
 from .admission_pdf import (
-    admission_pdf_download_filename,
     generate_admission_pdf,
-    render_admission_print_pdf,
 )
 from .models import (
     AdmissionSequence, Notice, Slider, EntryPopupImage, SchoolInfo, LeadershipProfile,
@@ -471,20 +468,11 @@ def admission_status_pdf(request):
     if not application_id:
         raise Http404
     application = get_object_or_404(AdmissionApplication, pk=application_id) if not request.GET.get('application_id') else application
-    pdf_content = _render_admission_application_pdf(request, application)
-    download = request.GET.get('download') == '1'
-    response = FileResponse(
-        BytesIO(pdf_content),
-        as_attachment=download,
-        filename=admission_pdf_download_filename(application),
-        content_type='application/pdf',
-    )
-    response['X-Content-Type-Options'] = 'nosniff'
-    return response
+    return admission_application_print(request, application=application)
 
 
 # --- ভর্তি আবেদন ফরম প্রিভিউ/প্রিন্ট ---
-def admission_application_print(request, pdf_export=False, application=None):
+def admission_application_print(request, application=None):
     if application is None:
         application_id = request.session.get('admission_application_id')
         application = get_object_or_404(AdmissionApplication, pk=application_id) if application_id else None
@@ -535,17 +523,8 @@ def admission_application_print(request, pdf_export=False, application=None):
         'form_data': merged_data,
         'school_info': school_info,
         'application': application,
-        'pdf_export': pdf_export,
     }
     return render(request, 'admission_application_print.html', context)
-
-
-def _render_admission_application_pdf(request, application):
-    print_response = admission_application_print(request, pdf_export=True, application=application)
-    return render_admission_print_pdf(
-        print_response.content.decode(print_response.charset or 'utf-8'),
-        application,
-    )
 
 
 def admission_application_download_pdf(request):
@@ -553,13 +532,7 @@ def admission_application_download_pdf(request):
     if not application_id:
         raise Http404
     application = get_object_or_404(AdmissionApplication, pk=application_id)
-    pdf_content = _render_admission_application_pdf(request, application)
-    return FileResponse(
-        BytesIO(pdf_content),
-        as_attachment=True,
-        filename=admission_pdf_download_filename(application),
-        content_type='application/pdf',
-    )
+    return admission_application_print(request, application=application)
 
 
 def admission_application_student_photo(request):

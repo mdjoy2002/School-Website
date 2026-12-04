@@ -1,5 +1,3 @@
-import base64
-import mimetypes
 import os
 from html import escape
 from io import BytesIO
@@ -8,10 +6,7 @@ from uuid import uuid4
 
 from django.contrib.staticfiles import finders
 from django.core.files.base import ContentFile
-from django.templatetags.static import static
-from django.urls import reverse
 from django.utils.text import slugify
-from playwright.sync_api import sync_playwright
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_CENTER, TA_LEFT
 from reportlab.lib.pagesizes import A4
@@ -61,51 +56,7 @@ def admission_pdf_download_filename(application):
     return f'{safe_student_name}-{safe_class}-{application.academic_year}.pdf'
 
 
-def render_admission_print_pdf(html, application):
-    logo_path = finders.find('images/logo.png')
-    font_path = finders.find('fonts/Kalpurush-v0.258.ttf')
-    if not logo_path or not font_path:
-        raise FileNotFoundError('Admission print PDF requires the school logo and Bengali font.')
 
-    def data_uri(content, content_type):
-        return f'data:{content_type};base64,{base64.b64encode(content).decode("ascii")}'
-
-    with open(logo_path, 'rb') as logo_file:
-        html = html.replace(
-            static('images/logo.png'),
-            data_uri(logo_file.read(), 'image/png'),
-        )
-    with open(font_path, 'rb') as font_file:
-        html = html.replace(
-            static('fonts/Kalpurush-v0.258.ttf'),
-            data_uri(font_file.read(), 'font/ttf'),
-        )
-    if (
-        application.student_photo
-        and application.student_photo.storage.exists(application.student_photo.name)
-    ):
-        with application.student_photo.open('rb') as photo_file:
-            photo_type = mimetypes.guess_type(application.student_photo.name)[0] or 'image/jpeg'
-            html = html.replace(
-                reverse('admission_application_student_photo'),
-                data_uri(photo_file.read(), photo_type),
-            )
-
-    with sync_playwright() as playwright:
-        browser = playwright.chromium.launch()
-        try:
-            page = browser.new_page()
-            page.emulate_media(media='print')
-            page.set_content(html, wait_until='load')
-            page.evaluate('() => document.fonts.ready')
-            return page.pdf(
-                format='A4',
-                print_background=True,
-                prefer_css_page_size=True,
-                margin={'top': '0', 'right': '0', 'bottom': '0', 'left': '0'},
-            )
-        finally:
-            browser.close()
 
 
 def _register_kalpurush_font():

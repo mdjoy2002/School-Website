@@ -38,11 +38,22 @@
             -webkit-print-color-adjust: exact;
             print-color-adjust: exact;
         }
+        .print-toolbar { padding: 12px; text-align: center; }
+        .print-toolbar button {
+            padding: 9px 16px;
+            border: 0;
+            border-radius: 6px;
+            color: #fff;
+            background: #124734;
+            font: inherit;
+            cursor: pointer;
+        }
 
         /* =====================================================
            3. PRINT LAYOUT
            ===================================================== */
         @media print {
+            .print-toolbar { display: none !important; }
 
             /* --- wrapper that holds one or many cards --- */
             .print-collection {
@@ -81,6 +92,9 @@
 
 <body class="printing-active">
 
+    <div class="print-toolbar no-print">
+        <button type="button" onclick="window.print()">প্রিন্ট / PDF হিসেবে সংরক্ষণ</button>
+    </div>
     <div id="print-collection" class="result-print-card print-collection">
         <div class="print-card-item" data-student-id="{{ result_data.student.id }}">
             {% include 'myteacher/result_card_display.html' %}
