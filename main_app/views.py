@@ -369,8 +369,17 @@ def admission_application_form(request):
         request.session['admission_application_id'] = application.pk
         status_url = request.build_absolute_uri(reverse('admission_status_lookup'))
         if application.email:
+            application_data = application.application_data
             email_body = (
                 f"আপনার ভর্তি আবেদন গ্রহণ করা হয়েছে।\n"
+                f"শিক্ষার্থীর নাম: {application_data.get('student_name_bn') or '-'} / "
+                f"{application_data.get('student_name_en') or '-'}\n"
+                f"পিতার নাম: {application_data.get('father_name_bn') or '-'} / "
+                f"{application_data.get('father_name_en') or '-'}\n"
+                f"মাতার নাম: {application_data.get('mother_name_bn') or '-'} / "
+                f"{application_data.get('mother_name_en') or '-'}\n"
+                f"আবেদিত শ্রেণি: {application.get_admission_class_display()} — "
+                f"শিক্ষাবর্ষ: {application.academic_year}\n"
                 f"Application ID: {application.application_id}\n"
                 f"শ্রেণিভিত্তিক রোল: {class_roll:02d}\n"
                 f"আবেদনের অবস্থা: অপেক্ষমাণ\n"
