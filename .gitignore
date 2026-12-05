@@ -1,7 +1,11 @@
 ﻿vEnv/
+venv/
 db.sqlite3
+db.sqlite3.bak_*
 __pycache__/
 *.pyc
 media/
 private_media/
 .env
+staticfiles/
+*.gz
