@@ -41,6 +41,37 @@
     font: 600 0.9rem/1.2 system-ui, sans-serif;
 }
 
+.welcome-slider__actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.welcome-slider__skip,
+.welcome-slider__skip-all {
+    min-height: 38px;
+    padding: 8px 12px;
+    border: 1px solid #d9dee8;
+    border-radius: 999px;
+    background: #fff;
+    color: #172033;
+    box-shadow: 0 2px 10px rgba(16, 24, 40, 0.10);
+    cursor: pointer;
+    font: 700 0.82rem/1 system-ui, sans-serif;
+    white-space: nowrap;
+    transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.welcome-slider__skip-all:hover {
+    border-color: #b6c0d0;
+    background: #f1f4f8;
+}
+
+.welcome-slider__skip-all:focus-visible {
+    outline: 3px solid #4b8df8;
+    outline-offset: 2px;
+}
+
 .welcome-slider__close {
     display: grid;
     width: 38px;

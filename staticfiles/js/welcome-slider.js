@@ -4,9 +4,11 @@
     const titleElement = document.getElementById('welcomeSliderTitle');
     const counterElement = document.getElementById('welcomeSliderCounter');
     const closeButton = document.getElementById('welcomeSliderClose');
+    const skipButton = document.getElementById('welcomeSliderSkip');
+    const skipAllButton = document.getElementById('welcomeSliderSkipAll');
     const dataElement = document.getElementById('welcome-slider-images');
 
-    if (!modal || !imageElement || !titleElement || !counterElement || !closeButton || !dataElement) {
+    if (!modal || !imageElement || !titleElement || !counterElement || !closeButton || !skipButton || !skipAllButton || !dataElement) {
         return;
     }
 
@@ -41,10 +43,6 @@
         titleElement.textContent = item.title || '';
         titleElement.hidden = !item.title;
         counterElement.textContent = `${index + 1} / ${images.length}`;
-        closeButton.setAttribute(
-            'aria-label',
-            index < images.length - 1 ? 'Next image' : 'Close popup'
-        );
 
         imageElement.onload = () => {
             imageElement.style.opacity = '1';
@@ -79,6 +77,8 @@
         }, 150);
     }
 
-    closeButton.addEventListener('click', advance);
+    closeButton.addEventListener('click', closePopup);
+    skipButton.addEventListener('click', advance);
+    skipAllButton.addEventListener('click', closePopup);
     updateImage(currentIndex);
 })();
