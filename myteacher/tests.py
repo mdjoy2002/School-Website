@@ -636,6 +636,9 @@ class StudentResultSummaryPDFTests(TestCase):
         self.assertIn(self.class_ten_student.full_name, all_html)
         self.assertNotIn(self.class_five_student.full_name, all_html)
         self.assertIn(self.class_six_student.father_name, all_html)
+        self.assertIn('Mathematics', all_html)
+        self.assertIn('80 / 100', all_html)
+        self.assertIn('A+', all_html)
         self.assertLess(
             all_html.index(self.class_six_student.full_name),
             all_html.index(self.class_seven_student.full_name),
@@ -704,6 +707,12 @@ class StudentResultSummaryPDFTests(TestCase):
             'overall_gpa': '4.00',
             'overall_grade': 'A',
             'position_display': '1st',
+            'marks': [{
+                'subject_name': 'Mathematics',
+                'total_mark': Decimal('80.00'),
+                'full_mark': Decimal('100.00'),
+                'grade': 'A+',
+            }],
         }
         html = render_to_string('myteacher/student_results_summary_pdf.html', {
             'result_groups': [{'class_level': '6', 'results': [result]}],
@@ -718,6 +727,11 @@ class StudentResultSummaryPDFTests(TestCase):
         self.assertIn('Student Result Summary', html)
         self.assertIn(self.class_six_student.full_name, html)
         self.assertIn(self.class_six_student.father_name, html)
+        self.assertIn('Subject', html)
+        self.assertIn('Marks (obtained / full)', html)
+        self.assertIn('Mathematics', html)
+        self.assertIn('80 / 100', html)
+        self.assertIn('A+', html)
         self.assertIn('Headmaster', html)
         self.assertIn('Developed by Md. Imtiaz Sarder', html)
         self.assertIn('https://knuhighschool.pythonanywhere.com/', html)
@@ -821,6 +835,8 @@ class StudentResultSummaryPDFTests(TestCase):
         self.assertNotIn('+৮৮০', html)
         self.assertNotIn('info@example.com', html)
         self.assertIn('SL', html)
+        self.assertIn('School code: 3574', html)
+        self.assertNotIn('KNS-001', html)
         self.assertIn('Developed by Md. Imtiaz Sarder', html)
         self.assertIn('Headmaster', html)
         self.assertLess(html.index(students[-1].full_name), html.index(self.class_seven_student.full_name))

@@ -57,8 +57,16 @@
         .result-table thead th { background: #124734; color: #fff; text-align: center; font-weight: 700; }
         .result-table thead th.letterhead-cell { padding: 0; border: 0; border-bottom: 1.2px solid #124734; background: #fff; color: #17231d; }
         .result-table tbody tr { break-inside: avoid; page-break-inside: avoid; }
+        .result-table tbody.student-record { break-inside: avoid; page-break-inside: avoid; }
         .result-table .class-heading th { padding: .8mm 1.5mm; background: #e8efea; color: #124734; text-align: left; font-size: 8.5pt; }
-        .result-table .student-row:nth-child(even) td { background: #f6f9f7; }
+        .result-table tbody.student-record:nth-of-type(even) .student-row td { background: #f6f9f7; }
+        .subject-results-row > td { padding: 0 1mm 1.2mm; background: #fff; }
+        .subject-marks-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 7.5pt; }
+        .subject-marks-table th, .subject-marks-table td { padding: .4mm .8mm; }
+        .subject-marks-table thead th { background: #e8efea; color: #124734; text-align: left; }
+        .subject-marks-table th:first-child { width: 70%; }
+        .subject-marks-table th:nth-child(2) { width: 20%; text-align: center; }
+        .subject-marks-table th:nth-child(3) { width: 10%; text-align: center; }
         .result-table .photo-cell { width: 15mm; text-align: center; }
         .student-photo { width: 9mm; height: 12mm; object-fit: cover; }
         .no-photo { color: #69766f; font-size: 7.5pt; }
@@ -152,7 +160,7 @@
                             <div class="report-meta">
                                 <div class="report-title">Student Result Summary</div>
                                 <div>{{ selected_exam }} · {{ selected_year }}</div>
-                                <div>School code: {{ school_info.school_code|default:"KNS-001" }}</div>
+                                <div>School code: 3574</div>
                             </div>
                         </div>
                     </th>
@@ -170,11 +178,13 @@
                     <th>Position</th>
                 </tr>
             </thead>
-            <tbody>
+            <tbody class="class-heading-group">
                 <tr class="class-heading">
                     <th colspan="10">Class {{ group.class_level }} · {{ group.results|length }} students</th>
                 </tr>
-                {% for result in group.results %}
+            </tbody>
+            {% for result in group.results %}
+            <tbody class="student-record">
                 <tr class="student-row">
                     <td class="numeric">{{ forloop.counter }}</td>
                     <td class="photo-cell">
@@ -196,8 +206,32 @@
                     <td class="grade">{{ result.overall_grade }}</td>
                     <td class="numeric">{{ result.position_display|default:"-" }}</td>
                 </tr>
-                {% endfor %}
+                {% if result.marks %}
+                    <tr class="subject-results-row">
+                        <td colspan="10">
+                            <table class="subject-marks-table">
+                                <thead>
+                                <tr>
+                                    <th>Subject</th>
+                                    <th>Marks (obtained / full)</th>
+                                    <th>Grade</th>
+                                </tr>
+                                </thead>
+                                <tbody>
+                                {% for mark in result.marks %}
+                                <tr>
+                                    <td>{{ mark.subject_name }}</td>
+                                    <td class="numeric">{{ mark.total_mark|floatformat:0 }} / {{ mark.full_mark|floatformat:0 }}</td>
+                                    <td class="grade">{{ mark.grade }}</td>
+                                </tr>
+                                {% endfor %}
+                                </tbody>
+                            </table>
+                        </td>
+                    </tr>
+                {% endif %}
             </tbody>
+            {% endfor %}
         </table>
         {% if forloop.last %}
         <div class="headmaster-signature">
