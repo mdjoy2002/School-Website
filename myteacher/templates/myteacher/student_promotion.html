@@ -125,6 +125,8 @@
                 <h2>Student Promotion Panel</h2>
                 {% if current_class == '10' %}
                 <p>Move selected Class 10 students to the year-wise Old Student list for {{ graduation_year }}.</p>
+                {% elif automatic_roll_assignment %}
+                <p>Promote selected students according to their Annual Examination {{ annual_exam_year }} position and assign new rolls consecutively{% if current_class == '9' %}, separately within each group{% endif %}.</p>
                 {% else %}
                 <p>Promote selected students from Class {{ current_class }} to Class {{ next_class }} with editable roll numbers before saving.</p>
                 {% endif %}
@@ -191,7 +193,14 @@
                                     <th scope="col">Student Name</th>
                                     <th scope="col">Father Name</th>
                                     <th scope="col">Current Class</th>
+                                    {% if automatic_roll_assignment %}
+                                        {% if current_class == '9' %}
+                                        <th scope="col">Group</th>
+                                        {% endif %}
+                                    <th scope="col">Annual Position</th>
+                                    {% else %}
                                     <th scope="col">New Roll</th>
+                                    {% endif %}
                                 </tr>
                             </thead>
                             <tbody>
@@ -202,13 +211,20 @@
                                     <td>{{ student.full_name }}</td>
                                     <td>{{ student.father_name }}</td>
                                     <td>{{ student.current_class }}</td>
+                                    {% if automatic_roll_assignment %}
+                                        {% if current_class == '9' %}
+                                        <td>{{ student.get_group_display|default:'General' }}</td>
+                                        {% endif %}
+                                    <td>{{ student.annual_position|default:'-' }}</td>
+                                    {% else %}
                                     <td>
                                         <input type="number" name="roll_{{ student.id }}" value="{{ student.class_roll }}" min="1" class="form-control form-control-sm" />
                                     </td>
+                                    {% endif %}
                                 </tr>
                                 {% empty %}
                                 <tr>
-                                    <td colspan="6" class="text-center text-muted py-4">No students found in Class {{ current_class }}.</td>
+                                    <td colspan="{% if current_class == '9' and automatic_roll_assignment %}7{% else %}6{% endif %}" class="text-center text-muted py-4">No students found in Class {{ current_class }}.</td>
                                 </tr>
                                 {% endfor %}
                             </tbody>

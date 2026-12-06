@@ -16,15 +16,12 @@
         return;
     }
 
-    const navigationEntries = performance.getEntriesByType('navigation');
-    const navigationType = navigationEntries.length ? navigationEntries[0].type : 'navigate';
-    const isReload = navigationType === 'reload';
-    const hasSameOriginReferrer = document.referrer && new URL(document.referrer).origin === window.location.origin;
-
-    if (!isReload && hasSameOriginReferrer) {
+    const sessionKey = 'knuWelcomeSliderShown';
+    if (sessionStorage.getItem(sessionKey)) {
         modal.hidden = true;
         return;
     }
+    sessionStorage.setItem(sessionKey, 'true');
 
     let currentIndex = 0;
     let advancing = false;

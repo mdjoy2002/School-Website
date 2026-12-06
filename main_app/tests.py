@@ -337,6 +337,15 @@ class VisitorTrackingTests(TestCase):
         self.assertEqual(locked_response.status_code, 429)
 
 
+class LoginPageNavigationTests(TestCase):
+    def test_teacher_login_has_a_link_back_to_the_website(self):
+        response = self.client.get(reverse('login'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, f'href="{reverse("home")}"')
+        self.assertContains(response, 'Back to Website')
+
+
 class PublicFormProtectionTests(TestCase):
     def test_public_forms_use_honeypot_field_that_avoids_website_autofill(self):
         AdmissionApplySettings.objects.create(is_active=True, in_school_enabled=True)

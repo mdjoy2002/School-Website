@@ -1123,6 +1123,108 @@ def clear_student_records_view(request):
     return HttpResponseForbidden("Invalid request method.")
 
 
+def _get_annual_result_positions(class_level, exam_year):
+    students = list(Student.objects.filter(current_class=class_level))
+    result_by_student = {
+        student.pk: {
+            'student': student,
+            'marks': [],
+            'total_marks': Decimal('0.00'),
+        }
+        for student in students
+    }
+
+    marks = Mark.objects.filter(
+        student__current_class=class_level,
+        exam_type='Annual',
+        exam_year=exam_year,
+    ).select_related('student', 'subject')
+    for mark in marks:
+        student = mark.student
+        if mark.subject.is_religion_based and mark.subject.effective_religion != student.religion:
+            continue
+        if not mark.subject.is_available_for_student(student):
+            continue
+
+        result = result_by_student[student.pk]
+        result['marks'].append(mark)
+        result['total_marks'] += mark.total_mark
+
+    ranked_groups = {}
+    for result in result_by_student.values():
+        grouped_marks = {}
+        fail_count = 0
+
+        for mark in result['marks']:
+            subject_type = mark.subject.subject_type
+            if subject_type == '4':
+                continue
+
+            subject_name = mark.subject.subject_name.strip().lower()
+            is_combined_subject = (
+                subject_type in ['1', '2']
+                and ('bangla' in subject_name or 'english' in subject_name)
+            )
+            if is_combined_subject:
+                grouped_marks.setdefault(subject_name, []).append(mark)
+                continue
+
+            full_mark = mark.subject.full_mark_value
+            percentage = (
+                mark.total_mark / full_mark * Decimal('100.00')
+                if full_mark else Decimal('0.00')
+            )
+            grade, _ = calculate_grade_and_gpa(percentage)
+            if grade == 'F':
+                fail_count += 1
+
+        for grouped in grouped_marks.values():
+            if len(grouped) > 1:
+                full_mark = sum(mark.subject.full_mark_value for mark in grouped)
+                total_mark = sum(mark.total_mark for mark in grouped)
+                percentage = (
+                    total_mark / full_mark * Decimal('100.00')
+                    if full_mark else Decimal('0.00')
+                )
+                grade, _ = calculate_grade_and_gpa(percentage)
+            else:
+                mark = grouped[0]
+                full_mark = mark.subject.full_mark_value
+                percentage = (
+                    mark.total_mark / full_mark * Decimal('100.00')
+                    if full_mark else Decimal('0.00')
+                )
+                grade, _ = calculate_grade_and_gpa(percentage)
+
+            if grade == 'F':
+                fail_count += 1
+
+        result['result_status'] = 'Pass' if fail_count == 0 else 'Fail'
+        group_key = result['student'].group or ''
+        ranked_groups.setdefault(group_key, []).append(result)
+
+    positions = {}
+    for group_results in ranked_groups.values():
+        passed_results = [result for result in group_results if result['result_status'] == 'Pass']
+        failed_results = [result for result in group_results if result['result_status'] != 'Pass']
+        passed_results.sort(key=lambda result: result['total_marks'], reverse=True)
+        failed_results.sort(key=lambda result: result['total_marks'], reverse=True)
+
+        previous_total = None
+        previous_position = 0
+        for result in passed_results + failed_results:
+            total_marks = result['total_marks']
+            if previous_total is None or total_marks != previous_total:
+                position = previous_position + 1
+                previous_total = total_marks
+                previous_position = position
+            else:
+                position = previous_position
+            positions[result['student'].pk] = position
+
+    return positions
+
+
 @login_required
 def student_promotion_view(request):
     teacher = request.user.teacher
@@ -1152,10 +1254,30 @@ def student_promotion_view(request):
 
     graduation_year = datetime.date.today().year
     next_class = 'Old Student' if selected_class == '10' else CLASS_PROMOTION_MAP.get(selected_class)
-    students = Student.objects.filter(
+    students = list(Student.objects.filter(
         current_class=selected_class,
         old_student_year__isnull=True,
-    ).order_by('class_roll')
+    ).order_by('class_roll'))
+    annual_exam_year = Mark.objects.filter(
+        student__current_class=selected_class,
+        student__old_student_year__isnull=True,
+        exam_type='Annual',
+    ).aggregate(latest_year=Max('exam_year'))['latest_year']
+    automatic_roll_assignment = selected_class != '10' and annual_exam_year is not None
+    annual_positions = {}
+    if automatic_roll_assignment:
+        annual_positions = _get_annual_result_positions(selected_class, annual_exam_year)
+        for student in students:
+            student.annual_position = annual_positions.get(student.pk)
+
+        students.sort(key=lambda student: (
+            (student.group or '') if selected_class == '9' else '',
+            student.annual_position is None,
+            student.annual_position or 0,
+            student.class_roll,
+            student.full_name.casefold(),
+            student.pk,
+        ))
     status = None
     status_type = None
 
@@ -1174,6 +1296,29 @@ def student_promotion_view(request):
         elif not selected_ids:
             status = 'কমপক্ষে একজন ছাত্র নির্বাচন করুন প্রোমোশন করার জন্য।'
             status_type = 'danger'
+        elif automatic_roll_assignment:
+            selected_id_set = set(selected_ids)
+            selected_students = [
+                student for student in students
+                if str(student.pk) in selected_id_set
+            ]
+            selected_students.sort(key=lambda student: (
+                (student.group or '') if selected_class == '9' else '',
+                annual_positions.get(student.pk) is None,
+                annual_positions.get(student.pk) or 0,
+                student.class_roll,
+                student.full_name.casefold(),
+                student.pk,
+            ))
+            group_rolls = {}
+            with transaction.atomic():
+                for student in selected_students:
+                    group_key = (student.group or '') if selected_class == '9' else ''
+                    group_rolls[group_key] = group_rolls.get(group_key, 0) + 1
+                    student.class_roll = group_rolls[group_key]
+                    student.current_class = next_class
+                    student.save(update_fields=['class_roll', 'current_class'])
+                    promoted_count += 1
         else:
             for student_id in selected_ids:
                 student = Student.objects.filter(
@@ -1198,17 +1343,19 @@ def student_promotion_view(request):
                 student.save()
                 promoted_count += 1
 
-            if promoted_count:
-                if selected_class == '10':
-                    status = f'{promoted_count} জন ছাত্র/ছাত্রী {graduation_year} সালের পুরাতন শিক্ষার্থী হিসেবে সংরক্ষিত হয়েছে।'
-                else:
-                    status = f'{promoted_count} জন ছাত্র/ছাত্রী এখন ক্লাস {next_class} এ প্রোমোট হয়েছে।'
-                status_type = 'success'
+        if promoted_count:
+            if selected_class == '10':
+                status = f'{promoted_count} জন ছাত্র/ছাত্রী {graduation_year} সালের পুরাতন শিক্ষার্থী হিসেবে সংরক্ষিত হয়েছে।'
+            elif automatic_roll_assignment:
+                status = f'{promoted_count} জন ছাত্র/ছাত্রী Annual Exam-এর position অনুযায়ী নতুন roll সহ ক্লাস {next_class} এ প্রোমোট হয়েছে।'
             else:
-                status = 'কোন ছাত্র/ছাত্রী প্রোমোট হয়নি।'
-                status_type = 'warning'
+                status = f'{promoted_count} জন ছাত্র/ছাত্রী এখন ক্লাস {next_class} এ প্রোমোট হয়েছে।'
+            status_type = 'success'
+        else:
+            status = 'কোন ছাত্র/ছাত্রী প্রোমোট হয়নি।'
+            status_type = 'warning'
 
-            return redirect(f"{reverse('myteacher:student_promotion')}?selected_class={selected_class}")
+        return redirect(f"{reverse('myteacher:student_promotion')}?selected_class={selected_class}")
 
     return render(request, 'myteacher/student_promotion.html', {
         'teacher': teacher,
@@ -1221,6 +1368,8 @@ def student_promotion_view(request):
         'allowed_classes': allowed_classes,
         'selected_class': selected_class,
         'graduation_year': graduation_year,
+        'annual_exam_year': annual_exam_year,
+        'automatic_roll_assignment': automatic_roll_assignment,
     })
 
 

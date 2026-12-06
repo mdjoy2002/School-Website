@@ -28,11 +28,11 @@
         .report-wrapper {
             position: relative;
             width: 100%;
-            max-width: 210mm;
+            max-width: 297mm;
             margin: 0 auto;
-            padding: 16px 15mm 24px;
+            padding: 16px 10mm 24px;
             box-sizing: border-box;
-            min-height: 297mm;
+            min-height: 210mm;
         }
         .watermark {
             position: absolute;
@@ -204,14 +204,14 @@
             border-collapse: collapse;
             table-layout: fixed;
             background: #ffffff;
-            min-width: 650px;
+            min-width: 700px;
         }
         .student-table th,
         .student-table td {
             border: 1px solid #cbd5e1;
-            padding: 6px 8px;
+            padding: 4px 5px;
             vertical-align: middle;
-            font-size: 10.5px;
+            font-size: 9.5px;
             word-wrap: break-word;
             text-align: center;
         }
@@ -262,7 +262,7 @@
         /* Print Specific Media Query (Control Panel & Buttons Hidden) */
         @media print {
             @page {
-                size: A4 portrait;
+                size: A4 landscape;
                 margin: 10mm 8mm 12mm;
             }
             body {
@@ -314,6 +314,17 @@
             .section-title {
                 text-align: center !important;
                 background: #f1f5f9 !important;
+            }
+            .table-responsive {
+                overflow: visible;
+            }
+            .student-table {
+                min-width: 0;
+            }
+            .student-table th,
+            .student-table td {
+                padding: 3px 4px;
+                font-size: 8.5px;
             }
             .student-table th {
                 background: #f1f5f9 !important;
@@ -391,16 +402,17 @@
             <table class="student-table">
                 <thead>
                     <tr>
-                        <th style="width: 48px;">Photo</th>
-                        <th style="width: 38px;">Roll</th>
-                        <th style="width: 72px;">Student ID</th>
-                        <th style="width: 20%;">Student Name</th>
-                        <th style="width: 15%;">Father Name</th>
-                        <th style="width: 15%;">Mother Name</th>
-                        <th style="width: 60px;">Group</th>
-                        <th style="width: 55px;">Gender</th>
-                        <th style="width: 55px;">Religion</th>
-                        <th style="width: 70px;">Phone</th>
+                        <th style="width: 6%;">Photo</th>
+                        <th style="width: 5%;">Roll</th>
+                        <th style="width: 8%;">Student ID</th>
+                        <th style="width: 10%;">Registration No.</th>
+                        <th style="width: 14%;">Student Name</th>
+                        <th style="width: 24%;">Parents' Names</th>
+                        <th style="width: 7%;">Group</th>
+                        <th style="width: 6%;">Blood Group</th>
+                        <th style="width: 6%;">Gender</th>
+                        <th style="width: 7%;">Religion</th>
+                        <th style="width: 7%;">Phone</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -411,22 +423,26 @@
                         </td>
                         <td>{{ student.class_roll }}</td>
                         <td style="font-size: 10px;">{{ student.student_id }}</td>
+                        <td>{{ student.registration_number|default:'-' }}</td>
                         <td>
                             <div class="student-name-wrap">
                                 <span class="student-name">{{ student.full_name }}</span>
                                 <span class="student-detail">Class: {{ student.current_class }}</span>
                             </div>
                         </td>
-                        <td>{{ student.father_name }}</td>
-                        <td>{{ student.mother_name }}</td>
+                        <td>
+                            <div>Father: {{ student.father_name }}</div>
+                            <div>Mother: {{ student.mother_name }}</div>
+                        </td>
                         <td>{{ student.get_group_display|default:'General' }}</td>
+                        <td>{{ student.get_blood_group_display|default:'-' }}</td>
                         <td>{{ student.gender }}</td>
                         <td>{{ student.religion }}</td>
-                        <td style="font-family: monospace; font-size: 10px; white-space: nowrap; overflow: hidden;">{{ student.mobile_num }}</td>
+                        <td style="font-family: monospace; font-size: 10px; overflow-wrap: anywhere;">{{ student.mobile_num }}</td>
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="10" style="padding: 18px; color: #64748b;">No students found for Class {{ class_group.class_level }}.</td>
+                        <td colspan="11" style="padding: 18px; color: #64748b;">No students found for Class {{ class_group.class_level }}.</td>
                     </tr>
                     {% endfor %}
                 </tbody>
@@ -435,7 +451,7 @@
     </div>
     {% endfor %}
 
-    <div class="page-note">Note: This report is optimized for printing on A4 portrait paper.</div>
+    <div class="page-note">Note: This report is optimized for printing on A4 landscape paper.</div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>

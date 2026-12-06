@@ -9,7 +9,7 @@
             src: url('{% static "fonts/Kalpurush-v0.258.ttf" %}') format('truetype');
             font-display: block;
         }
-        @page { size: A4 landscape; margin: 8mm 8mm 18mm; }
+        @page { size: A4 landscape; margin: 8mm 8mm 22mm; }
         * { box-sizing: border-box; }
         html, body { margin: 0; padding: 0; color: #17231d; background: #fff; }
         body {
@@ -110,6 +110,7 @@
         main { position: relative; z-index: 1; }
         @media print {
             .print-toolbar { display: none !important; }
+            .report-footer { bottom: -12mm; }
         }
     </style>
 </head>

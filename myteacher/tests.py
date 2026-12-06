@@ -116,6 +116,40 @@ class TeacherProfilePageTests(TestCase):
         )
 
 
+class StudentListReportTemplateTests(TestCase):
+    def test_report_includes_registration_and_blood_group_columns_and_values(self):
+        student = SimpleNamespace(
+            photo=SimpleNamespace(url='/media/students/report-test.jpg'),
+            full_name='Report Student',
+            student_id='1234567',
+            registration_number='2024-123456',
+            class_roll=5,
+            current_class='8',
+            father_name='Father Name',
+            mother_name='Mother Name',
+            get_group_display=lambda: 'General',
+            get_blood_group_display=lambda: 'O+',
+            gender='Male',
+            religion='Islam',
+            mobile_num='01700000000',
+        )
+
+        report = render_to_string('myteacher/student_list_report.html', {
+            'logo_url': '/static/images/logo.png',
+            'class_groups': [{'class_level': '8', 'students': [student]}],
+            'generated_on': datetime.date(2026, 12, 7),
+            'selected_class': '8',
+            'selected_label': 'Class 8',
+            'class_options': [{'value': '8', 'label': 'Class 8'}],
+        })
+
+        self.assertIn('Registration No.', report)
+        self.assertIn('Blood Group', report)
+        self.assertIn('size: A4 landscape;', report)
+        self.assertIn('2024-123456', report)
+        self.assertIn('O+', report)
+
+
 class TeacherAdminPersonalDetailsTests(TestCase):
     def setUp(self):
         self.admin_user = get_user_model().objects.create_superuser(
@@ -298,6 +332,14 @@ class JSCCertificateTests(TestCase):
         self.assertContains(response, 'Annual Examination')
         self.assertContains(response, 'G. P. A.')
         self.assertContains(response, 'class="jsc-gpa"')
+        self.assertContains(response, '.jsc-para { font-size: 20.5px; font-style: italic; line-height: 1.95; margin-top: 4px; text-align: justify; }')
+        self.assertContains(response, 'class="en">Khondoker Naser Uddin High School</div>')
+        self.assertContains(response, 'class="jsc-class">Class <span class="jsc-script-name">Eight</span></div>')
+        self.assertContains(response, 'class="fl jsc-script-name">Khondoker Naser Uddin High School</span>')
+        self.assertContains(response, 'class="lb">bearing Roll</span>')
+        self.assertContains(response, 'class="lb">No.</span>')
+        self.assertContains(response, 'class="fl sm jsc-script-name"')
+        self.assertEqual(response.content.decode().count('class="fl jsc-script-name"'), 5)
         self.assertContains(response, 'Print / Save as PDF')
         self.assertContains(response, '01/01/2010')
         self.assertNotContains(response, 'January 2010')
@@ -670,7 +712,9 @@ class StudentResultSummaryPDFTests(TestCase):
             'all_classes': False,
         })
 
-        self.assertIn('@page { size: A4 landscape;', html)
+        self.assertIn('@page { size: A4 landscape; margin: 8mm 8mm 22mm; }', html)
+        self.assertIn('@media print', html)
+        self.assertIn('.report-footer { bottom: -12mm; }', html)
         self.assertIn('Student Result Summary', html)
         self.assertIn(self.class_six_student.full_name, html)
         self.assertIn(self.class_six_student.father_name, html)
@@ -718,7 +762,7 @@ class StudentResultSummaryPDFTests(TestCase):
 
     def test_summary_print_page_keeps_student_order_and_class_page_breaks(self):
         students = [self.class_six_student]
-        for roll in range(2, 11):
+        for roll in range(2, 12):
             students.append(self._create_student(
                 f'Summary Class Six Student {roll}',
                 f'SUMMARY6{roll:02d}',
@@ -767,6 +811,10 @@ class StudentResultSummaryPDFTests(TestCase):
 
         self.assertIn('break-before: page', html)
         self.assertIn(students[-1].full_name, html)
+        for student in students:
+            self.assertIn(student.full_name, html)
+        self.assertIn('.result-table thead { display: table-header-group; }', html)
+        self.assertIn('.report-footer {\n            position: fixed;', html)
         self.assertIn('Khondakar Naser Uddin Secondary School', html)
         self.assertIn('Religion: Islam', html)
         self.assertIn('Group: None', html)
@@ -1315,6 +1363,7 @@ class TestimonialSavedRecordsTests(TestCase):
         self.assertIn('passed the Secondary School Certificate', ssc_html)
         self.assertIn('class="handwrite-field field-name"', ssc_html)
         self.assertIn('class="handwrite-field field-date"', current_html)
+        self.assertEqual(current_html.count('images/jsc-logo-transparent.png'), 2)
 
     def test_saved_testimonial_pdf_route_opens_browser_print_page(self):
         token = TimestampSigner().sign_object({
@@ -1514,16 +1563,17 @@ class StudentPromotionTests(TestCase):
         )
         self.client.force_login(user)
 
-    def create_student(self, student_id, class_level):
+    def create_student(self, student_id, class_level, class_roll=1, group=None):
         return Student.objects.create(
             full_name=f'Student {student_id}',
             father_name='Father',
             mother_name='Mother',
             student_id=student_id,
             current_class=class_level,
-            class_roll=1,
+            class_roll=class_roll,
             shift='Day',
             mobile_num='01700000000',
+            group=group,
         )
 
     def test_class_10_promotion_archives_student_by_year(self):
@@ -1573,6 +1623,84 @@ class StudentPromotionTests(TestCase):
         student.refresh_from_db()
         self.assertEqual(student.current_class, '10')
         self.assertIsNone(student.old_student_year)
+
+    def test_annual_result_position_assigns_consecutive_rolls_per_group(self):
+        self.create_class_teacher('9')
+        arts_rank_two = self.create_student('A900002', '9', 2, 'Arts')
+        arts_rank_three = self.create_student('A900003', '9', 3, 'Arts')
+        arts_rank_one_not_selected = self.create_student('A900001', '9', 1, 'Arts')
+        science_rank_one = self.create_student('S900001', '9', 1, 'Science')
+        subject = Subject.objects.create(
+            subject_name='Mathematics',
+            subject_type='1',
+            religion='None',
+            class_level='9',
+            full_mark=Decimal('100.00'),
+        )
+        for student, mark in (
+            (arts_rank_one_not_selected, '99.00'),
+            (arts_rank_two, '90.00'),
+            (arts_rank_three, '60.00'),
+            (science_rank_one, '80.00'),
+        ):
+            Mark.objects.create(
+                student=student,
+                subject=subject,
+                exam_type='Annual',
+                exam_year=2026,
+                objective_mark=Decimal(mark),
+            )
+
+        list_response = self.client.get(
+            reverse('myteacher:student_promotion'),
+            {'selected_class': '9'},
+        )
+        self.assertEqual(list_response.status_code, 200)
+        self.assertTrue(list_response.context['automatic_roll_assignment'])
+        self.assertEqual(list_response.context['annual_exam_year'], 2026)
+        self.assertContains(list_response, 'Annual Position')
+        self.assertContains(list_response, 'Group')
+        self.assertNotContains(list_response, 'name="roll_')
+        positions = {
+            student.student_id: student.annual_position
+            for student in list_response.context['students']
+        }
+        self.assertEqual(positions, {
+            'A900001': 1,
+            'A900002': 2,
+            'A900003': 3,
+            'S900001': 1,
+        })
+        for student in (arts_rank_two, arts_rank_three, arts_rank_one_not_selected, science_rank_one):
+            self.assertEqual(
+                positions[student.student_id],
+                get_student_result_summary(student, 'Annual', 2026)['position'],
+            )
+
+        response = self.client.post(
+            reverse('myteacher:student_promotion'),
+            {
+                'selected_class': '9',
+                'promote_student': [
+                    str(arts_rank_three.pk),
+                    str(science_rank_one.pk),
+                    str(arts_rank_two.pk),
+                ],
+            },
+        )
+
+        self.assertRedirects(
+            response,
+            f"{reverse('myteacher:student_promotion')}?selected_class=9",
+        )
+        arts_rank_two.refresh_from_db()
+        arts_rank_three.refresh_from_db()
+        science_rank_one.refresh_from_db()
+        arts_rank_one_not_selected.refresh_from_db()
+        self.assertEqual((arts_rank_two.current_class, arts_rank_two.class_roll), ('10', 1))
+        self.assertEqual((arts_rank_three.current_class, arts_rank_three.class_roll), ('10', 2))
+        self.assertEqual((science_rank_one.current_class, science_rank_one.class_roll), ('10', 1))
+        self.assertEqual((arts_rank_one_not_selected.current_class, arts_rank_one_not_selected.class_roll), ('9', 1))
 
 
 class OldStudentDetailsTests(TestCase):

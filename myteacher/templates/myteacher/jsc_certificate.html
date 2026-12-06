@@ -55,6 +55,7 @@
         -webkit-print-color-adjust: exact; print-color-adjust: exact;
     }
     .jsc-sheet { --hand: 'AlluraLocal', Allura, 'Segoe Script', 'Lucida Handwriting', 'Brush Script MT', 'Apple Chancery', 'Snell Roundhand', 'URW Chancery L', 'Z003', cursive; --mono: 'CourierPrimeLocal', 'Courier Prime', 'Courier New', Courier, monospace; --serif: 'EBGaramondLocal', 'EB Garamond', Garamond, Georgia, 'Times New Roman', serif; }
+    .jsc-script-name { font-family: var(--hand); font-style: normal !important; }
     .jsc-sheet *, .jsc-sheet *::before, .jsc-sheet *::after { box-sizing: border-box; }
     .jsc-sheet p, .jsc-sheet h1 { margin: 0; }
 
@@ -108,8 +109,8 @@
     }
     .jsc-line .fl.sm { flex: 0 0 auto; min-width: 150px; text-align: center; }
 
-    .jsc-para { font-size: 20.5px; font-style: italic; line-height: 1.95; margin-top: 4px; }
-    .jsc-para .hv { font-family: var(--hand); font-style: normal; font-size: 30px; color: #1b2a5c; padding: 0 4px; line-height: 1; }
+    .jsc-para { font-size: 20.5px; font-style: italic; line-height: 1.95; margin-top: 4px; text-align: justify; }
+    .jsc-para .hv { font-size: inherit; color: #1b2a5c; padding: 0 4px; }
     .jsc-para .hn { font-family: var(--mono); font-style: normal; font-weight: 700; font-size: 18px; padding: 0 4px; color: #7d2b36; }
     .jsc-gpa { white-space: nowrap; }
 
@@ -245,15 +246,15 @@
 
                 <h1 class="jsc-title">Junior School Certificate Examination, {{ exam_year }}</h1>
                 <div class="jsc-rule"><i></i><b></b><i></i></div>
-                <div class="jsc-class">Class <span>Eight</span></div>
+                <div class="jsc-class">Class <span class="jsc-script-name">Eight</span></div>
 
-                <div class="jsc-line"><span class="lb type">This is to certify that</span><span class="fl">{{ student.full_name }}</span></div>
-                <div class="jsc-line"><span class="lb">{% if student.gender == 'Female' %}daughter{% elif student.gender == 'Male' %}son{% else %}child{% endif %} of</span><span class="fl">{{ student.father_name|default:"" }}</span></div>
-                <div class="jsc-line"><span class="lb">and</span><span class="fl">{{ student.mother_name|default:"" }}</span></div>
-                <div class="jsc-line"><span class="lb">of</span><span class="fl">Khondoker Naser Uddin High School</span></div>
+                <div class="jsc-line"><span class="lb type">This is to certify that</span><span class="fl jsc-script-name">{{ student.full_name }}</span></div>
+                <div class="jsc-line"><span class="lb">{% if student.gender == 'Female' %}daughter{% elif student.gender == 'Male' %}son{% else %}child{% endif %} of</span><span class="fl jsc-script-name">{{ student.father_name|default:"" }}</span></div>
+                <div class="jsc-line"><span class="lb">and</span><span class="fl jsc-script-name">{{ student.mother_name|default:"" }}</span></div>
+                <div class="jsc-line"><span class="lb">of</span><span class="fl jsc-script-name">Khondoker Naser Uddin High School</span></div>
                 <div class="jsc-line">
-                    <span class="lb">bearing Roll</span><span class="fl sm">{{ student.class_roll|default:"—" }}</span>
-                    <span class="lb">No.</span><span class="fl">{{ student.student_id|default:"—" }}</span>
+                    <span class="lb">bearing Roll</span><span class="fl sm jsc-script-name">{{ student.class_roll|default:"—" }}</span>
+                    <span class="lb">No.</span><span class="fl jsc-script-name">{{ student.student_id|default:"—" }}</span>
                     <span class="lb" id="jscPassPhrase">{% if result_data.result_status|lower == "pass" or result_data.result_status|lower == "passed" %}duly passed the{% else %}appeared in the{% endif %}</span>
                 </div>
 

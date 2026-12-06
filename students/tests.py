@@ -86,6 +86,13 @@ class StudentPortalTests(TestCase):
             religion='Islam',
         )
 
+    def test_student_login_has_a_link_back_to_the_website(self):
+        response = self.client.get(reverse('student_login'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, f'href="{reverse("home")}"')
+        self.assertContains(response, 'Back to Website')
+
     def test_generate_login_credentials_creates_user_and_password(self):
         self.student.ensure_login_credentials()
 
