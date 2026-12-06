@@ -615,6 +615,24 @@ class StudentResultSummaryPDFTests(TestCase):
         return student
 
     def test_headmaster_can_open_printable_class_and_all_class_reports(self):
+        science = Subject.objects.create(
+            subject_name='Science',
+            subject_code='S601',
+            subject_type='0',
+            religion='None',
+            class_level='6',
+            full_mark=Decimal('100.00'),
+        )
+        Mark.objects.create(
+            student=self.class_six_student,
+            subject=science,
+            exam_type='Annual',
+            exam_year=2026,
+            objective_mark=Decimal('30.00'),
+            subjective_mark=Decimal('30.00'),
+            class_test_mark=Decimal('10.00'),
+            practical_mark=Decimal('0.00'),
+        )
         page_response = self.client.get(
             reverse('myteacher:student_results'),
             {'class_level': '6', 'exam_type': 'Annual', 'exam_year': '2026'},
@@ -636,9 +654,24 @@ class StudentResultSummaryPDFTests(TestCase):
         self.assertIn(self.class_ten_student.full_name, all_html)
         self.assertNotIn(self.class_five_student.full_name, all_html)
         self.assertIn(self.class_six_student.father_name, all_html)
-        self.assertIn('Mathematics', all_html)
-        self.assertIn('80 / 100', all_html)
-        self.assertIn('A+', all_html)
+        self.assertIn('<th class="subject-heading">Mathematics 1st</th>', all_html)
+        self.assertIn('<th class="subject-heading">Science</th>', all_html)
+        self.assertLess(
+            all_html.index('<th>Class</th>'),
+            all_html.index('<th class="subject-heading">Mathematics 1st</th>'),
+        )
+        self.assertLess(
+            all_html.index('<th class="subject-heading">Science</th>'),
+            all_html.index('<th>Total</th>'),
+        )
+        self.assertRegex(
+            all_html,
+            r'<td class="subject-mark">\s*<span>80</span>\s*<span class="subject-grade">A\+</span>',
+        )
+        self.assertRegex(
+            all_html,
+            r'<td class="subject-mark">\s*<span>70</span>\s*<span class="subject-grade">A</span>',
+        )
         self.assertLess(
             all_html.index(self.class_six_student.full_name),
             all_html.index(self.class_seven_student.full_name),
@@ -698,6 +731,12 @@ class StudentResultSummaryPDFTests(TestCase):
         self.assertEqual(other_class_response.status_code, 403)
 
     def test_summary_print_page_keeps_landscape_layout_and_student_details(self):
+        subject_mark = {
+            'subject_name': 'Mathematics',
+            'total_mark': Decimal('80.00'),
+            'full_mark': Decimal('100.00'),
+            'grade': 'A+',
+        }
         result = {
             'student': self.class_six_student,
             'photo_available': False,
@@ -707,15 +746,17 @@ class StudentResultSummaryPDFTests(TestCase):
             'overall_gpa': '4.00',
             'overall_grade': 'A',
             'position_display': '1st',
-            'marks': [{
-                'subject_name': 'Mathematics',
-                'total_mark': Decimal('80.00'),
-                'full_mark': Decimal('100.00'),
-                'grade': 'A+',
-            }],
+            'marks': [subject_mark],
+            'subject_columns': [subject_mark],
         }
         html = render_to_string('myteacher/student_results_summary_pdf.html', {
-            'result_groups': [{'class_level': '6', 'results': [result]}],
+            'result_groups': [{
+                'class_level': '6',
+                'results': [result],
+                'subjects': ['Mathematics'],
+                'column_count': 11,
+                'column_widths': ['9.091%'] * 11,
+            }],
             'selected_exam': 'Annual',
             'selected_year': 2026,
             'all_classes': False,
@@ -727,11 +768,9 @@ class StudentResultSummaryPDFTests(TestCase):
         self.assertIn('Student Result Summary', html)
         self.assertIn(self.class_six_student.full_name, html)
         self.assertIn(self.class_six_student.father_name, html)
-        self.assertIn('Subject', html)
-        self.assertIn('Marks (obtained / full)', html)
-        self.assertIn('Mathematics', html)
-        self.assertIn('80 / 100', html)
-        self.assertIn('A+', html)
+        self.assertIn('<th class="subject-heading">Mathematics</th>', html)
+        self.assertIn('<span>80</span>', html)
+        self.assertIn('<span class="subject-grade">A+</span>', html)
         self.assertIn('Headmaster', html)
         self.assertIn('Developed by Md. Imtiaz Sarder', html)
         self.assertIn('https://knuhighschool.pythonanywhere.com/', html)

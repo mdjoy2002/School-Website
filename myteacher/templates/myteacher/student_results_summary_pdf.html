@@ -51,27 +51,22 @@
         .report-meta { min-width: 48mm; text-align: right; line-height: 1.35; }
         .report-title { font-size: 9pt; font-weight: 700; color: #124734; }
         .class-section + .class-section { break-before: page; page-break-before: always; }
-        .result-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 8pt; }
+        .result-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 7pt; }
         .result-table thead { display: table-header-group; }
-        .result-table th, .result-table td { border: .7px solid #52675d; padding: .6mm .8mm; vertical-align: middle; overflow-wrap: anywhere; }
+        .result-table th, .result-table td { border: .7px solid #52675d; padding: .4mm .35mm; vertical-align: middle; overflow-wrap: anywhere; }
         .result-table thead th { background: #124734; color: #fff; text-align: center; font-weight: 700; }
         .result-table thead th.letterhead-cell { padding: 0; border: 0; border-bottom: 1.2px solid #124734; background: #fff; color: #17231d; }
         .result-table tbody tr { break-inside: avoid; page-break-inside: avoid; }
-        .result-table tbody.student-record { break-inside: avoid; page-break-inside: avoid; }
         .result-table .class-heading th { padding: .8mm 1.5mm; background: #e8efea; color: #124734; text-align: left; font-size: 8.5pt; }
-        .result-table tbody.student-record:nth-of-type(even) .student-row td { background: #f6f9f7; }
-        .subject-results-row > td { padding: 0 1mm 1.2mm; background: #fff; }
-        .subject-marks-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 7.5pt; }
-        .subject-marks-table th, .subject-marks-table td { padding: .4mm .8mm; }
-        .subject-marks-table thead th { background: #e8efea; color: #124734; text-align: left; }
-        .subject-marks-table th:first-child { width: 70%; }
-        .subject-marks-table th:nth-child(2) { width: 20%; text-align: center; }
-        .subject-marks-table th:nth-child(3) { width: 10%; text-align: center; }
+        .result-table .student-row:nth-child(even) td { background: #f6f9f7; }
         .result-table .photo-cell { width: 15mm; text-align: center; }
         .student-photo { width: 9mm; height: 12mm; object-fit: cover; }
         .no-photo { color: #69766f; font-size: 7.5pt; }
         .details strong { display: block; font-size: 8.2pt; }
         .details small { display: block; margin-top: .3mm; color: #46564d; line-height: 1.15; font-size: 7.2pt; }
+        .subject-heading { padding: .4mm .2mm !important; font-size: 6pt; line-height: 1.05; overflow-wrap: anywhere; }
+        .subject-mark { padding: .3mm .15mm !important; text-align: center; font-size: 6pt; line-height: 1.05; }
+        .subject-mark .subject-grade { display: block; margin-top: .3mm; color: #124734; font-size: 5.5pt; font-weight: 700; }
         .numeric { text-align: center; white-space: nowrap; }
         .grade { text-align: center; font-weight: 700; color: #124734; }
         .headmaster-signature {
@@ -132,20 +127,13 @@
         <section class="class-section">
         <table class="result-table">
             <colgroup>
-                <col style="width: 12mm">
-                <col style="width: 15mm">
-                <col style="width: 14mm">
-                <col style="width: 76mm">
-                <col style="width: 14mm">
-                <col style="width: 28mm">
-                <col style="width: 22mm">
-                <col style="width: 18mm">
-                <col style="width: 18mm">
-                <col style="width: 24mm">
+                {% for width in group.column_widths %}
+                <col style="width: {{ width }}">
+                {% endfor %}
             </colgroup>
             <thead>
                 <tr>
-                    <th class="letterhead-cell" colspan="10">
+                    <th class="letterhead-cell" colspan="{{ group.column_count|default:10 }}">
                         <div class="report-header">
                             <img class="report-logo" src="{% static 'images/logo.png' %}" alt="">
                             <div class="school-name">
@@ -171,6 +159,9 @@
                     <th>Roll</th>
                     <th>Student details</th>
                     <th>Class</th>
+                    {% for subject in group.subjects %}
+                    <th class="subject-heading">{{ subject }}</th>
+                    {% endfor %}
                     <th>Total</th>
                     <th>Percent</th>
                     <th>GPA</th>
@@ -180,11 +171,9 @@
             </thead>
             <tbody class="class-heading-group">
                 <tr class="class-heading">
-                    <th colspan="10">Class {{ group.class_level }} · {{ group.results|length }} students</th>
+                    <th colspan="{{ group.column_count|default:10 }}">Class {{ group.class_level }} · {{ group.results|length }} students</th>
                 </tr>
-            </tbody>
             {% for result in group.results %}
-            <tbody class="student-record">
                 <tr class="student-row">
                     <td class="numeric">{{ forloop.counter }}</td>
                     <td class="photo-cell">
@@ -200,38 +189,22 @@
                         <small>ID: {{ result.student.student_id }} · Father: {{ result.student.father_name }} · Mother: {{ result.student.mother_name }} · Religion: {{ result.student.religion|default:"N/A" }} · Group: {{ result.student.get_group_display|default:"N/A" }}</small>
                     </td>
                     <td class="numeric">{{ result.student.current_class }}</td>
+                    {% for mark in result.subject_columns %}
+                    <td class="subject-mark">
+                        {% if mark %}
+                        <span>{{ mark.total_mark|floatformat:0 }}</span>
+                        <span class="subject-grade">{{ mark.grade }}</span>
+                        {% endif %}
+                    </td>
+                    {% endfor %}
                     <td class="numeric">{{ result.total_marks|floatformat:0 }} / {{ result.total_possible_marks|floatformat:0 }}</td>
                     <td class="numeric">{{ result.percentage|floatformat:2 }}%</td>
                     <td class="numeric">{{ result.overall_gpa }}</td>
                     <td class="grade">{{ result.overall_grade }}</td>
                     <td class="numeric">{{ result.position_display|default:"-" }}</td>
                 </tr>
-                {% if result.marks %}
-                    <tr class="subject-results-row">
-                        <td colspan="10">
-                            <table class="subject-marks-table">
-                                <thead>
-                                <tr>
-                                    <th>Subject</th>
-                                    <th>Marks (obtained / full)</th>
-                                    <th>Grade</th>
-                                </tr>
-                                </thead>
-                                <tbody>
-                                {% for mark in result.marks %}
-                                <tr>
-                                    <td>{{ mark.subject_name }}</td>
-                                    <td class="numeric">{{ mark.total_mark|floatformat:0 }} / {{ mark.full_mark|floatformat:0 }}</td>
-                                    <td class="grade">{{ mark.grade }}</td>
-                                </tr>
-                                {% endfor %}
-                                </tbody>
-                            </table>
-                        </td>
-                    </tr>
-                {% endif %}
-            </tbody>
             {% endfor %}
+            </tbody>
         </table>
         {% if forloop.last %}
         <div class="headmaster-signature">

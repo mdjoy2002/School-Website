@@ -2362,7 +2362,38 @@ def student_results_summary_pdf_view(request):
             result['student'].full_name,
         ))
         if results:
-            result_groups.append({'class_level': class_level, 'results': results})
+            subject_names = []
+            for result in results:
+                for subject_mark in result['marks']:
+                    subject_name = subject_mark['subject_name']
+                    if subject_name not in subject_names:
+                        subject_names.append(subject_name)
+
+            for result in results:
+                marks_by_subject = {
+                    subject_mark['subject_name']: subject_mark
+                    for subject_mark in result['marks']
+                }
+                result['subject_columns'] = [
+                    marks_by_subject.get(subject_name)
+                    for subject_name in subject_names
+                ]
+
+            column_weights = [12, 15, 14, 76, 14]
+            column_weights.extend([12] * len(subject_names))
+            column_weights.extend([28, 22, 18, 18, 24])
+            total_column_weight = sum(column_weights)
+            column_widths = [
+                f'{weight / total_column_weight * 100:.3f}%'
+                for weight in column_weights
+            ]
+            result_groups.append({
+                'class_level': class_level,
+                'results': results,
+                'subjects': subject_names,
+                'column_widths': column_widths,
+                'column_count': len(column_widths),
+            })
 
     if not result_groups:
         raise Http404
