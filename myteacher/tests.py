@@ -657,12 +657,12 @@ class StudentResultSummaryPDFTests(TestCase):
         self.assertIn('<th class="subject-heading">Mathematics 1st</th>', all_html)
         self.assertIn('<th class="subject-heading">Science</th>', all_html)
         self.assertLess(
-            all_html.index('<th>Class</th>'),
+            all_html.index('<th class="summary-heading">Class</th>'),
             all_html.index('<th class="subject-heading">Mathematics 1st</th>'),
         )
         self.assertLess(
             all_html.index('<th class="subject-heading">Science</th>'),
-            all_html.index('<th>Total</th>'),
+            all_html.index('<th class="summary-heading">Total</th>'),
         )
         self.assertRegex(
             all_html,
@@ -763,6 +763,16 @@ class StudentResultSummaryPDFTests(TestCase):
         })
 
         self.assertIn('@page { size: A4 landscape; margin: 8mm 8mm 22mm; }', html)
+        self.assertIn(
+            '.result-table thead th { background: #e8efea; color: #124734;',
+            html,
+        )
+        self.assertIn('.result-table thead th.summary-heading { font-size: 8pt; }', html)
+        self.assertIn('font-size: 10pt; line-height: 1.05;', html)
+        self.assertIn('font-size: 9pt; font-weight: 700;', html)
+        self.assertIn('.summary-value { font-size: 10pt; }', html)
+        self.assertIn('transform: scale(1.2); transform-origin: center;', html)
+        self.assertIn('.failed-cell, .failed-cell .subject-grade { color: #c62828 !important; }', html)
         self.assertIn('@media print', html)
         self.assertIn('.report-footer { bottom: -12mm; }', html)
         self.assertIn('Student Result Summary', html)
@@ -775,6 +785,41 @@ class StudentResultSummaryPDFTests(TestCase):
         self.assertIn('Developed by Md. Imtiaz Sarder', html)
         self.assertIn('https://knuhighschool.pythonanywhere.com/', html)
         self.assertIn('onclick="window.print()"', html)
+
+    def test_failed_subject_and_overall_grade_are_marked_red(self):
+        result = {
+            'student': self.class_six_student,
+            'photo_available': False,
+            'total_marks': Decimal('20.00'),
+            'total_possible_marks': Decimal('100.00'),
+            'percentage': Decimal('20.00'),
+            'overall_gpa': '0.00',
+            'overall_grade': 'F',
+            'position_display': '1st',
+            'subject_columns': [{
+                'subject_name': 'Mathematics',
+                'total_mark': Decimal('20.00'),
+                'full_mark': Decimal('100.00'),
+                'grade': 'F',
+            }],
+        }
+        html = render_to_string('myteacher/student_results_summary_pdf.html', {
+            'result_groups': [{
+                'class_level': '6',
+                'results': [result],
+                'subjects': ['Mathematics'],
+                'column_count': 11,
+                'column_widths': ['9.091%'] * 11,
+            }],
+            'selected_exam': 'Annual',
+            'selected_year': 2026,
+        })
+
+        self.assertIn('<td class="subject-mark failed-cell">', html)
+        self.assertIn(
+            '<td class="grade summary-value failed-cell"><span class="summary-scale">F</span></td>',
+            html,
+        )
 
     def test_summary_renderer_embeds_student_photo(self):
         logo_path = finders.find('images/logo.png')
