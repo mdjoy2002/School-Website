@@ -72,6 +72,7 @@ def dashboard(request):
                 teachers=form.cleaned_data.get('selected_teachers', ()),
                 office_staff=form.cleaned_data.get('selected_office_staff', ()),
                 test_number=form.cleaned_data.get('test_number', ''),
+                test_name=form.cleaned_data.get('test_name', ''),
             )
             if not recipients:
                 form.add_error(None, 'No valid phone numbers were found. Check the selected records and their mobile numbers.')

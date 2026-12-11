@@ -18,7 +18,6 @@ from .models import SMSCampaign, SMSRecipient, SMSWebhookEvent
 
 logger = logging.getLogger(__name__)
 HTTPSMS_SEND_URL = 'https://api.httpsms.com/v1/messages/send'
-SCHOOL_SMS_PREFIX = 'খন্দকার নাসের উদ্দিন মাধ্যমিক বিদ্যালয়'
 GUARDIAN_SCHOOL_NAME = 'খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়'
 TEACHER_SCHOOL_NAME = 'খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়'
 OFFICE_SCHOOL_NAME = 'খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়, খুলনা'
@@ -57,7 +56,11 @@ def _render_message(template, name, student_names=()):
         .replace('{name}', name or '')
         .replace('{student_name}', ', '.join(student_names))
     )
-    return f'{SCHOOL_SMS_PREFIX}\n{personalized_message}'
+    return (
+        f'{TEACHER_SCHOOL_NAME}\n\n'
+        f'শ্রদ্ধেয় {name}, {personalized_message}\n\n'
+        f'{SMS_SIGNATURE}'
+    )
 
 
 def render_personalized_message(recipient_type, custom_message, recipient_name='', student_names=()):
@@ -93,6 +96,7 @@ def resolve_recipients(
     teachers=(),
     office_staff=(),
     test_number='',
+    test_name='',
 ):
     recipients = {}
     excluded_count = 0
@@ -181,7 +185,7 @@ def resolve_recipients(
             )
 
     if audience == 'test':
-        add_recipient('test', 'Test recipient', test_number)
+        add_recipient('test', test_name, test_number)
     elif audience not in (
         guardian_audiences
         | teacher_audiences

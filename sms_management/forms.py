@@ -80,6 +80,12 @@ class SMSComposeForm(forms.Form):
         label='পরীক্ষার মোবাইল নম্বর',
         help_text='প্রথমে নির্বাচিত gateway-তে নিজের নম্বরে পরীক্ষামূলক SMS পাঠিয়ে নিন।',
     )
+    test_name = forms.CharField(
+        required=False,
+        max_length=150,
+        label='পরীক্ষামূলক SMS-এর নাম',
+        help_text='পরীক্ষামূলক বার্তার সম্বোধনে এই নামটি ব্যবহার হবে।',
+    )
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -125,6 +131,8 @@ class SMSComposeForm(forms.Form):
         elif audience == 'selected_office_staff' and not cleaned_data.get('selected_office_staff'):
             self.add_error('selected_office_staff', 'অন্তত একজন অফিস স্টাফ নির্বাচন করুন।')
         elif audience == 'test':
+            if not cleaned_data.get('test_name', '').strip():
+                self.add_error('test_name', 'পরীক্ষামূলক SMS-এর নাম লিখুন।')
             number = cleaned_data.get('test_number', '')
             try:
                 cleaned_data['test_number'] = normalize_phone_number(number)

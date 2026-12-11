@@ -23,7 +23,8 @@ from .forms import SMSComposeForm
 from .models import SMSAccessSettings, SMSCampaign, SMSRecipient, SMSWebhookEvent
 from .services import (
     HTTPSMS_SEND_URL,
-    SCHOOL_SMS_PREFIX,
+    SMS_SIGNATURE,
+    TEACHER_SCHOOL_NAME,
     _render_message,
     normalize_phone_number,
     process_webhook_event,
@@ -377,18 +378,25 @@ class SMSManagementTests(TestCase):
         self.assertEqual(recipient.campaign.recipient_count, 1)
 
     def test_test_audience_uses_only_manual_number(self):
-        recipients, _, _ = resolve_recipients('test', test_number='01700000009')
+        recipients, _, _ = resolve_recipients(
+            'test',
+            test_number='01700000009',
+            test_name='করিম',
+        )
 
         self.assertEqual(len(recipients), 1)
         self.assertEqual(recipients[0]['phone_number'], '+8801700000009')
         self.assertEqual(recipients[0]['recipient_type'], 'test')
+        self.assertEqual(recipients[0]['recipient_name'], 'করিম')
 
     def test_outgoing_message_includes_school_name_and_bangla_content(self):
-        message = _render_message('প্রিয় {name}, আগামীকাল ছুটি।', 'করিম', ['রহিম'])
+        message = _render_message('আগামীকাল ছুটি।', 'করিম', ['রহিম'])
 
         self.assertEqual(
             message,
-            f'{SCHOOL_SMS_PREFIX}\nপ্রিয় করিম, আগামীকাল ছুটি।',
+            f'{TEACHER_SCHOOL_NAME}\n\n'
+            'শ্রদ্ধেয় করিম, আগামীকাল ছুটি।\n\n'
+            f'{SMS_SIGNATURE}',
         )
 
     def test_class_student_list_returns_student_name_and_photo(self):
@@ -734,12 +742,31 @@ class SMSManagementTests(TestCase):
                 'title': 'Test SMS',
                 'message': 'Hello {name}',
                 'test_number': '01800000000',
+                'test_name': 'করিম',
             },
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'Hello Test recipient')
+        self.assertContains(response, 'শ্রদ্ধেয় করিম, Hello করিম')
         self.assertContains(response, '+8801800000000')
+
+    def test_test_sms_requires_a_separate_name(self):
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            reverse('sms_management:dashboard'),
+            {
+                'gateway': 'sms_net_bd',
+                'audience': 'test',
+                'title': 'Test SMS',
+                'message': 'আগামীকাল সভা।',
+                'test_number': '01800000000',
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'পরীক্ষামূলক SMS-এর নাম লিখুন।')
+        self.assertFalse(SMSCampaign.objects.filter(title='Test SMS').exists())
 
     def test_headmaster_can_open_sms_dashboard_from_their_dashboard(self):
         headmaster_user = get_user_model().objects.create_user(
