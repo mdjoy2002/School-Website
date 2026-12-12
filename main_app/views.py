@@ -7,12 +7,15 @@ import unicodedata
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.core.mail import send_mail
+from django.core.cache import cache
 from django.conf import settings
 from django.core.validators import validate_email
 from django.db import transaction
-from django.http import FileResponse, Http404
+from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import render, redirect, get_object_or_404
 from django.urls import reverse
+from django.utils import timezone
+from django.views.decorators.http import require_GET
 from PIL import Image, UnidentifiedImageError
 from .admission_pdf import (
     generate_admission_pdf,
@@ -21,12 +24,43 @@ from .models import (
     AdmissionSequence, Notice, Slider, EntryPopupImage, SchoolInfo, LeadershipProfile,
     CommitteeMember, Teacher, GalleryCategory,
     GalleryImage, ContactMessage, ExamRoutine, StudentCornerData,
-    AdmissionInfo, AdmissionApplication, AdmissionApplySettings, ResultData
+    AdmissionInfo, AdmissionApplication, AdmissionApplySettings, ResultData,
+    DailyVisitor, VisitorProfile,
 )
 from core.names import format_person_name
-from .security import form_submission_allowed, is_spam_honeypot_filled
+from .security import form_submission_allowed, get_client_ip, is_spam_honeypot_filled
 
 logger = logging.getLogger(__name__)
+
+
+@require_GET
+def visitor_heartbeat(request):
+    ip_address = get_client_ip(request)
+    visitor_uuid = request.COOKIES.get('visitor_uuid')
+    if ip_address and visitor_uuid:
+        profile = VisitorProfile.objects.filter(visitor_uuid=visitor_uuid).first()
+        if profile:
+            today = timezone.localdate()
+            now = timezone.now()
+            _, created = DailyVisitor.objects.get_or_create(
+                date=today,
+                ip_address=ip_address,
+                defaults={
+                    'session_key': '',
+                    'visitor_profile': profile,
+                    'last_request_at': now,
+                },
+            )
+            if created:
+                cache.delete(f'visitor-counts:{today.isoformat()}')
+            else:
+                DailyVisitor.objects.filter(date=today, ip_address=ip_address).update(
+                    last_request_at=now,
+                )
+
+    response = HttpResponse(status=204)
+    response['Cache-Control'] = 'no-store'
+    return response
 
 
 def _normalize_phone_number(value):

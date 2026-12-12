@@ -24,7 +24,7 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
-    <link rel="stylesheet" href="{% static 'css/responsive.css' %}?v=20261129">
+    <link rel="stylesheet" href="{% static 'css/responsive.css' %}?v=20261213-frame-bg">
     
     <!-- Google Site Name Schema -->
     <script type="application/ld+json">
@@ -469,6 +469,28 @@ footer {
             justify-content: center;
             align-items: center;
         }
+        .footer-school-map {
+            width: 100%;
+            height: 210px;
+            overflow: hidden;
+            border: 1px solid rgba(255,255,255,0.22);
+            border-radius: 16px;
+            box-shadow: 0 16px 34px rgba(0,0,0,0.2);
+        }
+        .footer-school-map iframe {
+            display: block;
+            width: 100% !important;
+            height: 100% !important;
+            border: 0 !important;
+        }
+        .footer-school-map-link {
+            display: inline-block;
+            margin-top: 10px;
+            color: #f0d27d;
+            font-weight: 700;
+            text-decoration: none;
+        }
+        .footer-school-map-link:hover { color: #fff; text-decoration: underline; }
         .footer-emergency-title {
             font-size: 1rem;
             font-weight: 800;
@@ -617,6 +639,23 @@ footer {
         .navbar-nav .nav-item { flex: 0 0 auto; }
         .navbar-nav .nav-link { white-space: nowrap; }
         .nav-link { position: relative; }
+        .homepage-navbar .navbar-nav .nav-link[href$="/admission/application/"] {
+            color: #fff !important;
+            border: 1px solid rgba(255, 255, 255, .52);
+            background: #d71920;
+            animation: admission-section-blink 1.25s ease-in-out infinite;
+            box-shadow: 0 0 0 0 rgba(220, 38, 38, .55);
+        }
+        @keyframes admission-section-blink {
+            0%, 100% {
+                background: #d71920;
+                box-shadow: 0 0 0 0 rgba(220, 38, 38, .48);
+            }
+            50% {
+                background: #ff2d36;
+                box-shadow: 0 0 0 7px rgba(220, 38, 38, .18), 0 5px 18px rgba(220, 38, 38, .42);
+            }
+        }
         .admission-live-light { position:absolute; top:-3px; right:5px; width:8px; height:8px; border:2px solid #fff; border-radius:50%; background:#ffcf33; box-shadow:0 0 0 3px rgba(255,207,51,.25),0 0 10px rgba(255,207,51,.9); animation:admission-blink 1.15s ease-in-out infinite; }
         @keyframes admission-blink { 0%,100% { transform:scale(.75); opacity:.55; } 50% { transform:scale(1.15); opacity:1; box-shadow:0 0 0 5px rgba(255,207,51,.28),0 0 14px rgba(255,207,51,1); } }
         @media (min-width: 992px) and (max-width: 1199.98px) {
@@ -1180,7 +1219,7 @@ footer {
     <link rel="stylesheet" href="{% static 'css/global-fonts.css' %}">
     <link rel="stylesheet" href="{% static 'css/welcome-slider.css' %}">
 </head>
-<body class="d-flex flex-column min-vh-100">
+<body class="d-flex flex-column min-vh-100 site-page-background">
 
     <div class="site-sticky-header">
         <header class="header-top-main">
@@ -1487,7 +1526,7 @@ footer {
     <footer data-aos="fade-up">
         <div class="container">
             <div class="row g-5">
-                <div class="col-lg-4">
+                <div class="col-lg-3">
                     <h5 class="footer-logo mb-4">খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়</h5>
                     <p class="opacity-75 fs-5">আমাদের লক্ষ্য সুশিক্ষা ও সুন্দর ভবিষ্যৎ।</p>
                     <div class="social-links mt-4">
@@ -1500,7 +1539,7 @@ footer {
                         <a href="#"><i class="fab fa-twitter"></i></a>
                     </div>
                 </div>
-                <div class="col-lg-4 ps-lg-5">
+                <div class="col-lg-3">
                     <h5 class="mb-4 text-warning fw-bold">প্রয়োজনীয় লিঙ্ক</h5>
                     <ul class="list-unstyled">
                         <li class="mb-2"><a href="{% url 'admission_detail' 'form' %}" class="text-white text-decoration-none">ভর্তি আবেদন</a></li>
@@ -1508,11 +1547,31 @@ footer {
                         <li class="mb-2"><a href="{% url 'gallery' %}" class="text-white text-decoration-none">ফটো গ্যালারি</a></li>
                     </ul>
                 </div>
-               <div class="col-lg-4">
+               <div class="col-lg-3">
                     <h5 class="mb-4 text-warning fw-bold">যোগাযোগ করুন</h5>
                     <p><i class="fas fa-map-marker-alt me-2 text-warning"></i> বয়রা, খুলনা</p>
-                    <p><i class="fas fa-phone-alt me-2 text-warning"></i> +৮৮০ ১৩০৬ ১১৭৪০৭</p>
+                    <p><i class="fas fa-phone-alt me-2 text-warning"></i> <a href="tel:+8801306117407" class="text-reset text-decoration-none">+৮৮০ ১৩০৬ ১১৭৪০৭</a></p>
+                    <p><i class="fas fa-phone-alt me-2 text-warning"></i> <a href="tel:+8801714939122" class="text-reset text-decoration-none">01714939122</a></p>
                     <p><i class="fas fa-envelope me-2 text-warning"></i> knuhighschool1994@gmail.com</p>
+                </div>
+                <div class="col-lg-3">
+                    <h5 class="mb-4 text-warning fw-bold">বিদ্যালয়ের অবস্থান</h5>
+                    <div class="footer-school-map">
+                        {% if school_info.map_url %}
+                            {{ school_info.map_url|safe }}
+                        {% else %}
+                            <iframe
+                                src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d919.3012746830863!2d89.52756107036188!3d22.83190023212198!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x39ff9bb4c9a25847%3A0x3ff0071fc27e4cf3!2sK.C.C%20Khondakar%20Naser%20Uddin%20Secondary%20School!5e0!3m2!1sen!2sbd!4v1785187642264!5m2!1sen!2sbd"
+                                title="Khondoker Naser Uddin High School location"
+                                loading="lazy"
+                                referrerpolicy="strict-origin-when-cross-origin"
+                                allowfullscreen>
+                            </iframe>
+                        {% endif %}
+                    </div>
+                    <a class="footer-school-map-link" href="https://www.google.com/maps/search/?api=1&amp;query=Khondakar+Naser+Uddin+Secondary+School+Boyra+Khulna" target="_blank" rel="noopener noreferrer">
+                        <i class="fas fa-location-arrow me-1" aria-hidden="true"></i> Google Maps-এ দেখুন
+                    </a>
                 </div>
             </div>
             <hr class="my-5 opacity-25">
@@ -1524,7 +1583,7 @@ footer {
              </div>
             <div class="footer-copy text-center">
                 <p class="small opacity-75 mb-1">© ২০২৬ সর্বস্বত্ব সংরক্ষিত | খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়</p>
-                <p class="mb-0">Designed & Developed by <a href="https://www.facebook.com/mdimtiaz.joy.50" target="_blank" class="text-warning fw-bold text-decoration-none">Md Imtiaz Sarder Joy</a></p>
+                <p class="mb-0">Designed & Developed by <a href="https://www.facebook.com/mdimtiaz.joy.50" target="_blank" rel="noopener noreferrer" class="text-warning fw-bold text-decoration-none">Md Imtiaz Sarder Joy</a></p>
             </div>
        </div> 
     </footer>

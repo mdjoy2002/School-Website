@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django import forms
 from django.db import transaction
-from .models import Subject, Mark, Teacher, TeacherSubjectAssignment, ExamRoutine, Testimonial
+from .models import Subject, Mark, Teacher, TeacherSubjectAssignment, ExamRoutine, Testimonial, ClassTeacherAccess
 
 
 class RoutineSubjectSelect(forms.Select):
@@ -291,6 +291,78 @@ class TeacherAdmin(admin.ModelAdmin):
     list_display = ('teacher_name', 'teacher_id', 'designation', 'is_class_teacher', 'class_teacher_of', 'mobile')
     list_filter = ('designation', 'is_class_teacher', 'class_teacher_of')
     search_fields = ('teacher_name', 'teacher_id', 'designation')
+    fieldsets = (
+        (None, {
+            'fields': (
+                'user',
+                'teacher_name',
+                'teacher_name_bangla',
+                'teacher_id',
+                'designation',
+                'assigned_class',
+                'subject',
+                'mobile',
+                'email',
+                'teacher_img',
+            ),
+        }),
+        ('Personal Details', {
+            'classes': ('collapse',),
+            'fields': (
+                'permanent_address',
+                'current_address',
+                'blood_group',
+                'date_of_birth',
+                'father_name_bangla',
+                'father_name_english',
+                'mother_name_bangla',
+                'mother_name_english',
+            ),
+        }),
+        ('Class Teacher Assignment', {
+            'classes': ('collapse',),
+            'fields': (
+                'is_class_teacher',
+                'class_teacher_of',
+            ),
+        }),
+    )
+
+
+@admin.register(ClassTeacherAccess)
+class ClassTeacherAccessAdmin(admin.ModelAdmin):
+    list_display = (
+        'teacher_name',
+        'teacher_id',
+        'is_class_teacher',
+        'class_teacher_of',
+        'can_print_student_list',
+        'can_print_result_cards',
+        'can_generate_admit_cards',
+        'can_generate_seat_plans',
+        'can_use_manual_asr',
+    )
+    list_filter = ('is_class_teacher', 'class_teacher_of')
+    search_fields = ('teacher_name', 'teacher_name_bangla', 'teacher_id')
+    fields = (
+        'is_class_teacher',
+        'class_teacher_of',
+        'can_print_student_list',
+        'can_print_result_cards',
+        'can_print_custom_result_cards',
+        'can_view_student_credentials',
+        'can_generate_admit_cards',
+        'can_generate_seat_plans',
+        'can_print_id_cards',
+        'can_print_result_summary',
+        'can_use_manual_asr',
+    )
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).filter(is_class_teacher=True)
+
+    def has_add_permission(self, request):
+        return False
 
 # Teacher Subject Assignment Admin
 @admin.register(TeacherSubjectAssignment)

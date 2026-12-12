@@ -1,6 +1,42 @@
 {% extends 'myteacher/base.html' %}
 
 {% block content %}
+<style>
+    html[data-theme="dark"] body.pt-body .student-corner-surface,
+    html[data-bs-theme="dark"] body.pt-body .student-corner-surface {
+        color: #edf7f1 !important;
+        background: #14281f !important;
+        border-color: rgba(255, 255, 255, .16) !important;
+    }
+    html[data-theme="dark"] body.pt-body .student-corner-summary,
+    html[data-bs-theme="dark"] body.pt-body .student-corner-summary {
+        color: #edf7f1 !important;
+        background: #10231b !important;
+        border-color: rgba(255, 255, 255, .16) !important;
+    }
+    html[data-theme="dark"] body.pt-body .student-corner-surface .text-slate-800,
+    html[data-bs-theme="dark"] body.pt-body .student-corner-surface .text-slate-800 {
+        color: #edf7f1 !important;
+    }
+    html[data-theme="dark"] body.pt-body .student-corner-surface .text-slate-500,
+    html[data-bs-theme="dark"] body.pt-body .student-corner-surface .text-slate-500 {
+        color: #b7c9bf !important;
+    }
+    html[data-theme="dark"] body.pt-body #classSelector,
+    html[data-theme="dark"] body.pt-body #searchInput,
+    html[data-bs-theme="dark"] body.pt-body #classSelector,
+    html[data-bs-theme="dark"] body.pt-body #searchInput {
+        color: #f3fbf6 !important;
+        background: #0c1b15 !important;
+        border-color: #527362 !important;
+        color-scheme: dark;
+    }
+    html[data-theme="dark"] body.pt-body #searchInput::placeholder,
+    html[data-bs-theme="dark"] body.pt-body #searchInput::placeholder {
+        color: #b7c9bf !important;
+        opacity: 1;
+    }
+</style>
 <div class="max-w-7xl mx-auto p-4 md:p-10">
     <div class="bg-gradient-to-r from-slate-950 via-indigo-950 to-slate-900 text-white rounded-3xl p-8 shadow-2xl mb-8">
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-6">
@@ -28,7 +64,7 @@
         </div>
     </div>
 
-    <div class="bg-white p-6 md:p-8 rounded-3xl shadow-lg border border-slate-100">
+    <div class="student-corner-surface bg-white p-6 md:p-8 rounded-3xl shadow-lg border border-slate-100">
         {% if assigned_classes %}
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-8">
             <div class="w-full md:w-64">
@@ -58,7 +94,7 @@
             </div>
         </div>
 
-        <div class="bg-slate-50 border border-slate-100 rounded-2xl p-6 text-center">
+        <div class="student-corner-summary bg-slate-50 border border-slate-100 rounded-2xl p-6 text-center">
             {% if class_students %}
                 <h3 class="text-lg font-bold text-slate-800">Total Students Found</h3>
                 <p class="text-4xl font-extrabold text-indigo-600 mt-2">{{ class_students|length }}</p>

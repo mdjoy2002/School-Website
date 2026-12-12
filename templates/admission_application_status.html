@@ -203,8 +203,9 @@
             .footer-copy { text-align: left; }
         }
     </style>
+    <link rel="stylesheet" href="{% static 'css/responsive.css' %}?v=20261213-frame-bg">
 </head>
-<body>
+<body class="public-site-page">
     <header class="site-header">
         <div class="header-inner">
             <a class="brand" href="{% url 'home' %}">
@@ -333,10 +334,11 @@
         <div class="footer-inner">
             <div>
                 <strong>খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়</strong>
-                <p>হাজী ফয়েজ উদ্দীন ক্রস রোড, বয়রা, খুলনা · মোবাইল: ০১৭১৪৯৩৯১২২</p>
+                <p>হাজী ফয়েজ উদ্দীন ক্রস রোড, বয়রা, খুলনা · মোবাইল: <a href="tel:+8801714939122">০১৭১৪৯৩৯১২২</a></p>
             </div>
             <div class="footer-copy">© ২০২৬ সর্বস্বত্ব সংরক্ষিত</div>
         </div>
+        {% include 'includes/visitor_footer_stats.html' %}
     </footer>
 </body>
 </html>

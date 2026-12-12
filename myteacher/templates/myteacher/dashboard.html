@@ -444,7 +444,7 @@
                         <span class="td-action-text">Student Corner</span>
                         <i class="fas fa-chevron-right td-chev"></i>
                     </a>
-                    {% if is_head_teacher or teacher.is_class_teacher %}
+                    {% if is_head_teacher or can_print_student_list %}
                     <a href="{% url 'myteacher:student_list_report' %}{% if not is_head_teacher %}?class_filter={{ teacher.class_teacher_of }}{% endif %}" class="td-action td-a-warning">
                         <span class="td-action-icon"><i class="fas fa-list-alt"></i></span>
                         <span class="td-action-text">Student List Report</span>
@@ -476,16 +476,22 @@
                         <span class="td-action-text">Testimonial Generator</span>
                         <i class="fas fa-chevron-right td-chev"></i>
                     </a>
+                    {% endif %}
+                    {% if can_view_student_credentials %}
                     <a href="{% url 'student_credentials' %}" class="td-action td-a-warning">
                         <span class="td-action-icon"><i class="fas fa-key"></i></span>
                         <span class="td-action-text">View Student Login Credentials</span>
                         <i class="fas fa-chevron-right td-chev"></i>
                     </a>
+                    {% endif %}
+                    {% if can_print_result_cards or can_print_result_summary or is_head_teacher %}
                     <a href="{% url 'myteacher:student_results' %}" class="td-action td-a-success">
                         <span class="td-action-icon"><i class="fas fa-file-alt"></i></span>
                         <span class="td-action-text">Result Cards</span>
                         <i class="fas fa-chevron-right td-chev"></i>
                     </a>
+                    {% endif %}
+                    {% if can_use_manual_asr or is_head_teacher %}
                     <a href="{% url 'myteacher:manual_asr' %}" class="td-action td-a-violet">
                         <span class="td-action-icon"><i class="fas fa-wand-magic-sparkles"></i></span>
                         <span class="td-action-text">Manual ASR</span>

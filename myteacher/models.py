@@ -334,6 +334,15 @@ class Teacher(models.Model):
         blank=True, 
         verbose_name="Class Teacher of (Class)"
     )
+    can_print_student_list = models.BooleanField(default=True, verbose_name="Student list print")
+    can_print_result_cards = models.BooleanField(default=True, verbose_name="Result card print")
+    can_print_custom_result_cards = models.BooleanField(default=True, verbose_name="Custom result card print")
+    can_view_student_credentials = models.BooleanField(default=True, verbose_name="Student credential")
+    can_generate_admit_cards = models.BooleanField(default=True, verbose_name="Admit card")
+    can_generate_seat_plans = models.BooleanField(default=True, verbose_name="Seat plan")
+    can_print_id_cards = models.BooleanField(default=True, verbose_name="ID card")
+    can_print_result_summary = models.BooleanField(default=True, verbose_name="Class result summary print")
+    can_use_manual_asr = models.BooleanField(default=True, verbose_name="Manual ASR")
 
     def __str__(self):
         return f"{self.teacher_name} ({self.designation})"
@@ -350,6 +359,13 @@ class Teacher(models.Model):
         ).filter(
             subject__is_routine_only=False
         ).values_list('subject', flat=True).distinct()
+
+
+class ClassTeacherAccess(Teacher):
+    class Meta:
+        proxy = True
+        verbose_name = "Class Teacher Permission"
+        verbose_name_plural = "Class Teacher Permissions"
 
 # 4. Teacher Class Assignment Model (NEW)
 class TeacherClassAssignment(models.Model):

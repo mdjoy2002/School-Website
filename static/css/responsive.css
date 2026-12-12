@@ -25,6 +25,25 @@ body {
     font-family: 'Times New Roman', 'Kalpurush', serif;
 }
 
+body.site-page-background,
+body.public-site-page {
+    background:
+        radial-gradient(ellipse at 0% 3%, rgba(214, 163, 42, .13) 0, transparent 29rem),
+        radial-gradient(ellipse at 100% 28%, rgba(65, 137, 176, .13) 0, transparent 34rem),
+        linear-gradient(180deg, #f9fbfe 0%, #eef4fa 100%) !important;
+}
+
+body::after {
+    content: "";
+    position: fixed;
+    inset: 5px;
+    z-index: 10000;
+    border: 2px solid #d6a32a;
+    border-radius: 12px;
+    box-shadow: inset 0 0 0 1px rgba(18, 63, 90, .72), 0 0 14px rgba(18, 63, 90, .14);
+    pointer-events: none;
+}
+
 img, svg, video, canvas, iframe, embed, object {
     max-width: 100%;
 }
@@ -252,5 +271,234 @@ p, li, td, th, .card, .dropdown-item, footer a {
     .container, .container-fluid {
         max-width: none;
         padding: 0;
+    }
+}
+/* Highlight the online admission navigation section on every website page. */
+.navbar .navbar-nav .nav-link[href$="/admission/application/"] {
+    color: #fff !important;
+    border: 1px solid rgba(255, 255, 255, .58);
+    background: #d71920;
+    animation: admission-section-blink 1.25s ease-in-out infinite;
+    box-shadow: 0 0 0 0 rgba(220, 38, 38, .55);
+}
+
+@keyframes admission-section-blink {
+    0%, 100% {
+        background: #d71920;
+        box-shadow: 0 0 0 0 rgba(220, 38, 38, .48);
+    }
+    50% {
+        background: #ff2d36;
+        box-shadow: 0 0 0 7px rgba(220, 38, 38, .18), 0 5px 18px rgba(220, 38, 38, .42);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .navbar .navbar-nav .nav-link[href$="/admission/application/"] {
+        animation: none;
+        background: #d71920;
+    }
+}
+
+/* Shared homepage visual theme for public section and detail pages. */
+.public-site-page {
+    --public-primary: #123f5a;
+    --public-deep: #0d2b45;
+    --public-gold: #d6a32a;
+    --public-ink: #24364a;
+    --public-surface: #fff;
+    color: var(--public-ink) !important;
+    font-family: 'Times New Roman', 'Kalpurush', serif !important;
+}
+
+.public-site-page nav.navbar.navbar-expand-lg.navbar-dark {
+    min-height: 54px;
+    padding: 0.35rem 0 !important;
+    border-bottom: 3px solid var(--public-gold) !important;
+    background: linear-gradient(112deg, #123f5a 0%, #1a5872 52%, #123f5a 100%) !important;
+    box-shadow: 0 8px 22px rgba(12, 38, 62, .22) !important;
+}
+
+.public-site-page .navbar.navbar-expand-lg.navbar-dark .navbar-brand {
+    color: #fff !important;
+    font-weight: 700;
+}
+
+.public-site-page .navbar.navbar-expand-lg.navbar-dark .navbar-brand img {
+    border: 2px solid #e8c66d !important;
+    background: #fff;
+    box-shadow: 0 0 0 3px rgba(255, 255, 255, .1), 0 5px 14px rgba(0, 0, 0, .2);
+}
+
+.public-site-page .navbar.navbar-expand-lg.navbar-dark .navbar-nav .nav-link {
+    border-radius: 8px;
+    color: rgba(255, 255, 255, .94) !important;
+    font-weight: 600;
+}
+
+.public-site-page .navbar.navbar-expand-lg.navbar-dark .navbar-nav .nav-link i {
+    color: #f0d27d !important;
+}
+
+.public-site-page .navbar.navbar-expand-lg.navbar-dark .navbar-nav .nav-link:hover:not([href$="/admission/application/"]),
+.public-site-page .navbar.navbar-expand-lg.navbar-dark .navbar-nav .nav-link:focus-visible:not([href$="/admission/application/"]),
+.public-site-page .navbar.navbar-expand-lg.navbar-dark .navbar-nav .nav-link.active:not([href$="/admission/application/"]) {
+    color: #f5d880 !important;
+    background: rgba(255, 255, 255, .14);
+}
+
+.public-site-page .navbar.navbar-expand-lg.navbar-dark .dropdown-menu {
+    border: 1px solid rgba(16, 47, 75, .12);
+    border-top: 2px solid var(--public-gold);
+    border-radius: 0 0 12px 12px;
+    background: #fff;
+    box-shadow: 0 14px 30px rgba(12, 38, 62, .18);
+}
+
+.public-site-page .navbar.navbar-expand-lg.navbar-dark .dropdown-item {
+    color: #18324f;
+}
+
+.public-site-page h1,
+.public-site-page h2,
+.public-site-page h3,
+.public-site-page .section-title,
+.public-site-page .section-title h2 {
+    color: var(--public-primary) !important;
+}
+
+.public-site-page .section-title h2::after,
+.public-site-page .section-title::after {
+    background: var(--public-gold) !important;
+}
+
+.public-site-page .card,
+.public-site-page .custom-card,
+.public-site-page .contact-card,
+.public-site-page .teacher-card,
+.public-site-page .committee-card,
+.public-site-page .gallery-card,
+.public-site-page .school-card,
+.public-site-page .sec,
+.public-site-page .notice {
+    border: 1px solid rgba(18, 63, 90, .1) !important;
+    border-radius: 18px !important;
+    background: var(--public-surface) !important;
+    box-shadow: 0 12px 30px rgba(12, 38, 62, .08) !important;
+}
+
+.public-site-page .sec-head {
+    border-bottom-color: rgba(18, 63, 90, .12) !important;
+    background: #edf4fa !important;
+}
+
+.public-site-page .sec-icon {
+    color: #f0d27d !important;
+    background: var(--public-primary) !important;
+}
+
+.public-site-page .sec-head h3,
+.public-site-page .sub-title,
+.public-site-page .progress-text {
+    color: var(--public-primary) !important;
+}
+
+.public-site-page .progress-bar-fill {
+    background: linear-gradient(90deg, var(--public-primary), #1a7891) !important;
+}
+
+.public-site-page .table thead th,
+.public-site-page .custom-thead {
+    color: #fff !important;
+    background: var(--public-primary) !important;
+}
+
+.public-site-page .btn-primary,
+.public-site-page .btn-download {
+    border-color: var(--public-primary) !important;
+    color: #fff !important;
+    background: var(--public-primary) !important;
+}
+
+.public-site-page .btn-primary:hover,
+.public-site-page .btn-download:hover {
+    border-color: var(--public-deep) !important;
+    background: var(--public-deep) !important;
+}
+
+.public-site-page .btn-warning {
+    border-color: var(--public-gold) !important;
+    color: #142b3c !important;
+    background: #f0d27d !important;
+}
+
+.public-site-page .btn {
+    border-radius: 999px;
+    font-weight: 700;
+    transition: transform .18s ease, box-shadow .18s ease;
+}
+
+.public-site-page .btn:hover {
+    transform: translateY(-1px);
+}
+
+.public-site-page .form-control:focus,
+.public-site-page .form-select:focus,
+.public-site-page textarea:focus {
+    border-color: var(--public-primary) !important;
+    box-shadow: 0 0 0 .2rem rgba(18, 63, 90, .15) !important;
+}
+
+.public-site-page footer,
+.public-site-page .site-footer {
+    border-top: 4px solid var(--public-gold) !important;
+    color: rgba(255, 255, 255, .86) !important;
+    background: #123958 !important;
+}
+
+.public-site-page .site-header {
+    border-bottom: 3px solid var(--public-gold) !important;
+    color: #fff !important;
+    background: linear-gradient(112deg, #123f5a 0%, #1a5872 52%, #123f5a 100%) !important;
+    box-shadow: 0 8px 22px rgba(12, 38, 62, .18);
+}
+
+.public-site-page .site-header .brand,
+.public-site-page .site-header .brand-text strong {
+    color: #fff !important;
+}
+
+.public-site-page .site-header .brand img {
+    border-color: #e8c66d !important;
+}
+
+@media (max-width: 767.98px) {
+    .public-site-page nav.navbar.navbar-expand-lg.navbar-dark .navbar-nav .nav-link {
+        border-radius: 7px;
+    }
+}
+
+@media (max-width: 575.98px) {
+    body::after {
+        inset: 3px;
+        border-width: 1px;
+        border-radius: 8px;
+    }
+}
+
+@media print {
+    body::after {
+        display: none !important;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .public-site-page .btn,
+    .public-site-page .navbar .navbar-nav .nav-link {
+        transition: none;
+    }
+
+    .public-site-page .btn:hover {
+        transform: none;
     }
 }

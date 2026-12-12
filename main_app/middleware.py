@@ -67,6 +67,8 @@ class VisitorTrackingMiddleware:
             return None
 
         path = request.path.lower()
+        if path == '/visitor-heartbeat/':
+            return None
         if (
             path.startswith(settings.STATIC_URL)
             or path.startswith(settings.MEDIA_URL)

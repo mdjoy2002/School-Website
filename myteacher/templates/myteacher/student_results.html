@@ -23,7 +23,7 @@
 
     {% if selected_class and selected_exam and selected_year %}
     <div class="rc-summary-downloads" aria-label="Download result summaries">
-        {% if can_download %}
+        {% if can_print_result_summary %}
         <a class="btn btn-gradient-primary rc-pill-btn"
            href="{% url 'myteacher:student_results_summary_pdf' %}?class_level={{ selected_class|urlencode }}&exam_type={{ selected_exam|urlencode }}&exam_year={{ selected_year|urlencode }}">
             <i class="fas fa-print me-1" aria-hidden="true"></i>এই ক্লাসের সারাংশ প্রিন্ট / PDF
@@ -823,6 +823,7 @@ document.addEventListener('DOMContentLoaded', updatePrintSelectionState);
         </div>
         <p class="rc-footer-note"><i class="fas fa-circle-info" aria-hidden="true"></i>শিক্ষার্থীর কার্ড যাচাই, ফলাফল প্রকাশ এবং প্রিন্ট/PDF হিসেবে সংরক্ষণের জন্য এই পোর্টাল ব্যবহার করুন। ফলাফল প্রকাশের পর QR link শিক্ষার্থীদের web preview-তে নিয়ে যাবে।</p>
     </div>
+    {% include 'includes/visitor_footer_stats.html' %}
     <div class="rc-footer-bar">
         <span>ফলাফল কার্ড ম্যানেজমেন্ট &nbsp;|&nbsp; &copy; {% now "Y" %} Khondoker Naser Uddin High School</span>
         <span>Designed &amp; Developed by <a href="https://www.facebook.com/mdimtiaz.joy.50" target="_blank" rel="noopener noreferrer">Md Imtiaz Sarder Joy · Facebook</a></span>

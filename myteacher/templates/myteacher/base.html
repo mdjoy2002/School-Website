@@ -8,6 +8,16 @@
     <meta name="theme-color" content="#0f6b52" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#08130f" media="(prefers-color-scheme: dark)">
     <title>{% block title %}Routine Manager{% endblock %}</title>
+    <script>
+        (function () {
+            const root = document.documentElement;
+            const savedTheme = localStorage.getItem('myteacher-theme');
+            if (savedTheme === 'dark' || savedTheme === 'light') {
+                root.setAttribute('data-theme', savedTheme);
+                root.setAttribute('data-bs-theme', savedTheme);
+            }
+        })();
+    </script>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <link rel="stylesheet" href="{% static 'css/global-fonts.css' %}">
@@ -36,6 +46,18 @@
         }
         @media (prefers-color-scheme: dark) {
             html:not([data-bs-theme="light"]):not([data-theme="light"]) {
+                --bs-body-color: #e5f1ea;
+                --bs-body-bg: #08130f;
+                --bs-secondary-color: #a9beb3;
+                --bs-tertiary-bg: #14281f;
+                --bs-secondary-bg: #10231b;
+                --bs-border-color: rgba(255, 255, 255, .14);
+                --bs-card-bg: #14281f;
+                --bs-table-color: #edf7f1;
+                --bs-table-bg: #14281f;
+                --bs-table-border-color: rgba(255, 255, 255, .14);
+                --bs-link-color: #65d9ad;
+                --bs-link-hover-color: #9de8ca;
                 --pt-ink: #e5f1ea;
                 --pt-muted: #9bb4a8;
                 --pt-glass: rgba(12, 26, 21, .78);
@@ -55,6 +77,22 @@
         }
         html[data-bs-theme="dark"],
         html[data-theme="dark"] {
+            --bs-body-color: #e5f1ea;
+            --bs-body-bg: #08130f;
+            --bs-secondary-color: #a9beb3;
+            --bs-tertiary-bg: #14281f;
+            --bs-secondary-bg: #10231b;
+            --bs-border-color: rgba(255, 255, 255, .14);
+            --bs-card-bg: #14281f;
+            --bs-table-color: #edf7f1;
+            --bs-table-bg: #14281f;
+            --bs-table-border-color: rgba(255, 255, 255, .14);
+            --bs-table-striped-bg: rgba(255, 255, 255, .055);
+            --bs-table-striped-color: #edf7f1;
+            --bs-table-hover-bg: rgba(53, 195, 149, .12);
+            --bs-table-hover-color: #fff;
+            --bs-link-color: #65d9ad;
+            --bs-link-hover-color: #9de8ca;
             --pt-ink: #e5f1ea;
             --pt-muted: #9bb4a8;
             --pt-glass: rgba(12, 26, 21, .78);
@@ -70,6 +108,36 @@
                 radial-gradient(50% 45% at 88% 100%, rgba(150, 110, 30, .38) 0, transparent 70%),
                 radial-gradient(45% 40% at 0% 96%, rgba(140, 50, 110, .32) 0, transparent 70%);
             color-scheme: dark;
+        }
+        html[data-bs-theme="light"],
+        html[data-theme="light"] {
+            --bs-body-color: #212529;
+            --bs-body-bg: #fff;
+            --bs-secondary-color: #6c757d;
+            --bs-tertiary-bg: #f8f9fa;
+            --bs-secondary-bg: #e9ecef;
+            --bs-border-color: #dee2e6;
+            --bs-card-bg: #fff;
+            --bs-table-color: #212529;
+            --bs-table-bg: #fff;
+            --bs-table-border-color: #dee2e6;
+            --bs-link-color: #0d6efd;
+            --bs-link-hover-color: #0a58ca;
+            --pt-ink: #10241b;
+            --pt-muted: #587066;
+            --pt-glass: rgba(255, 255, 255, .78);
+            --pt-solid: #ffffff;
+            --pt-line: rgba(18, 71, 52, .14);
+            --pt-field: #f1f7f3;
+            --pt-accent: #0f7a5a;
+            --pt-tint: rgba(15, 122, 90, .10);
+            --pt-base: #eef6f1;
+            --pt-aurora:
+                radial-gradient(55% 45% at 6% 0%, #c6f0da 0, transparent 70%),
+                radial-gradient(45% 40% at 98% 8%, #cde4ff 0, transparent 70%),
+                radial-gradient(50% 45% at 88% 100%, #ffe8bd 0, transparent 70%),
+                radial-gradient(45% 40% at 0% 96%, #f8d5ec 0, transparent 70%);
+            color-scheme: light;
         }
 
         html { -webkit-text-size-adjust: 100%; }
@@ -228,6 +296,31 @@
             font-size: .76rem;
             text-align: center;
         }
+        .pt-theme-toggle {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            min-height: 38px;
+            margin: 0 8px 10px 0;
+            padding: 8px 14px;
+            border: 1px solid rgba(232, 199, 119, .42);
+            border-radius: 999px;
+            background: rgba(255, 255, 255, .10);
+            color: #fff;
+            font: 700 .82rem/1 system-ui, sans-serif;
+            cursor: pointer;
+            transition: background .2s, color .2s, transform .2s;
+        }
+        .pt-theme-toggle:hover {
+            background: #e8c777;
+            color: #082a1f;
+            transform: translateY(-1px);
+        }
+        .pt-theme-toggle:focus-visible {
+            outline: 3px solid #e8c777;
+            outline-offset: 3px;
+        }
         @media (max-width: 760px) {
             .portal-footer-inner { grid-template-columns: 1fr 1fr; gap: 20px; padding: 24px 18px; }
             .portal-footer-brand { grid-column: 1 / -1; }
@@ -237,12 +330,397 @@
             .portal-footer-brand { grid-column: auto; }
         }
 
+        @media screen {
+        /* =========================================================
+           Dark-mode readability across every teacher portal page
+           ========================================================= */
+        html[data-bs-theme="dark"] body.pt-body,
+        html[data-theme="dark"] body.pt-body {
+            color: #e5f1ea;
+        }
+
+        html[data-bs-theme="dark"] body.pt-body :is(
+            .card, .card-body, .panel, .box, .container-box, .table-responsive,
+            .control-panel, .customizer-panel, .form-control, .form-select,
+            .list-group-item, .accordion-item, .dropdown-menu, .modal-content
+        ),
+        html[data-theme="dark"] body.pt-body :is(
+            .card, .card-body, .panel, .box, .container-box, .table-responsive,
+            .control-panel, .customizer-panel, .form-control, .form-select,
+            .list-group-item, .accordion-item, .dropdown-menu, .modal-content
+        ) {
+            border-color: var(--pt-line) !important;
+        }
+
+        html[data-bs-theme="dark"] body.pt-body :is(
+            .card, .card-body, .list-group-item, .accordion-item, .dropdown-menu, .modal-content
+        ),
+        html[data-theme="dark"] body.pt-body :is(
+            .card, .card-body, .list-group-item, .accordion-item, .dropdown-menu, .modal-content
+        ) {
+            color: #edf7f1;
+            background-color: #14281f;
+        }
+
+        html[data-bs-theme="dark"] body.pt-body :is(
+            input, textarea, select
+        ),
+        html[data-theme="dark"] body.pt-body :is(
+            input, textarea, select
+        ) {
+            color: #edf7f1 !important;
+            background-color: var(--pt-field) !important;
+            border-color: var(--pt-line) !important;
+        }
+
+        html[data-bs-theme="dark"] body.pt-body :is(
+            input::placeholder, textarea::placeholder
+        ),
+        html[data-theme="dark"] body.pt-body :is(
+            input::placeholder, textarea::placeholder
+        ) {
+            color: #a9beb3 !important;
+            opacity: 1;
+        }
+
+        html[data-bs-theme="dark"] body.pt-body :is(
+            .text-dark, .text-body, .text-secondary, .text-muted,
+            .small, label, legend, th, td
+        ),
+        html[data-theme="dark"] body.pt-body :is(
+            .text-dark, .text-body, .text-secondary, .text-muted,
+            .small, label, legend, th, td
+        ) {
+            color: #dcebe3 !important;
+        }
+
+        html[data-bs-theme="dark"] body.pt-body :is(
+            .table, .table-hover, .table-striped
+        ),
+        html[data-theme="dark"] body.pt-body :is(
+            .table, .table-hover, .table-striped
+        ) {
+            --bs-table-bg: #14281f;
+            --bs-table-color: #edf7f1;
+            --bs-table-striped-bg: rgba(255, 255, 255, .055);
+            --bs-table-hover-bg: rgba(53, 195, 149, .12);
+            --bs-table-hover-color: #fff;
+            --bs-table-border-color: rgba(255, 255, 255, .12);
+            color: #edf7f1 !important;
+        }
+
+        html[data-bs-theme="dark"] body.pt-body :is(
+            .table-primary, .table-info, .table-success, .table-warning, .table-danger
+        ),
+        html[data-theme="dark"] body.pt-body :is(
+            .table-primary, .table-info, .table-success, .table-warning, .table-danger
+        ) {
+            --bs-table-bg: #1b382b;
+            --bs-table-color: #edf7f1;
+            --bs-table-striped-bg: #204332;
+            --bs-table-striped-color: #fff;
+            --bs-table-hover-bg: #27513d;
+            --bs-table-hover-color: #fff;
+            color: #edf7f1 !important;
+        }
+
+        html[data-bs-theme="dark"] body.pt-body :is(
+            .table th, .table td, .table thead, .table tbody
+        ),
+        html[data-theme="dark"] body.pt-body :is(
+            .table th, .table td, .table thead, .table tbody
+        ) {
+            color: #edf7f1 !important;
+            border-color: rgba(255, 255, 255, .12) !important;
+        }
+
+        html[data-bs-theme="dark"] body.pt-body :is(
+            .alert, .dropdown-menu, .modal-content
+        ),
+        html[data-theme="dark"] body.pt-body :is(
+            .alert, .dropdown-menu, .modal-content
+        ) {
+            color: #edf7f1 !important;
+            background-color: #14281f !important;
+            border-color: rgba(255, 255, 255, .14) !important;
+        }
+
+        html[data-bs-theme="dark"] body.pt-body :is(
+            .bg-light, .bg-white, .bg-gray-50, .bg-gray-100, .bg-gray-200,
+            .bg-slate-50, .bg-slate-100, .bg-slate-200,
+            .bg-neutral-50, .bg-neutral-100, .bg-neutral-200,
+            .bg-zinc-50, .bg-zinc-100, .bg-zinc-200
+        ),
+        html[data-theme="dark"] body.pt-body :is(
+            .bg-light, .bg-white, .bg-gray-50, .bg-gray-100, .bg-gray-200,
+            .bg-slate-50, .bg-slate-100, .bg-slate-200,
+            .bg-neutral-50, .bg-neutral-100, .bg-neutral-200,
+            .bg-zinc-50, .bg-zinc-100, .bg-zinc-200
+        ) {
+            background-color: #14281f !important;
+            color: #edf7f1 !important;
+        }
+
+        @media (prefers-color-scheme: dark) {
+            html:not([data-bs-theme="light"]):not([data-theme="light"]) body.pt-body {
+                color: #e5f1ea;
+            }
+            html:not([data-bs-theme="light"]):not([data-theme="light"]) body.pt-body :is(
+                input, textarea, select
+            ) {
+                color: #edf7f1 !important;
+                background-color: rgba(255, 255, 255, .06) !important;
+                border-color: rgba(255, 255, 255, .12) !important;
+            }
+            html:not([data-bs-theme="light"]):not([data-theme="light"]) body.pt-body :is(
+                .text-dark, .text-body, .text-secondary, .text-muted, .small, label, legend, th, td
+            ) {
+                color: #dcebe3 !important;
+            }
+            html:not([data-bs-theme="light"]):not([data-theme="light"]) body.pt-body :is(
+                .table, .table th, .table td
+            ) {
+                color: #edf7f1 !important;
+                border-color: rgba(255, 255, 255, .12) !important;
+            }
+        }
+
+        /* Tailwind utility classes used by teacher portal pages */
+        html[data-bs-theme="dark"] body.pt-body :is(
+            .bg-white, .bg-slate-50, .bg-slate-100, .bg-slate-200,
+            .bg-gray-50, .bg-gray-100, .bg-gray-200,
+            .bg-neutral-50, .bg-neutral-100, .bg-neutral-200,
+            .bg-zinc-50, .bg-zinc-100, .bg-zinc-200,
+            .bg-red-50, .bg-amber-50, .bg-indigo-50, .bg-indigo-100,
+            .bg-emerald-50, .bg-blue-50, .bg-sky-50,
+            .toolbar-card, .table-container, .promotion-body,
+            .promotion-metric, .teacher-directory-report,
+            .student-list-card, .student-list-toolbar
+        ),
+        html[data-theme="dark"] body.pt-body :is(
+            .bg-white, .bg-slate-50, .bg-slate-100, .bg-slate-200,
+            .bg-gray-50, .bg-gray-100, .bg-gray-200,
+            .bg-neutral-50, .bg-neutral-100, .bg-neutral-200,
+            .bg-zinc-50, .bg-zinc-100, .bg-zinc-200,
+            .bg-red-50, .bg-amber-50, .bg-indigo-50, .bg-indigo-100,
+            .bg-emerald-50, .bg-blue-50, .bg-sky-50,
+            .toolbar-card, .table-container, .promotion-body,
+            .promotion-metric, .teacher-directory-report,
+            .student-list-card, .student-list-toolbar
+        ) {
+            background-color: #14281f !important;
+            color: #edf7f1 !important;
+            border-color: rgba(255, 255, 255, .14) !important;
+        }
+        @media (prefers-color-scheme: dark) {
+            html:not([data-bs-theme="light"]):not([data-theme="light"]) body.pt-body :is(
+                .bg-white, .bg-slate-50, .bg-slate-100, .bg-slate-200
+            ) {
+                background-color: #14281f !important;
+                color: #edf7f1 !important;
+            }
+        }
+
+        html[data-bs-theme="dark"] body.pt-body :is(
+            .text-slate-900, .text-slate-800, .text-slate-700,
+            .text-slate-600, .text-slate-500, .text-slate-400,
+            .text-gray-900, .text-gray-800, .text-gray-700,
+            .text-gray-600, .text-gray-500, .text-gray-400,
+            .text-neutral-900, .text-neutral-800, .text-neutral-700,
+            .text-neutral-600, .text-neutral-500, .text-neutral-400,
+            .text-zinc-900, .text-zinc-800, .text-zinc-700,
+            .text-zinc-600, .text-zinc-500, .text-zinc-400,
+            .text-black
+        ),
+        html[data-theme="dark"] body.pt-body :is(
+            .text-slate-900, .text-slate-800, .text-slate-700,
+            .text-slate-600, .text-slate-500, .text-slate-400,
+            .text-gray-900, .text-gray-800, .text-gray-700,
+            .text-gray-600, .text-gray-500, .text-gray-400,
+            .text-neutral-900, .text-neutral-800, .text-neutral-700,
+            .text-neutral-600, .text-neutral-500, .text-neutral-400,
+            .text-zinc-900, .text-zinc-800, .text-zinc-700,
+            .text-zinc-600, .text-zinc-500, .text-zinc-400,
+            .text-black
+        ) {
+            color: #edf7f1 !important;
+        }
+        @media (prefers-color-scheme: dark) {
+            html:not([data-bs-theme="light"]):not([data-theme="light"]) body.pt-body :is(
+                .text-slate-900, .text-slate-800, .text-slate-700,
+                .text-slate-600, .text-slate-500, .text-slate-400,
+                .text-gray-900, .text-gray-800, .text-gray-700,
+                .text-gray-600, .text-gray-500, .text-gray-400,
+                .text-neutral-900, .text-neutral-800, .text-neutral-700,
+                .text-neutral-600, .text-neutral-500, .text-neutral-400,
+                .text-zinc-900, .text-zinc-800, .text-zinc-700,
+                .text-zinc-600, .text-zinc-500, .text-zinc-400,
+                .text-black
+            ) {
+                color: #edf7f1 !important;
+            }
+        }
+
+        html[data-bs-theme="dark"] body.pt-body :is(
+            .border-slate-200, .border-slate-300, .border-gray-100,
+            .border-gray-200, .border-neutral-200, .border-zinc-200,
+            .ring-slate-200, .ring-gray-200,
+            .toolbar-card, .table-container, .teacher-directory-report,
+            .promotion-metric, .student-list-card
+        ),
+        html[data-theme="dark"] body.pt-body :is(
+            .border-slate-200, .border-slate-300, .border-gray-100,
+            .border-gray-200, .border-neutral-200, .border-zinc-200,
+            .ring-slate-200, .ring-gray-200,
+            .toolbar-card, .table-container, .teacher-directory-report,
+            .promotion-metric, .student-list-card
+        ) {
+            border-color: rgba(255, 255, 255, .14) !important;
+        }
+
+        html[data-bs-theme="dark"] body.pt-body .promotion-page,
+        html[data-theme="dark"] body.pt-body .promotion-page {
+            background: radial-gradient(circle at top left, rgba(41, 128, 185, .12), transparent 35%),
+                        radial-gradient(circle at bottom right, rgba(242, 153, 74, .10), transparent 30%),
+                        #08130f !important;
+        }
+
+        html[data-bs-theme="dark"] body.pt-body :is(
+            .promotion-metric h5, .promotion-table th, .teacher-directory-table th
+        ),
+        html[data-theme="dark"] body.pt-body :is(
+            .promotion-metric h5, .promotion-table th, .teacher-directory-table th
+        ) {
+            color: #edf7f1 !important;
+            background: #1b382b !important;
+        }
+
+        html[data-bs-theme="dark"] body.pt-body :is(
+            .promotion-metric p, .list-title h2, .student-name-text,
+            .custom-select, .search-input, .custom-table td,
+            .promotion-table td, .teacher-directory-table td
+        ),
+        html[data-theme="dark"] body.pt-body :is(
+            .promotion-metric p, .list-title h2, .student-name-text,
+            .custom-select, .search-input, .custom-table td,
+            .promotion-table td, .teacher-directory-table td
+        ) {
+            color: #edf7f1 !important;
+        }
+
+        html[data-bs-theme="dark"] body.pt-body :is(.custom-select, .search-input),
+        html[data-theme="dark"] body.pt-body :is(.custom-select, .search-input) {
+            background: #10231b !important;
+            border-color: rgba(255, 255, 255, .18) !important;
+        }
+
+        html[data-bs-theme="dark"] body.pt-body :is(
+            .custom-table tbody tr:hover, .promotion-table tbody tr:hover
+        ),
+        html[data-theme="dark"] body.pt-body :is(
+            .custom-table tbody tr:hover, .promotion-table tbody tr:hover
+        ) {
+            background: rgba(53, 195, 149, .12) !important;
+        }
+
+        html[data-bs-theme="dark"] body.pt-body .id-badge,
+        html[data-theme="dark"] body.pt-body .id-badge {
+            color: #fcd34d !important;
+            background: rgba(180, 83, 9, .18) !important;
+            border-color: rgba(252, 211, 77, .35) !important;
+        }
+
+        html[data-bs-theme="dark"] body.pt-body .text-indigo-600,
+        html[data-theme="dark"] body.pt-body .text-indigo-600 { color: #a5b4fc !important; }
+        html[data-bs-theme="dark"] body.pt-body .text-indigo-700,
+        html[data-theme="dark"] body.pt-body .text-indigo-700 { color: #c7d2fe !important; }
+        html[data-bs-theme="dark"] body.pt-body .text-emerald-700,
+        html[data-theme="dark"] body.pt-body .text-emerald-700 { color: #6ee7b7 !important; }
+        html[data-bs-theme="dark"] body.pt-body .text-blue-700,
+        html[data-theme="dark"] body.pt-body .text-blue-700 { color: #93c5fd !important; }
+        html[data-bs-theme="dark"] body.pt-body .text-red-700,
+        html[data-theme="dark"] body.pt-body .text-red-700 { color: #fca5a5 !important; }
+        html[data-bs-theme="dark"] body.pt-body .text-red-600,
+        html[data-theme="dark"] body.pt-body .text-red-600 { color: #fca5a5 !important; }
+        html[data-bs-theme="dark"] body.pt-body .text-amber-800,
+        html[data-theme="dark"] body.pt-body .text-amber-800 { color: #fcd34d !important; }
+        html[data-bs-theme="dark"] body.pt-body,
+        html[data-theme="dark"] body.pt-body {
+            background: var(--pt-aurora), var(--pt-base) !important;
+        }
+
+        html[data-bs-theme="dark"] body.pt-body :is(
+            .pt-main, .pt-main h1, .pt-main h2, .pt-main h3, .pt-main h4,
+            .pt-main h5, .pt-main h6, .pt-main p
+        ),
+        html[data-theme="dark"] body.pt-body :is(
+            .pt-main, .pt-main h1, .pt-main h2, .pt-main h3, .pt-main h4,
+            .pt-main h5, .pt-main h6, .pt-main p
+        ) {
+            color: inherit;
+        }
+
+        html[data-bs-theme="dark"] body.pt-body :is(
+            .profile-page, .teacher-directory, .directory-page
+        ),
+        html[data-theme="dark"] body.pt-body :is(
+            .profile-page, .teacher-directory, .directory-page
+        ) {
+            color: #e5f1ea !important;
+            background: var(--pt-base) !important;
+        }
+
+        @media (prefers-color-scheme: dark) {
+            html:not([data-bs-theme="light"]):not([data-theme="light"]) body.pt-body :is(
+                .card, .card-body, .list-group-item, .accordion-item, .dropdown-menu, .modal-content,
+                .bg-light, .bg-white, .bg-gray-50, .bg-gray-100, .bg-gray-200,
+                .bg-slate-50, .bg-slate-100, .bg-slate-200,
+                .bg-neutral-50, .bg-neutral-100, .bg-neutral-200,
+                .bg-zinc-50, .bg-zinc-100, .bg-zinc-200,
+                .bg-red-50, .bg-amber-50, .bg-indigo-50, .bg-indigo-100,
+                .bg-emerald-50, .bg-blue-50, .bg-sky-50,
+                .toolbar-card, .table-container, .promotion-body,
+                .promotion-metric, .teacher-directory-report,
+                .student-list-card, .student-list-toolbar
+            ) {
+                color: #edf7f1 !important;
+                background-color: #14281f !important;
+                border-color: rgba(255, 255, 255, .14) !important;
+            }
+            html:not([data-bs-theme="light"]):not([data-theme="light"]) body.pt-body :is(
+                .promotion-page
+            ) {
+                background: #08130f !important;
+            }
+            html:not([data-bs-theme="light"]):not([data-theme="light"]) body.pt-body :is(
+                .text-slate-900, .text-slate-800, .text-slate-700,
+                .text-slate-600, .text-slate-500, .text-slate-400,
+                .text-gray-900, .text-gray-800, .text-gray-700,
+                .text-gray-600, .text-gray-500, .text-gray-400,
+                .text-neutral-900, .text-neutral-800, .text-neutral-700,
+                .text-neutral-600, .text-neutral-500, .text-neutral-400,
+                .text-zinc-900, .text-zinc-800, .text-zinc-700,
+                .text-zinc-600, .text-zinc-500, .text-zinc-400,
+                .text-black
+            ) {
+                color: #edf7f1 !important;
+            }
+            html:not([data-bs-theme="light"]):not([data-theme="light"]) body.pt-body :is(
+                .profile-page, .teacher-directory, .directory-page
+            ) {
+                color: #e5f1ea !important;
+                background: var(--pt-base) !important;
+            }
+        }
+        }
+
         @media (prefers-reduced-motion: reduce) {
             .pt-nav-link, .pt-home-link, .portal-footer a, .portal-footer a i { transition: none !important; }
             .pt-nav-link:hover, .pt-home-link:hover { transform: none; }
         }
         @media print {
             .pt-header, .portal-footer { display: none !important; }
+            html[data-bs-theme="dark"], html[data-theme="dark"] { color-scheme: light; }
             body.pt-body { background: #fff !important; }
         }
     </style>
@@ -315,7 +793,15 @@
                 </div>
             </section>
         </div>
-        <div class="portal-footer-bottom">Teacher Portal · Student records, routines and result management · &copy; {% now "Y" %} Khondoker Naser Uddin High School</div>
+        {% include 'includes/visitor_footer_stats.html' %}
+        <div class="portal-footer-bottom">
+            <button type="button" class="pt-theme-toggle" id="teacherThemeToggle" aria-label="Switch to dark mode" aria-pressed="false">
+                <i class="fas fa-moon" aria-hidden="true"></i>
+                <span>Dark mode</span>
+            </button>
+            <br>
+            Teacher Portal · Student records, routines and result management · &copy; {% now "Y" %} Khondoker Naser Uddin High School
+        </div>
     </footer>
     {% endblock %}
 
@@ -336,6 +822,43 @@
         }
         updateHeaderClock();
         setInterval(updateHeaderClock, 1000);
+
+        (function () {
+            const root = document.documentElement;
+            const toggle = document.getElementById('teacherThemeToggle');
+            if (!toggle) return;
+
+            const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+
+            function effectiveTheme() {
+                const savedTheme = localStorage.getItem('myteacher-theme');
+                if (savedTheme === 'dark' || savedTheme === 'light') return savedTheme;
+                return mediaQuery.matches ? 'dark' : 'light';
+            }
+
+            function renderTheme() {
+                const theme = effectiveTheme();
+                const isDark = theme === 'dark';
+                root.setAttribute('data-theme', theme);
+                root.setAttribute('data-bs-theme', theme);
+                toggle.setAttribute('aria-pressed', String(isDark));
+                toggle.setAttribute('aria-label', isDark ? 'Switch to light mode' : 'Switch to dark mode');
+                toggle.innerHTML = isDark
+                    ? '<i class="fas fa-sun" aria-hidden="true"></i><span>Light mode</span>'
+                    : '<i class="fas fa-moon" aria-hidden="true"></i><span>Dark mode</span>';
+            }
+
+            toggle.addEventListener('click', function () {
+                const nextTheme = effectiveTheme() === 'dark' ? 'light' : 'dark';
+                localStorage.setItem('myteacher-theme', nextTheme);
+                renderTheme();
+            });
+
+            mediaQuery.addEventListener?.('change', function () {
+                if (!localStorage.getItem('myteacher-theme')) renderTheme();
+            });
+            renderTheme();
+        })();
     </script>
 </body>
 </html>

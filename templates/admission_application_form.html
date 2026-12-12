@@ -137,8 +137,9 @@ textarea.form-control{min-height:auto}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
+<link rel="stylesheet" href="{% static 'css/responsive.css' %}?v=20261213-frame-bg">
 </head>
-<body>
+<body class="public-site-page">
 
 <header class="site-header">
   <div class="inner">
@@ -167,7 +168,7 @@ textarea.form-control{min-height:auto}
     <div class="sub">
       <strong class="english-field">Khondoker Naser Uddin High School</strong><br>
       হাজী ফয়েজ উদ্দীন ক্রস রোড, পোস্টঃ জিপিও-৯০০০, থানাঃ সোনাডাঙ্গা, জেলাঃ খুলনা<br>
-      মোবাঃ ০১৩০৯১১৭৪০৭, ০১৭১৪৯৩৯১২২<br>
+      মোবাঃ ০১৩০৯১১৭৪০৭, <a href="tel:+8801714939122" style="color: inherit;">০১৭১৪৯৩৯১২২</a><br>
       বিদ্যালয় কোডঃ ৩৫৭৪ <span class="english-field">| EIIN: 117407</span>
     </div>
   </div>
@@ -565,6 +566,7 @@ textarea.form-control{min-height:auto}
     </div>
     <a class="pill-link" href="{% url 'home' %}"><i class="fas fa-house" aria-hidden="true"></i>হোম পেজ</a>
   </div>
+  {% include 'includes/visitor_footer_stats.html' %}
 </footer>
 
 {{ class_fees|json_script:"class-fees-data" }}

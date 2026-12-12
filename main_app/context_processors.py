@@ -3,6 +3,10 @@
 from django.core.cache import cache
 from django.db.models import Max, Sum
 from django.utils import timezone
+from datetime import timedelta
+
+ONLINE_VISITOR_TIMEOUT = timedelta(minutes=2)
+
 
 def ticker_context(request):
     from .models import TickerNews, Notice, ExamRoutine, AdmissionApplySettings
@@ -24,21 +28,58 @@ def site_status_context(request):
     }
 
 
-def visitor_counts(request):
+def _visitor_statistics():
     from .models import DailyVisitor, VisitorProfile
 
+    today = timezone.localdate()
+    now = timezone.now()
+    month_start = today.replace(day=1)
+    year_start = today.replace(month=1, day=1)
+    online_since = now - ONLINE_VISITOR_TIMEOUT
+
+    return {
+        'today': DailyVisitor.objects.filter(date=today).count(),
+        'yesterday': DailyVisitor.objects.filter(
+            date=today - timedelta(days=1),
+        ).count(),
+        'month': DailyVisitor.objects.filter(
+            date__gte=month_start,
+            date__lte=today,
+        ).count(),
+        'year': DailyVisitor.objects.filter(
+            date__gte=year_start,
+            date__lte=today,
+        ).count(),
+        'total': VisitorProfile.objects.count(),
+        'online': DailyVisitor.objects.filter(
+            last_request_at__gte=online_since,
+        ).values('visitor_profile_id').distinct().count(),
+    }
+
+
+def _cached_visitor_statistics():
     today = timezone.localdate()
     cache_key = f'visitor-counts:{today.isoformat()}'
     counts = cache.get(cache_key)
     if counts is None:
-        counts = {
-            'today': DailyVisitor.objects.filter(date=today).count(),
-            'total': VisitorProfile.objects.count(),
-            'new': VisitorProfile.objects.filter(first_visit__date=today).count(),
-        }
+        counts = _visitor_statistics()
         cache.set(cache_key, counts, timeout=60)
+    return counts
 
+
+def visitor_counts(request):
+    counts = dict(_cached_visitor_statistics())
+    counts['online'] = _online_visitor_count()
     return {'visitor_counts': counts}
+
+
+def _online_visitor_count():
+    from .models import DailyVisitor
+
+    online_since = timezone.now() - ONLINE_VISITOR_TIMEOUT
+    return DailyVisitor.objects.filter(
+        last_request_at__gte=online_since,
+    ).values('visitor_profile_id').distinct().count()
 
 
 def visitor_dashboard(request):
@@ -56,12 +97,25 @@ def visitor_dashboard(request):
 
     from .models import BlockedIP, DailyVisitor
 
-    today = timezone.localdate()
+    online_since = timezone.now() - ONLINE_VISITOR_TIMEOUT
+    online_profiles = set()
+    online_ips = []
+    seen_ips = set()
+    online_rows = (
+        DailyVisitor.objects.filter(last_request_at__gte=online_since)
+        .order_by('-last_request_at')
+        .values_list('visitor_profile_id', 'ip_address')
+    )
+    for profile_id, ip_address in online_rows:
+        online_profiles.add(profile_id)
+        if ip_address not in seen_ips:
+            online_ips.append(ip_address)
+            seen_ips.add(ip_address)
+
     stats = {
-        'total_visits': DailyVisitor.objects.aggregate(total=Sum('request_count'))['total'] or 0,
-        'unique_ips': DailyVisitor.objects.values('ip_address').distinct().count(),
-        'today_visitors': DailyVisitor.objects.filter(date=today).count(),
+        **_cached_visitor_statistics(),
         'blocked_ips': BlockedIP.objects.count(),
+        'online': len(online_profiles),
     }
     recent_activity = list(
         DailyVisitor.objects.values('ip_address')
@@ -79,6 +133,7 @@ def visitor_dashboard(request):
     return {
         'visitor_dashboard': {
             **stats,
+            'online_ips': online_ips,
             'recent_activity': recent_activity,
         },
     }

@@ -49,15 +49,32 @@ class VisitorTrackingTests(TestCase):
     def setUp(self):
         cache.clear()
 
-    def test_counts_unique_visitors_and_new_visitors(self):
+    def test_contact_page_phone_numbers_are_clickable(self):
+        response = self.client.get(reverse('contact'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'href="tel:+8801306117407"')
+        self.assertContains(response, 'href="tel:+8801714939122"')
+
+    def test_counts_visitors_for_dashboard_periods(self):
         first_response = self.client.get(reverse('home'))
 
         self.assertEqual(first_response.status_code, 200)
+        self.assertContains(first_response, 'footer-school-map')
+        self.assertContains(first_response, 'বিদ্যালয়ের অবস্থান')
+        self.assertContains(first_response, 'href="tel:+8801306117407"')
+        self.assertContains(first_response, 'href="tel:+8801714939122"')
+        self.assertContains(first_response, '01714939122')
         self.assertEqual(first_response.context['visitor_counts'], {
             'today': 1,
+            'yesterday': 0,
+            'month': 1,
+            'year': 1,
             'total': 1,
-            'new': 1,
+            'online': 1,
         })
+        self.assertContains(first_response, 'Users Today')
+        self.assertContains(first_response, "Who's Online")
         self.assertEqual(VisitorProfile.objects.count(), 1)
         self.assertEqual(DailyVisitor.objects.count(), 1)
 
@@ -65,8 +82,11 @@ class VisitorTrackingTests(TestCase):
 
         self.assertEqual(repeated_response.context['visitor_counts'], {
             'today': 1,
+            'yesterday': 0,
+            'month': 1,
+            'year': 1,
             'total': 1,
-            'new': 1,
+            'online': 1,
         })
         self.assertEqual(DailyVisitor.objects.count(), 1)
 
@@ -76,8 +96,11 @@ class VisitorTrackingTests(TestCase):
 
         self.assertEqual(returning_response.context['visitor_counts'], {
             'today': 1,
+            'yesterday': 0,
+            'month': 1,
+            'year': 1,
             'total': 1,
-            'new': 1,
+            'online': 1,
         })
 
         second_client = Client()
@@ -88,8 +111,11 @@ class VisitorTrackingTests(TestCase):
 
         self.assertEqual(second_response.context['visitor_counts'], {
             'today': 2,
+            'yesterday': 0,
+            'month': 2,
+            'year': 2,
             'total': 2,
-            'new': 2,
+            'online': 2,
         })
 
     def test_every_dynamic_request_increments_the_same_daily_ip_record(self):
@@ -104,12 +130,15 @@ class VisitorTrackingTests(TestCase):
             query for query in captured_queries
             if 'visitorprofile' in query['sql'].lower() or 'dailyvisitor' in query['sql'].lower()
         ]
+        visitor_updates = [
+            query for query in visitor_queries
+            if 'UPDATE' in query['sql'].upper()
+        ]
 
         second_browser = Client()
         second_browser.get(reverse('home'), REMOTE_ADDR='192.0.2.10')
 
-        self.assertEqual(len(visitor_queries), 1)
-        self.assertIn('UPDATE', visitor_queries[0]['sql'].upper())
+        self.assertEqual(len(visitor_updates), 1)
         self.assertEqual(profile.last_visit, last_visit)
         self.assertEqual(DailyVisitor.objects.filter(ip_address='192.0.2.10').count(), 1)
         self.assertEqual(
@@ -117,6 +146,26 @@ class VisitorTrackingTests(TestCase):
             3,
         )
         self.assertEqual(VisitorProfile.objects.count(), 2)
+
+    def test_heartbeat_keeps_open_page_online_without_inflating_hit_count(self):
+        response = self.client.get(reverse('home'), REMOTE_ADDR='192.0.2.20')
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, reverse('visitor_heartbeat'))
+        daily_visit = DailyVisitor.objects.get(ip_address='192.0.2.20')
+        DailyVisitor.objects.filter(pk=daily_visit.pk).update(
+            last_request_at=timezone.now() - timedelta(minutes=3),
+        )
+        stale_timestamp = DailyVisitor.objects.get(pk=daily_visit.pk).last_request_at
+
+        heartbeat = self.client.get(
+            reverse('visitor_heartbeat'),
+            REMOTE_ADDR='192.0.2.20',
+        )
+
+        daily_visit.refresh_from_db()
+        self.assertEqual(heartbeat.status_code, 204)
+        self.assertGreater(daily_visit.last_request_at, stale_timestamp)
+        self.assertEqual(daily_visit.request_count, 1)
 
     def test_existing_daily_ip_row_with_legacy_session_key_is_reused(self):
         profile = VisitorProfile.objects.create(
@@ -201,6 +250,10 @@ class VisitorTrackingTests(TestCase):
             visitor_uuid='visitor-two',
             ip_address='192.0.2.11',
         )
+        stale_profile = VisitorProfile.objects.create(
+            visitor_uuid='visitor-stale',
+            ip_address='192.0.2.12',
+        )
         today = timezone.localdate()
         DailyVisitor.objects.create(
             date=today,
@@ -220,19 +273,40 @@ class VisitorTrackingTests(TestCase):
             session_key='',
             visitor_profile=second_profile,
         )
+        DailyVisitor.objects.create(
+            date=today - timedelta(days=400),
+            ip_address='192.0.2.12',
+            session_key='',
+            last_request_at=timezone.now() - timedelta(minutes=6),
+            visitor_profile=stale_profile,
+        )
         BlockedIP.objects.create(ip_address='192.0.2.11', reason='Review only')
         self.client.force_login(user)
 
         response = self.client.get(reverse('admin:index'))
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'Visitor Security Dashboard')
+        self.assertContains(response, 'Visitor Statistics')
+        self.assertContains(response, 'Users Today')
+        self.assertContains(response, 'Users Yesterday')
+        self.assertContains(response, 'This Month')
+        self.assertContains(response, 'This Year')
+        self.assertContains(response, 'Total Users')
+        self.assertContains(response, "Who's Online")
+        self.assertContains(response, 'Online Visitor IPs')
         self.assertContains(response, '192.0.2.10')
         self.assertContains(response, '192.0.2.11')
         self.assertContains(response, 'Blocked')
-        self.assertEqual(response.context['visitor_dashboard']['total_visits'], 3)
-        self.assertEqual(response.context['visitor_dashboard']['unique_ips'], 2)
-        self.assertEqual(response.context['visitor_dashboard']['today_visitors'], 2)
+        self.assertEqual(response.context['visitor_dashboard']['today'], 2)
+        self.assertEqual(response.context['visitor_dashboard']['yesterday'], 1)
+        self.assertEqual(response.context['visitor_dashboard']['month'], 3)
+        self.assertEqual(response.context['visitor_dashboard']['year'], 3)
+        self.assertEqual(response.context['visitor_dashboard']['total'], 3)
+        self.assertEqual(response.context['visitor_dashboard']['online'], 2)
+        self.assertEqual(
+            set(response.context['visitor_dashboard']['online_ips']),
+            {'192.0.2.10', '192.0.2.11'},
+        )
         self.assertEqual(response.context['visitor_dashboard']['blocked_ips'], 1)
         self.assertEqual(
             next(
@@ -254,7 +328,7 @@ class VisitorTrackingTests(TestCase):
         response = self.client.get(reverse('admin:index'))
 
         self.assertEqual(response.status_code, 200)
-        self.assertNotContains(response, 'Visitor Security Dashboard')
+        self.assertNotContains(response, 'Visitor Statistics')
 
     def test_visitor_admin_list_is_consolidated_and_ordered_before_blocked_ips(self):
         user = get_user_model().objects.create_superuser(
@@ -442,7 +516,15 @@ class AdmissionApplicationTests(TestCase):
         self.assertContains(response, 'ভর্তি আবেদন ফরম')
         self.assertContains(response, 'পিতা (বাংলা)')
         self.assertContains(response, 'Khondakar Naser Uddin Secondary School')
-        self.assertContains(response, 'Website Developed by: Md. Imtiaz Sarder')
+        self.assertContains(response, 'Website Developed by:')
+        self.assertContains(response, 'href="https://www.facebook.com/mdimtiaz.joy.50"')
+
+    def test_application_print_page_has_clickable_phone_and_developer_links(self):
+        response = self.client.get(reverse('admission_application_print'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'href="tel:+8801714939122"')
+        self.assertContains(response, 'href="https://www.facebook.com/mdimtiaz.joy.50"')
 
     def test_admission_application_is_closed_by_default(self):
         response = self.client.get(reverse('admission_application_form'))

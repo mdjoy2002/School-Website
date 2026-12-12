@@ -29,8 +29,9 @@
         }
         .school-name { color: #103d75; font-size: 1.8rem; font-weight: 700; }
     </style>
+    <link rel="stylesheet" href="{% static 'css/responsive.css' %}?v=20261213-frame-bg">
 </head>
-<body>
+<body class="public-site-page">
     <main class="notice">
         <div class="school-name">
             {{ school_info.school_name_bangla|default:'খন্দকার নাসের উদ্দিন মাধ্যমিক বিদ্যালয়' }}

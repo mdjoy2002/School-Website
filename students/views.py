@@ -104,13 +104,26 @@ def student_credentials_view(request):
     # allow headmaster / assistant headmaster teacher users
     elif hasattr(request.user, 'teacher') and is_head_or_admin(request.user.teacher, request.user):
         allowed = True
+    elif hasattr(request.user, 'teacher'):
+        teacher = request.user.teacher
+        allowed = bool(
+            teacher.is_class_teacher
+            and teacher.class_teacher_of
+            and getattr(teacher, 'can_view_student_credentials', False)
+        )
 
     if not allowed:
         messages.error(request, 'Only headmaster or admin can access this page.')
         return redirect('student_login')
 
     class_groups = []
-    for class_level in ['6', '7', '8', '9', '10']:
+    class_levels = ['6', '7', '8', '9', '10']
+    if hasattr(request.user, 'teacher'):
+        teacher = request.user.teacher
+        if not is_head_or_admin(teacher, request.user):
+            class_levels = [teacher.class_teacher_of] if teacher.class_teacher_of else []
+
+    for class_level in class_levels:
         students = Student.objects.filter(current_class=class_level).order_by('class_roll', 'full_name')
         if students.exists():
             class_groups.append((class_level, students))

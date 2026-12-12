@@ -11,17 +11,28 @@
 <div id="content-main">
     {% if visitor_dashboard %}
     <section class="visitor-dashboard" aria-labelledby="visitor-dashboard-title">
-        <h1 id="visitor-dashboard-title">Visitor Security Dashboard</h1>
+        <h1 id="visitor-dashboard-title">Visitor Statistics</h1>
         <p class="visitor-dashboard__note">
-            Counts include dynamic GET/POST requests; static, media, admin, and utility requests are excluded.
-            Each IP/day uses one aggregate record incremented per request. Historical records start at one
-            because earlier request totals were not stored.
+            Daily, monthly, and yearly values count unique tracked IPs per day. “Who's Online” shows visitors
+            whose open website page sent a heartbeat within the last two minutes.
         </p>
         <div class="visitor-dashboard__cards">
-            <div class="visitor-dashboard__card"><strong>{{ visitor_dashboard.total_visits }}</strong><span>Total Requests</span></div>
-            <div class="visitor-dashboard__card"><strong>{{ visitor_dashboard.unique_ips }}</strong><span>Unique IPs</span></div>
-            <div class="visitor-dashboard__card"><strong>{{ visitor_dashboard.today_visitors }}</strong><span>Today's Visitors</span></div>
-            <div class="visitor-dashboard__card"><strong>{{ visitor_dashboard.blocked_ips }}</strong><span>Blocked IPs</span></div>
+            <div class="visitor-dashboard__card"><span>Users Today:</span><strong>{{ visitor_dashboard.today }}</strong></div>
+            <div class="visitor-dashboard__card"><span>Users Yesterday:</span><strong>{{ visitor_dashboard.yesterday }}</strong></div>
+            <div class="visitor-dashboard__card"><span>This Month:</span><strong>{{ visitor_dashboard.month }}</strong></div>
+            <div class="visitor-dashboard__card"><span>This Year:</span><strong>{{ visitor_dashboard.year }}</strong></div>
+            <div class="visitor-dashboard__card"><span>Total Users:</span><strong>{{ visitor_dashboard.total }}</strong></div>
+            <div class="visitor-dashboard__card"><span>Who's Online:</span><strong>{{ visitor_dashboard.online }}</strong></div>
+        </div>
+        <div class="visitor-dashboard__online">
+            <h2>Online Visitor IPs</h2>
+            <ul>
+                {% for ip_address in visitor_dashboard.online_ips %}
+                <li><code>{{ ip_address }}</code></li>
+                {% empty %}
+                <li>No visitors online right now.</li>
+                {% endfor %}
+            </ul>
         </div>
         <div class="visitor-dashboard__activity">
             <h2>Recent IP Activity</h2>
@@ -50,15 +61,17 @@
         .visitor-dashboard { margin: 0 0 24px; }
         .visitor-dashboard h1 { margin-bottom: 6px; }
         .visitor-dashboard__note { color: var(--body-quiet-color, #666); }
-        .visitor-dashboard__cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 18px 0; }
-        .visitor-dashboard__card { display: flex; flex-direction: column; gap: 5px; padding: 16px; border: 1px solid var(--hairline-color, #ddd); border-radius: 6px; background: var(--body-bg, #fff); }
-        .visitor-dashboard__card strong { font-size: 1.7rem; }
+        .visitor-dashboard__cards { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+        .visitor-dashboard__card { display: flex; align-items: center; gap: 5px; padding: 6px 9px; border: 1px solid var(--hairline-color, #ddd); border-radius: 4px; background: var(--body-bg, #fff); font-size: .85rem; }
+        .visitor-dashboard__card strong { font-size: .9rem; }
+        .visitor-dashboard__card span { color: var(--body-quiet-color, #666); }
+        .visitor-dashboard__online ul { display: flex; flex-wrap: wrap; gap: 6px; padding: 0; list-style: none; }
+        .visitor-dashboard__online li { padding: 4px 8px; border: 1px solid var(--hairline-color, #ddd); border-radius: 4px; }
         .visitor-dashboard__activity { margin-bottom: 24px; }
         .visitor-dashboard__activity table { width: 100%; }
         .visitor-dashboard__blocked { color: #ba2121; font-weight: 700; }
         .visitor-dashboard__active { color: #16803c; font-weight: 700; }
         .visitor-dashboard__links { margin-top: 12px; }
-        @media (max-width: 767px) { .visitor-dashboard__cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     </style>
     {% endif %}
     {% include "admin/app_list.html" with app_list=app_list|visitor_admin_model_order show_changelinks=True %}

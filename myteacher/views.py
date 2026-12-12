@@ -199,6 +199,15 @@ def dashboard_view(request):
         'can_manage_routine': teacher.is_class_teacher or is_head_teacher,
         'is_head_teacher': is_head_teacher,
         'is_headmaster': is_headmaster,
+        'can_print_student_list': class_teacher_feature_allowed(teacher, request.user, 'can_print_student_list'),
+        'can_print_result_cards': class_teacher_feature_allowed(teacher, request.user, 'can_print_result_cards'),
+        'can_print_custom_result_cards': class_teacher_feature_allowed(teacher, request.user, 'can_print_custom_result_cards'),
+        'can_view_student_credentials': class_teacher_feature_allowed(teacher, request.user, 'can_view_student_credentials'),
+        'can_generate_admit_cards': class_teacher_feature_allowed(teacher, request.user, 'can_generate_admit_cards'),
+        'can_generate_seat_plans': class_teacher_feature_allowed(teacher, request.user, 'can_generate_seat_plans'),
+        'can_print_id_cards': class_teacher_feature_allowed(teacher, request.user, 'can_print_id_cards'),
+        'can_print_result_summary': class_teacher_feature_allowed(teacher, request.user, 'can_print_result_summary'),
+        'can_use_manual_asr': class_teacher_feature_allowed(teacher, request.user, 'can_use_manual_asr'),
         'can_manage_sms': can_manage_sms,
     })
 
@@ -1032,9 +1041,9 @@ def student_corner_view(request):
         'class_students': class_students,
         'students': students,
         'search_query': search_query,
-        'can_generate_admit': is_head_teacher or (teacher.is_class_teacher and selected_class == teacher.class_teacher_of),
+        'can_generate_admit': class_teacher_feature_allowed(teacher, request.user, 'can_generate_admit_cards', selected_class),
         'can_view_old_students': teacher.designation == 'Headmaster',
-        'can_generate_seat': is_head_teacher or (teacher.is_class_teacher and selected_class == teacher.class_teacher_of),
+        'can_generate_seat': class_teacher_feature_allowed(teacher, request.user, 'can_generate_seat_plans', selected_class),
         'is_head_teacher': is_head_teacher,
     })
 
@@ -1061,6 +1070,8 @@ def old_student_details_view(request):
 def id_cards_view(request):
     teacher = request.user.teacher
     is_head_teacher = is_head_or_admin(teacher, request.user)
+    if not class_teacher_feature_allowed(teacher, request.user, 'can_print_id_cards'):
+        return HttpResponseForbidden("ID card print permission denied.")
     class_teacher_classes = get_teacher_class_teacher_classes(teacher)
     viewable_classes = get_teacher_viewable_classes(teacher, request.user)
 
@@ -1081,7 +1092,12 @@ def id_cards_view(request):
             old_student_year__isnull=True,
         ).order_by('class_roll')
 
-    can_download = selected_class in class_teacher_classes or is_head_teacher
+    can_download = class_teacher_feature_allowed(
+        teacher,
+        request.user,
+        'can_print_id_cards',
+        selected_class,
+    )
     current_year = datetime.date.today().year
     default_expiry_date = datetime.date(current_year, 12, 31)
 
@@ -1392,6 +1408,16 @@ def is_head_or_admin(teacher, user):
     return user.is_superuser or bool(
         teacher and teacher.designation in ['Headmaster', 'Assistant Headmaster']
     )
+
+
+def class_teacher_feature_allowed(teacher, user, feature_name, selected_class=None):
+    if is_head_or_admin(teacher, user):
+        return True
+    if not teacher or not teacher.is_class_teacher or not teacher.class_teacher_of:
+        return False
+    if selected_class and selected_class != teacher.class_teacher_of:
+        return False
+    return bool(getattr(teacher, feature_name, False))
 
 
 def get_teacher_allowed_classes(teacher):
@@ -2123,11 +2149,20 @@ def student_result_verification_view(request, token):
 @login_required
 def student_results_view(request):
     teacher = request.user.teacher
+    is_head_teacher = is_head_or_admin(teacher, request.user)
+    if not (
+        class_teacher_feature_allowed(teacher, request.user, 'can_print_result_cards')
+        or class_teacher_feature_allowed(teacher, request.user, 'can_print_result_summary')
+    ):
+        return HttpResponseForbidden("Result card print permission denied.")
+
     result_classes = list(
         Mark.objects.order_by('student__current_class')
             .values_list('student__current_class', flat=True)
             .distinct()
     )
+    if not is_head_teacher:
+        result_classes = [teacher.class_teacher_of] if teacher.class_teacher_of in result_classes else []
 
     selected_class = request.GET.get('class_level') or (result_classes[0] if result_classes else None)
 
@@ -2164,8 +2199,6 @@ def student_results_view(request):
 
     search_query = request.GET.get('search', '').strip()
     student_pk = request.GET.get('student_id', '').strip()
-    is_head_teacher = is_head_or_admin(teacher, request.user)
-
     if request.method == 'POST':
         if not is_head_teacher:
             return HttpResponseForbidden("Only headmaster or assistant headmaster can publish results.")
@@ -2253,7 +2286,12 @@ def student_results_view(request):
             )
             student_summary['result_published'] = result_published
 
-    can_download = is_head_teacher or (teacher.is_class_teacher and selected_class == teacher.class_teacher_of)
+    can_download = class_teacher_feature_allowed(
+        teacher,
+        request.user,
+        'can_print_result_cards',
+        selected_class,
+    )
 
     return render(request, 'myteacher/student_results.html', {
         'teacher': teacher,
@@ -2268,6 +2306,12 @@ def student_results_view(request):
         'result_data': student_summary,
         'class_summary': class_summary,
         'can_download': can_download,
+        'can_print_result_summary': class_teacher_feature_allowed(
+            teacher,
+            request.user,
+            'can_print_result_summary',
+            selected_class,
+        ),
         'is_head_teacher': is_head_teacher,
         'result_published': result_published,
         'publication': publication,
@@ -2291,8 +2335,13 @@ def student_results_pdf_view(request, student_id):
         is_published=True,
     ).exists()
     is_head_teacher = is_head_or_admin(teacher, request.user)
-    if not is_head_teacher and not (teacher.is_class_teacher and student.current_class == teacher.class_teacher_of):
-        return HttpResponseForbidden("Download permission denied.")
+    if not class_teacher_feature_allowed(
+        teacher,
+        request.user,
+        'can_print_result_cards',
+        student.current_class,
+    ):
+        return HttpResponseForbidden("Result card print permission denied.")
 
     context = {
         'result_data': student_summary,
@@ -2333,12 +2382,13 @@ def student_results_summary_pdf_view(request):
     else:
         if selected_class not in reportable_classes:
             return HttpResponseBadRequest('Class reports are available for classes 6 to 10.')
-        if not is_head_teacher and not (
-            teacher
-            and teacher.is_class_teacher
-            and selected_class == teacher.class_teacher_of
+        if not class_teacher_feature_allowed(
+            teacher,
+            request.user,
+            'can_print_result_summary',
+            selected_class,
         ):
-            return HttpResponseForbidden('Download permission denied.')
+            return HttpResponseForbidden('Class result summary print permission denied.')
         class_levels = [selected_class]
 
     result_groups = []
@@ -2415,6 +2465,8 @@ def generate_admit_card(request):
         teacher = request.user.teacher
         class_teacher_classes = get_teacher_class_teacher_classes(teacher)
         is_head_teacher = is_head_or_admin(teacher, request.user)
+        if not class_teacher_feature_allowed(teacher, request.user, 'can_generate_admit_cards'):
+            return HttpResponseForbidden("Admit card permission denied.")
         
         student_ids = request.POST.getlist('student_ids')
         exam_name = request.POST.get('exam_name') or 'Examination'
@@ -2451,6 +2503,8 @@ def generate_seat_plan(request):
         teacher = request.user.teacher
         class_teacher_classes = get_teacher_class_teacher_classes(teacher)
         is_head_teacher = is_head_or_admin(teacher, request.user)
+        if not class_teacher_feature_allowed(teacher, request.user, 'can_generate_seat_plans'):
+            return HttpResponseForbidden("Seat plan permission denied.")
         
         student_ids = request.POST.getlist('student_ids')
         exam_name = request.POST.get('exam_name')
@@ -2481,7 +2535,11 @@ def generate_seat_plan(request):
 
 def _manual_asr_allowed(request):
     teacher = getattr(request.user, 'teacher', None)
-    return is_head_or_admin(teacher, request.user)
+    if is_head_or_admin(teacher, request.user):
+        return True
+    if not teacher or not teacher.is_class_teacher:
+        return False
+    return bool(getattr(teacher, 'can_use_manual_asr', False))
 
 
 def _manual_asr_context(request, action):
@@ -2744,6 +2802,10 @@ def manual_asr_view(request):
     if action not in ('seat', 'admit', 'result'):
         action = ''
 
+    teacher = getattr(request.user, 'teacher', None)
+    if action and not class_teacher_feature_allowed(teacher, request.user, 'can_use_manual_asr'):
+        return HttpResponseForbidden("Manual ASR permission denied.")
+
     context = _manual_asr_context(request, action)
     if request.method == 'POST':
         if not action:
@@ -2991,13 +3053,24 @@ def student_list_view(request):
         students_qs = students_qs.filter(current_class=class_filter)
 
     students = students_qs.order_by('current_class', 'class_roll')
-    can_generate = is_head_teacher or (teacher.is_class_teacher and class_filter == teacher.class_teacher_of)
+    can_generate_admit = class_teacher_feature_allowed(
+        teacher,
+        request.user,
+        'can_generate_admit_cards',
+        class_filter or None,
+    )
+    can_generate_seat = class_teacher_feature_allowed(
+        teacher,
+        request.user,
+        'can_generate_seat_plans',
+        class_filter or None,
+    )
     return render(request, 'myteacher/student_list.html', {
         'students': students,
         'selected_class': class_filter,
         'is_head_teacher': is_head_teacher,
-        'can_generate_admit': can_generate,
-        'can_generate_seat': can_generate,
+        'can_generate_admit': can_generate_admit,
+        'can_generate_seat': can_generate_seat,
     })
 
 
@@ -3005,8 +3078,8 @@ def student_list_view(request):
 def student_list_report_view(request):
     teacher = request.user.teacher
     is_head_teacher = is_head_or_admin(teacher, request.user)
-    if not is_head_teacher and not teacher.is_class_teacher:
-        return HttpResponseForbidden('Only headmaster, assistant headmaster, or class teacher can access this page.')
+    if not class_teacher_feature_allowed(teacher, request.user, 'can_print_student_list'):
+        return HttpResponseForbidden('Student list print permission denied.')
 
     if is_head_teacher:
         selected_class = request.GET.get('class_filter', 'all')

@@ -42,6 +42,55 @@
         .student-list-toolbar-left, .student-list-toolbar-right { width: 100%; justify-content: stretch; }
         .search-input, .custom-select { width: 100%; }
     }
+    html[data-theme="dark"] body.pt-body #studentForm.student-list-card,
+    html[data-bs-theme="dark"] body.pt-body #studentForm.student-list-card {
+        background: #14281f !important;
+        border-color: rgba(255, 255, 255, .18) !important;
+    }
+    html[data-theme="dark"] body.pt-body #studentForm .student-list-toolbar,
+    html[data-bs-theme="dark"] body.pt-body #studentForm .student-list-toolbar {
+        background: #14281f !important;
+        color: #edf7f1 !important;
+        border-color: rgba(255, 255, 255, .18) !important;
+    }
+    html[data-theme="dark"] body.pt-body #studentForm .search-input,
+    html[data-theme="dark"] body.pt-body #studentForm .custom-select,
+    html[data-bs-theme="dark"] body.pt-body #studentForm .search-input,
+    html[data-bs-theme="dark"] body.pt-body #studentForm .custom-select {
+        color: #f3fbf6 !important;
+        background: #0c1b15 !important;
+        border-color: #527362 !important;
+        color-scheme: dark;
+    }
+    html[data-theme="dark"] body.pt-body #studentForm .search-input::placeholder,
+    html[data-bs-theme="dark"] body.pt-body #studentForm .search-input::placeholder {
+        color: #b7c9bf !important;
+        opacity: 1;
+    }
+    html[data-theme="dark"] body.pt-body #studentForm .custom-select option,
+    html[data-bs-theme="dark"] body.pt-body #studentForm .custom-select option {
+        color: #f3fbf6;
+        background: #0c1b15;
+    }
+    @media (prefers-color-scheme: dark) {
+        html:not([data-theme="light"]):not([data-bs-theme="light"]) body.pt-body #studentForm .student-list-toolbar,
+        html:not([data-theme="light"]):not([data-bs-theme="light"]) body.pt-body #studentForm.student-list-card {
+            background: #14281f !important;
+            color: #edf7f1 !important;
+            border-color: rgba(255, 255, 255, .18) !important;
+        }
+        html:not([data-theme="light"]):not([data-bs-theme="light"]) body.pt-body #studentForm .search-input,
+        html:not([data-theme="light"]):not([data-bs-theme="light"]) body.pt-body #studentForm .custom-select {
+            color: #f3fbf6 !important;
+            background: #0c1b15 !important;
+            border-color: #527362 !important;
+            color-scheme: dark;
+        }
+        html:not([data-theme="light"]):not([data-bs-theme="light"]) body.pt-body #studentForm .search-input::placeholder {
+            color: #b7c9bf !important;
+            opacity: 1;
+        }
+    }
     @media print {
         .no-print { display: none !important; }
         .student-list-card { border: none; box-shadow: none; }

@@ -51,6 +51,7 @@ def google_verify(request):
 
 urlpatterns = [
     path('sms/webhook/', sms_webhook, name='httpsms_webhook'),
+    path('visitor-heartbeat/', views.visitor_heartbeat, name='visitor_heartbeat'),
     path('published/student-result-online/<str:token>/', student_result_verification_view, name='public_result_card_verify'),
     path('knu2026/sms/', include('sms_management.urls')),
     path(
