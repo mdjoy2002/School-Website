@@ -29,7 +29,7 @@
             <div class="d-flex justify-content-between align-items-center mb-4">
                 <div>
                     <h4 class="mb-0 bangla-text"><i class="fas fa-filter text-primary me-2"></i>শ্রেণি, বিষয় ও পরীক্ষার ধরন নির্বাচন করুন</h4>
-                    <p class="text-muted small mb-0">{% if is_master_account %}Admin/Headmaster মোড: সকল শ্রেণি ও বিষয় দেখাবে।{% else %}শুধুমাত্র আপনার নির্ধারিত শ্রেণি ও বিষয় এখানে দেখাবে।{% endif %}</p>
+                    <p class="text-muted small mb-0">শুধুমাত্র আপনার নির্ধারিত শ্রেণি ও বিষয় এখানে দেখাবে।</p>
                 </div>
                 <div class="d-flex gap-2">
                     <a href="{% url 'myteacher:dashboard' %}" class="btn btn-outline-primary"><i class="fas fa-arrow-left me-2"></i>Back to Dashboard</a>
@@ -125,7 +125,6 @@
                             <th>Total</th>
                             <th>Grade</th>
                             <th>Point</th>
-                            <th>Overall Result</th>
                             <th>Details</th>
                         </tr>
                     </thead>
@@ -151,25 +150,6 @@
                             </td>
                             <td>
                                 <span id="gpa_{{ s.id }}" class="badge bg-secondary badge-grade">{{ s.gpa }}</span>
-                            </td>
-                            <td style="min-width: 150px;">
-                                {% if s.result_preview.has_marks %}
-                                <div class="small lh-lg">
-                                    <strong>GPA:</strong> {{ s.result_preview.overall_gpa }}<br>
-                                    <strong>Grade:</strong> {{ s.result_preview.overall_grade }}<br>
-                                    <strong>Status:</strong>
-                                    {% if s.result_preview.result_status == 'Pass' %}
-                                    <span class="text-success fw-bold">Pass</span>
-                                    {% elif s.result_preview.result_status == 'Fail' %}
-                                    <span class="text-danger fw-bold">Fail</span>
-                                    {% else %}
-                                    {{ s.result_preview.result_status }}
-                                    {% endif %}<br>
-                                    <strong>Position:</strong> {{ s.result_preview.position_display|default:'-' }}
-                                </div>
-                                {% else %}
-                                <span class="text-muted small">Marks incomplete</span>
-                                {% endif %}
                             </td>
                             <td>
                                 <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modal{{ s.id }}">View</button>
@@ -203,6 +183,13 @@
             </div>
             <div class="card-footer bg-white border-0 p-4 text-end">
                 <div class="d-flex flex-column flex-md-row align-items-stretch justify-content-end gap-2">
+                    {% if selected_class and selected_subject and selected_exam and selected_year %}
+                    <a href="{% url 'myteacher:student_results' %}?class_level={{ selected_class|urlencode }}&exam_type={{ selected_exam|urlencode }}&exam_year={{ selected_year|urlencode }}"
+                       class="btn btn-primary btn-lg shadow-sm px-4 bangla-text"
+                       style="min-width: 180px;">
+                        <i class="fas fa-award me-2"></i>ফলাফল কার্ড দেখুন
+                    </a>
+                    {% endif %}
                     <button type="submit" name="save_draft" class="btn btn-outline-secondary btn-lg shadow-sm px-4 bangla-text" style="min-width: 150px;">Draft</button>
                     <button type="submit" name="final_submit" class="btn btn-success btn-lg shadow-sm px-4 bangla-text" style="min-width: 150px;">Final Submit</button>
                 </div>

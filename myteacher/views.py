@@ -338,18 +338,13 @@ def mark_entry_view(request):
             else:
                 student.total_mark = Decimal('0.00')
                 student.grade, student.gpa = calculate_grade_and_gpa(0)
-            student.result_preview = get_student_result_summary(
-                student,
-                selected_exam,
-                selected_year,
-            )
 
     if request.method == 'POST':
-        url = reverse('myteacher:mark_entry')
         subject_id = request.POST.get('subject_id')
         s_class = request.POST.get('class_level')
         exam_type = request.POST.get('exam_type')
         exam_year = request.POST.get('exam_year') or str(datetime.date.today().year)
+        url = reverse('myteacher:mark_entry')
         
         # Validate class is assigned to teacher
         if s_class not in assigned_classes:
@@ -381,22 +376,26 @@ def mark_entry_view(request):
             ct = request.POST.get(f'ct_{student.id}', 0) or 0
             prac = request.POST.get(f'prac_{student.id}', 0) or 0
 
-            try:
-                obj = Decimal(obj)
-            except (TypeError, ValueError, InvalidOperation):
-                obj = Decimal('0.00')
-            try:
-                sub = Decimal(sub)
-            except (TypeError, ValueError, InvalidOperation):
-                sub = Decimal('0.00')
-            try:
-                ct = Decimal(ct)
-            except (TypeError, ValueError, InvalidOperation):
-                ct = Decimal('0.00')
-            try:
-                prac = Decimal(prac)
-            except (TypeError, ValueError, InvalidOperation):
-                prac = Decimal('0.00')
+            parsed_values = []
+            for label, raw_value in (
+                ('Objective', obj),
+                ('Subjective', sub),
+                ('Class Test', ct),
+                ('Practical', prac),
+            ):
+                try:
+                    value = Decimal(str(raw_value).strip())
+                except (TypeError, ValueError, InvalidOperation):
+                    value = Decimal('0.00')
+                if not value.is_finite():
+                    messages.error(request, f'{student.full_name}: {label} নম্বর সঠিকভাবে লিখুন।')
+                    return redirect(f"{url}?class_level={s_class}&subject_id={subject_id}&exam_type={exam_type}&exam_year={exam_year}")
+                if value < 0:
+                    messages.error(request, f'{student.full_name}: {label} নম্বর ঋণাত্মক হতে পারবে না।')
+                    return redirect(f"{url}?class_level={s_class}&subject_id={subject_id}&exam_type={exam_type}&exam_year={exam_year}")
+                parsed_values.append(value)
+
+            obj, sub, ct, prac = parsed_values
 
             total_mark = obj + sub + ct + prac
             if (
@@ -532,8 +531,6 @@ def mark_entry_history_view(request):
 
         if selected_subject:
             selected_subject_obj = get_object_or_404(Subject, id=selected_subject)
-            if selected_subject_obj.class_level != selected_class:
-                return HttpResponseForbidden("The selected subject does not belong to this class.")
             marks = marks.filter(subject=selected_subject_obj)
 
         if selected_exam:
