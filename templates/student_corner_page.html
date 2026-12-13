@@ -195,8 +195,8 @@
                                         <td class="fw-bold">{{ item.title }}</td>
                                         <td>{{ item.created_at|date:"d M, Y" }}</td>
                                         <td class="text-center">
-                                            <a href="{{ item.pdf_file.url }}" class="btn btn-sm btn-info rounded-pill px-3" target="_blank">
-                                                <i class="fas fa-eye"></i> PDF দেখুন
+                                            <a href="{% url 'student_corner_pdf_download' item.pk %}" download class="btn btn-sm btn-info rounded-pill px-3">
+                                                <i class="fas fa-download"></i> PDF ডাউনলোড
                                             </a>
                                         </td>
                                     </tr>

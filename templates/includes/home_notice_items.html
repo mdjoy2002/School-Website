@@ -2,7 +2,7 @@
 <tr class="notice-row routine-row">
     <td class="notice-sl">{{ forloop.counter }}</td>
     <td class="notice-title-cell">
-        <a href="{{ routine.pdf_file.url }}" target="_blank" class="notice-link" tabindex="{% if is_duplicate %}-1{% else %}0{% endif %}">
+        <a href="{% url 'exam_routine_download' routine.pk %}" class="notice-link" tabindex="{% if is_duplicate %}-1{% else %}0{% endif %}">
             <span class="notice-icon routine-icon"><i class="fas fa-calendar-check"></i></span>
             <span class="notice-text-wrap">
                 <span class="notice-label badge-routine">রুটিন</span>
@@ -11,7 +11,7 @@
         </a>
     </td>
     <td class="notice-action-cell">
-        <a href="{{ routine.pdf_file.url }}" class="notice-download" download aria-label="রুটিন ডাউনলোড" tabindex="{% if is_duplicate %}-1{% else %}0{% endif %}"><i class="fas fa-download"></i></a>
+        <a href="{% url 'exam_routine_download' routine.pk %}" download class="notice-download" aria-label="রুটিন ডাউনলোড" tabindex="{% if is_duplicate %}-1{% else %}0{% endif %}"><i class="fas fa-download"></i></a>
     </td>
 </tr>
 {% endfor %}
@@ -34,7 +34,7 @@
         </a>
     </td>
     <td class="notice-action-cell">
-        <a href="{{ notice.file.url }}" class="notice-download" download aria-label="নোটিশ ডাউনলোড" tabindex="{% if is_duplicate %}-1{% else %}0{% endif %}"><i class="fas fa-download"></i></a>
+        <a href="{% url 'notice_download' notice.pk %}" download class="notice-download" aria-label="নোটিশ ডাউনলোড" tabindex="{% if is_duplicate %}-1{% else %}0{% endif %}"><i class="fas fa-download"></i></a>
     </td>
 </tr>
 {% empty %}

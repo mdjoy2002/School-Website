@@ -247,7 +247,7 @@
                                 </span>
                             </td>
                             <td class="text-center">
-                                <a href="{{ item.pdf_file.url }}" class="btn btn-download shadow-sm" target="_blank">
+                                <a href="{% url 'admission_pdf_download' item.pk %}" download class="btn btn-download shadow-sm">
                                     <i class="fas fa-cloud-download-alt me-1"></i> ডাউনলোড
                                 </a>
                             </td>

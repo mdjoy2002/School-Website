@@ -148,11 +148,47 @@ def notice_detail_view(request, notice_id):
 
 def notice_download_view(request, notice_id):
     notice = get_object_or_404(Notice, id=notice_id, is_active=True)
-    return FileResponse(
-        notice.file.open('rb'),
+    return _pdf_download_response(notice.file)
+
+
+def _pdf_download_response(file_field):
+    if not file_field or not file_field.storage.exists(file_field.name):
+        raise Http404
+    response = FileResponse(
+        file_field.open('rb'),
         as_attachment=True,
-        filename=os.path.basename(notice.file.name),
+        filename=os.path.basename(file_field.name),
+        content_type=mimetypes.guess_type(file_field.name)[0] or 'application/pdf',
     )
+    response.block_size = 64 * 1024
+    response['Content-Length'] = str(file_field.size)
+    response['Cache-Control'] = 'public, max-age=86400'
+    response['Accept-Ranges'] = 'bytes'
+    return response
+
+
+@require_GET
+def exam_routine_download_view(request, routine_id):
+    routine = get_object_or_404(ExamRoutine, id=routine_id)
+    return _pdf_download_response(routine.pdf_file)
+
+
+@require_GET
+def student_corner_pdf_download_view(request, item_id):
+    item = get_object_or_404(StudentCornerData, id=item_id)
+    return _pdf_download_response(item.pdf_file)
+
+
+@require_GET
+def admission_pdf_download_view(request, item_id):
+    item = get_object_or_404(AdmissionInfo, id=item_id)
+    return _pdf_download_response(item.pdf_file)
+
+
+@require_GET
+def result_pdf_download_view(request, item_id):
+    item = get_object_or_404(ResultData, id=item_id)
+    return _pdf_download_response(item.file)
 
 
 # পরীক্ষার রুটিন টেবিল পেজের ভিউ (exam_routine.html)

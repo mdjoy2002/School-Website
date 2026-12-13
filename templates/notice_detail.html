@@ -104,7 +104,7 @@
                     <p class="text-muted mb-2"><i class="far fa-calendar-alt me-2"></i>প্রকাশের তারিখ: {{ notice.created_at|date:"d/m/Y" }}</p>
                     <h1 class="notice-title h2 fw-bold mb-0">{{ notice.title }}</h1>
                 </div>
-                <a href="{% url 'notice_download' notice.pk %}" class="btn btn-primary rounded-pill px-4 flex-shrink-0">
+                <a href="{% url 'notice_download' notice.pk %}" download class="btn btn-primary rounded-pill px-4 flex-shrink-0">
                     <i class="fas fa-download me-2"></i>নোটিশ ডাউনলোড
                 </a>
             </div>

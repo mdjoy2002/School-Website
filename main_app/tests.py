@@ -28,10 +28,14 @@ from main_app.models import (
     CommitteeMember,
     DailyVisitor,
     EntryPopupImage,
+    ExamRoutine,
     GalleryCategory,
     GalleryImage,
     LeadershipProfile,
     Notice,
+    AdmissionInfo,
+    ResultData,
+    StudentCornerData,
     VisitorProfile,
 )
 from main_app.security import get_client_ip
@@ -1320,7 +1324,51 @@ class NoticeLinkTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn('attachment', response['Content-Disposition'])
         self.assertIn('notice.pdf', response['Content-Disposition'])
-        self.assertEqual(b''.join(response.streaming_content), b'%PDF-1.4 test notice')
+        downloaded_content = b''.join(response.streaming_content)
+        response.close()
+        self.assertEqual(downloaded_content, b'%PDF-1.4 test notice')
+
+    def test_uploaded_public_pdfs_download_as_attachments(self):
+        routine = ExamRoutine.objects.create(
+            title='Class 10 Routine',
+            target_class='10',
+            pdf_file=SimpleUploadedFile('routine.pdf', b'%PDF-1.4 routine'),
+        )
+        corner = StudentCornerData.objects.create(
+            title='Student Syllabus',
+            category='SYLLABUS',
+            pdf_file=SimpleUploadedFile('syllabus.pdf', b'%PDF-1.4 syllabus'),
+        )
+        admission = AdmissionInfo.objects.create(
+            title='Admission Form',
+            category='form',
+            pdf_file=SimpleUploadedFile('admission.pdf', b'%PDF-1.4 admission'),
+        )
+        result = ResultData.objects.create(
+            title='SSC Result',
+            category='public',
+            file=SimpleUploadedFile('result.pdf', b'%PDF-1.4 result'),
+        )
+
+        cases = (
+            ('exam_routine_download', routine.pk, 'routine.pdf', b'%PDF-1.4 routine'),
+            ('student_corner_pdf_download', corner.pk, 'syllabus.pdf', b'%PDF-1.4 syllabus'),
+            ('admission_pdf_download', admission.pk, 'admission.pdf', b'%PDF-1.4 admission'),
+            ('result_pdf_download', result.pk, 'result.pdf', b'%PDF-1.4 result'),
+        )
+
+        for url_name, object_id, filename, content in cases:
+            with self.subTest(url_name=url_name):
+                response = self.client.get(reverse(url_name, args=[object_id]))
+                self.assertEqual(response.status_code, 200)
+                self.assertIn('attachment', response['Content-Disposition'])
+                self.assertIn(filename, response['Content-Disposition'])
+                self.assertEqual(response['Accept-Ranges'], 'bytes')
+                self.assertEqual(response['Cache-Control'], 'public, max-age=86400')
+                self.assertGreater(int(response['Content-Length']), 0)
+                content_downloaded = b''.join(response.streaming_content)
+                response.close()
+                self.assertEqual(content_downloaded, content)
 
     def test_inactive_notice_is_not_publicly_accessible(self):
         notice = self.create_notice(is_active=False)
