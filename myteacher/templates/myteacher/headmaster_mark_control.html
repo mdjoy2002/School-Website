@@ -1,0 +1,172 @@
+{% extends 'myteacher/base.html' %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <h2 class="mb-1"><i class="fas fa-sliders text-success me-2"></i>Headmaster Mark Control</h2>
+            <p class="text-muted mb-0">সব teacher-এর subject mark Headmaster হিসেবে এখানে review, update ও ফলাফল কার্ডে apply করুন।</p>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="{% url 'myteacher:dashboard' %}" class="btn btn-outline-secondary">Dashboard</a>
+            <a href="{% url 'myteacher:mark_entry' %}" class="btn btn-outline-primary">Normal Mark Entry</a>
+            <a href="{% url 'myteacher:student_results' %}" class="btn btn-success">Result Cards</a>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body">
+            <form method="get" class="row g-3">
+                <div class="col-md-3">
+                    <label class="form-label fw-bold">শ্রেণি</label>
+                    <select name="class_level" class="form-select" onchange="this.form.submit()">
+                        <option value="">-- Select Class --</option>
+                        {% for value, label in class_choices %}
+                        <option value="{{ value }}" {% if selected_class == value %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label fw-bold">Subject</label>
+                    <select name="subject_id" class="form-select" onchange="this.form.submit()" {% if not selected_class %}disabled{% endif %}>
+                        <option value="">-- Select Subject --</option>
+                        {% for subject in subjects %}
+                        <option value="{{ subject.id }}" {% if selected_subject == subject.id|stringformat:"s" %}selected{% endif %}>
+                            {{ subject.subject_name }}{% if subject.subject_type != '0' %} {{ subject.get_subject_type_display }}{% endif %}{% if subject.group_name %} ({{ subject.group_name }}){% endif %}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label fw-bold">পরীক্ষা</label>
+                    <select name="exam_type" class="form-select" onchange="this.form.submit()" {% if not selected_subject_obj %}disabled{% endif %}>
+                        <option value="">-- Select Exam --</option>
+                        {% for value, label in exam_choices %}
+                        <option value="{{ value }}" {% if selected_exam == value %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label fw-bold">পরীক্ষার বছর</label>
+                    <select name="exam_year" class="form-select" onchange="this.form.submit()" {% if not selected_subject_obj %}disabled{% endif %}>
+                        {% for year in exam_years %}
+                        <option value="{{ year }}" {% if selected_year == year %}selected{% endif %}>{{ year }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    {% if selected_subject_obj and selected_exam %}
+    {% if selected_subject_obj.is_religion_based %}
+    <div class="alert alert-info">Religion filter: Only {{ selected_subject_obj.effective_religion }} students are shown.</div>
+    {% endif %}
+    {% if selected_subject_obj.group_name and selected_class in '910' %}
+    <div class="alert alert-info">Group filter: Only {{ selected_subject_obj.group_name }} students are shown.</div>
+    {% endif %}
+
+    <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="class_level" value="{{ selected_class }}">
+        <input type="hidden" name="subject_id" value="{{ selected_subject_obj.id }}">
+        <input type="hidden" name="exam_type" value="{{ selected_exam }}">
+        <input type="hidden" name="exam_year" value="{{ selected_year }}">
+        <input type="hidden" id="fullMark" value="{{ selected_subject_obj.full_mark_value }}">
+
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                <strong>{{ selected_subject_obj.subject_name }} — Class {{ selected_class }}</strong>
+                <span>Full Mark: {{ selected_subject_obj.full_mark_value|floatformat:2 }}</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Roll</th>
+                            <th>Student</th>
+                            <th>Subjective</th>
+                            <th>Objective</th>
+                            <th>Class Test</th>
+                            {% if selected_subject_obj.has_practical %}<th>Practical</th>{% endif %}
+                            <th>Total</th>
+                            <th>Grade</th>
+                            <th>GPA</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for student in students %}
+                        <tr>
+                            <td class="fw-bold">{{ student.class_roll }}</td>
+                            <td>
+                                <div class="fw-bold">{{ student.full_name }}</div>
+                                <small class="text-muted">{{ student.student_id }}</small>
+                            </td>
+                            <td><input type="number" min="0" step="0.01" name="subjective_{{ student.id }}" class="form-control mark-input" data-student-id="{{ student.id }}" value="{{ student.existing_mark.subjective_mark|default_if_none:'' }}"></td>
+                            <td><input type="number" min="0" step="0.01" name="objective_{{ student.id }}" class="form-control mark-input" data-student-id="{{ student.id }}" value="{{ student.existing_mark.objective_mark|default_if_none:'' }}"></td>
+                            <td><input type="number" min="0" step="0.01" name="class_test_{{ student.id }}" class="form-control mark-input" data-student-id="{{ student.id }}" value="{{ student.existing_mark.class_test_mark|default_if_none:'' }}"></td>
+                            {% if selected_subject_obj.has_practical %}
+                            <td><input type="number" min="0" step="0.01" name="practical_{{ student.id }}" class="form-control mark-input" data-student-id="{{ student.id }}" value="{{ student.existing_mark.practical_mark|default_if_none:'' }}"></td>
+                            {% endif %}
+                            <td><strong id="total_{{ student.id }}">{{ student.existing_mark.total_mark|default:'0.00'|floatformat:2 }}</strong></td>
+                            <td><span id="grade_{{ student.id }}" class="badge bg-secondary">{{ student.grade|default:'-' }}</span></td>
+                            <td><span id="gpa_{{ student.id }}" class="badge bg-secondary">{{ student.gpa|default:'0.00' }}</span></td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="{% if selected_subject_obj.has_practical %}9{% else %}8{% endif %}" class="text-center text-muted py-4">এই filter অনুযায়ী কোনো শিক্ষার্থী পাওয়া যায়নি।</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="card-footer bg-white d-flex flex-wrap justify-content-end gap-2">
+                <button type="submit" name="save_draft" class="btn btn-outline-secondary px-4">Draft</button>
+                <button type="submit" name="final_submit" class="btn btn-success px-4">Final Submit / Apply to Result Card</button>
+            </div>
+        </div>
+    </form>
+    {% else %}
+    <div class="alert alert-warning">শ্রেণি, subject এবং পরীক্ষার ধরন নির্বাচন করুন।</div>
+    {% endif %}
+</div>
+
+<script>
+function calculateGrade(total, fullMark) {
+    const percentage = fullMark > 0 ? (total / fullMark) * 100 : 0;
+    if (percentage >= 80) return ['A+', '5.00'];
+    if (percentage >= 70) return ['A', '4.00'];
+    if (percentage >= 60) return ['A-', '3.50'];
+    if (percentage >= 50) return ['B', '3.00'];
+    if (percentage >= 40) return ['C', '2.00'];
+    if (percentage >= 33) return ['D', '1.00'];
+    return ['F', '0.00'];
+}
+
+function updateMarkRow(studentId) {
+    const names = ['subjective', 'objective', 'class_test', 'practical'];
+    let total = 0;
+    names.forEach(name => {
+        const input = document.querySelector(`[name="${name}_${studentId}"]`);
+        if (input) total += parseFloat(input.value || 0);
+    });
+    const fullMark = parseFloat(document.getElementById('fullMark')?.value || 100);
+    const result = calculateGrade(total, fullMark);
+    const totalElement = document.getElementById(`total_${studentId}`);
+    const gradeElement = document.getElementById(`grade_${studentId}`);
+    const gpaElement = document.getElementById(`gpa_${studentId}`);
+    if (totalElement) totalElement.textContent = total.toFixed(2);
+    if (gradeElement) gradeElement.textContent = result[0];
+    if (gpaElement) gpaElement.textContent = result[1];
+    if (total > fullMark) {
+        alert(`মোট নম্বর সর্বোচ্চ পূর্ণ নম্বর ${fullMark}-এর বেশি হতে পারবে না।`);
+    }
+}
+
+document.querySelectorAll('.mark-input').forEach(input => {
+    input.addEventListener('input', () => updateMarkRow(input.dataset.studentId));
+});
+</script>
+{% endblock %}

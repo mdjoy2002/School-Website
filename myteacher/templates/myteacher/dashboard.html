@@ -439,6 +439,13 @@
                     <a href="{% url 'myteacher:mark_entry' %}" class="td-cta">
                         <i class="fas fa-edit"></i>Go to Mark Entry
                     </a>
+                    {% if is_headmaster %}
+                    <a href="{% url 'myteacher:headmaster_mark_control' %}" class="td-action td-a-dark">
+                        <span class="td-action-icon"><i class="fas fa-sliders"></i></span>
+                        <span class="td-action-text">Headmaster Mark Control</span>
+                        <i class="fas fa-chevron-right td-chev"></i>
+                    </a>
+                    {% endif %}
                     <a href="{% url 'myteacher:student_corner' %}" class="td-action td-a-secondary">
                         <span class="td-action-icon"><i class="fas fa-graduation-cap"></i></span>
                         <span class="td-action-text">Student Corner</span>

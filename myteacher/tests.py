@@ -3358,6 +3358,96 @@ class RoutineOnlySubjectAdminTests(TestCase):
         self.assertNotContains(response, 'Bangla + Practical')
 
 
+class HeadmasterMarkControlTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_superuser(
+            username='headmaster-control',
+            email='headmaster-control@example.com',
+            password='test-password',
+        )
+        self.student = Student.objects.create(
+            photo='',
+            full_name='Control Student',
+            father_name='Father',
+            mother_name='Mother',
+            student_id='8000001',
+            gender='Male',
+            date_of_birth='2008-01-01',
+            current_class='9',
+            class_roll=1,
+            shift='Day',
+            mobile_num='01700000000',
+            group='Science',
+            religion='Islam',
+        )
+        self.subject = Subject.objects.create(
+            subject_name='Physics',
+            subject_type='1',
+            religion='None',
+            class_level='9',
+            group_name='Science',
+            has_practical=True,
+            full_mark=Decimal('100.00'),
+        )
+        self.client.force_login(self.user)
+
+    def test_headmaster_mark_control_page_is_separate_from_normal_mark_entry(self):
+        response = self.client.get(reverse('myteacher:headmaster_mark_control'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Headmaster Mark Control')
+        self.assertContains(response, 'Normal Mark Entry')
+
+    def test_headmaster_can_update_marks_and_result_card_data(self):
+        response = self.client.post(reverse('myteacher:headmaster_mark_control'), {
+            'class_level': '9',
+            'subject_id': str(self.subject.id),
+            'exam_type': 'Annual',
+            'exam_year': '2026',
+            f'subjective_{self.student.id}': '40',
+            f'objective_{self.student.id}': '30',
+            f'class_test_{self.student.id}': '10',
+            f'practical_{self.student.id}': '20',
+            'final_submit': '1',
+        })
+
+        self.assertEqual(response.status_code, 302)
+        mark = Mark.objects.get(
+            student=self.student,
+            subject=self.subject,
+            exam_type='Annual',
+            exam_year=2026,
+        )
+        self.assertEqual(mark.subjective_mark, Decimal('40.00'))
+        self.assertEqual(mark.objective_mark, Decimal('30.00'))
+        self.assertEqual(mark.practical_mark, Decimal('20.00'))
+        self.assertEqual(mark.total_mark, Decimal('100.00'))
+
+    def test_headmaster_mark_control_rejects_negative_and_over_total_marks(self):
+        negative = self.client.post(reverse('myteacher:headmaster_mark_control'), {
+            'class_level': '9',
+            'subject_id': str(self.subject.id),
+            'exam_type': 'Annual',
+            'exam_year': '2026',
+            f'subjective_{self.student.id}': '-1',
+            'final_submit': '1',
+        })
+        self.assertEqual(negative.status_code, 302)
+        self.assertFalse(Mark.objects.filter(student=self.student, subject=self.subject).exists())
+
+        over_total = self.client.post(reverse('myteacher:headmaster_mark_control'), {
+            'class_level': '9',
+            'subject_id': str(self.subject.id),
+            'exam_type': 'Annual',
+            'exam_year': '2026',
+            f'subjective_{self.student.id}': '60',
+            f'objective_{self.student.id}': '50',
+            'final_submit': '1',
+        })
+        self.assertEqual(over_total.status_code, 302)
+        self.assertFalse(Mark.objects.filter(student=self.student, subject=self.subject).exists())
+
+
 class GroupSpecificSubjectTests(TestCase):
     def setUp(self):
         user = get_user_model().objects.create_user(

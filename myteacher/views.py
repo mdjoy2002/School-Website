@@ -262,6 +262,154 @@ def teacher_directory_view(request):
 
 
 @login_required
+def headmaster_mark_control_view(request):
+    teacher = getattr(request.user, 'teacher', None)
+    if not request.user.is_superuser and (not teacher or teacher.designation != 'Headmaster'):
+        return HttpResponseForbidden("Only the Headmaster can control all subject marks.")
+
+    selected_class = request.GET.get('class_level') or request.POST.get('class_level')
+    selected_subject = request.GET.get('subject_id') or request.POST.get('subject_id')
+    selected_exam = request.GET.get('exam_type') or request.POST.get('exam_type')
+    selected_year = request.GET.get('exam_year') or request.POST.get('exam_year') or str(datetime.date.today().year)
+
+    subjects = Subject.objects.filter(
+        class_level=selected_class,
+        is_routine_only=False,
+    ).order_by('subject_name') if selected_class else Subject.objects.none()
+    selected_subject_obj = subjects.filter(pk=selected_subject).first() if selected_subject else None
+    students = Student.objects.none()
+
+    exam_years = [str(year) for year in range(datetime.date.today().year - 3, datetime.date.today().year + 2)]
+    url = reverse('myteacher:headmaster_mark_control')
+
+    if request.method == 'POST':
+        if not selected_class or not selected_subject_obj or not selected_exam:
+            messages.error(request, 'শ্রেণি, subject এবং পরীক্ষার ধরন নির্বাচন করুন।')
+            return redirect(url)
+
+        students_to_mark = Student.objects.filter(
+            current_class=selected_class,
+            old_student_year__isnull=True,
+        ).order_by('class_roll')
+        if selected_subject_obj.is_religion_based:
+            students_to_mark = students_to_mark.filter(
+                religion=selected_subject_obj.effective_religion
+            )
+        if selected_subject_obj.group_name and selected_class in ('9', '10'):
+            students_to_mark = students_to_mark.filter(group=selected_subject_obj.group_name)
+
+        full_mark = selected_subject_obj.full_mark_value
+        parsed_marks = []
+        for student in students_to_mark:
+            marks = {}
+            for field, post_name in (
+                ('subjective_mark', 'subjective'),
+                ('objective_mark', 'objective'),
+                ('practical_mark', 'practical'),
+                ('class_test_mark', 'class_test'),
+            ):
+                raw_value = request.POST.get(f'{post_name}_{student.id}', '').strip() or '0'
+                try:
+                    value = Decimal(raw_value)
+                except (TypeError, ValueError, InvalidOperation):
+                    value = Decimal('NaN')
+                if not value.is_finite() or value < 0:
+                    messages.error(request, f'{student.full_name}: নম্বর সঠিক ও শূন্য বা তার বেশি হতে হবে।')
+                    return redirect(
+                        f"{url}?class_level={selected_class}&subject_id={selected_subject}"
+                        f"&exam_type={selected_exam}&exam_year={selected_year}"
+                    )
+                marks[field] = value
+
+            total = sum(marks.values(), Decimal('0.00'))
+            if total > full_mark:
+                messages.error(request, f'{student.full_name}: মোট নম্বর {full_mark} এর বেশি হতে পারবে না।')
+                return redirect(
+                    f"{url}?class_level={selected_class}&subject_id={selected_subject}"
+                    f"&exam_type={selected_exam}&exam_year={selected_year}"
+                )
+            parsed_marks.append((student, marks))
+
+        with transaction.atomic():
+            for student, marks in parsed_marks:
+                Mark.objects.update_or_create(
+                    student=student,
+                    subject=selected_subject_obj,
+                    exam_type=selected_exam,
+                    exam_year=selected_year,
+                    defaults=marks,
+                )
+
+            if 'final_submit' in request.POST:
+                publication, _ = StudentResultPublication.objects.get_or_create(
+                    class_level=selected_class,
+                    exam_type=selected_exam,
+                    exam_year=selected_year,
+                    defaults={'is_published': False},
+                )
+                if publication.is_published:
+                    publication.is_published = False
+                    publication.save(update_fields=['is_published', 'updated_at'])
+                messages.success(request, 'Headmaster Mark Control: চূড়ান্ত মার্ক ফলাফল কার্ডে আপডেট হয়েছে।')
+            else:
+                messages.info(request, 'Headmaster Mark Control: Draft হিসেবে মার্ক সংরক্ষণ হয়েছে।')
+
+        return redirect(
+            f"{url}?class_level={selected_class}&subject_id={selected_subject}"
+            f"&exam_type={selected_exam}&exam_year={selected_year}"
+        )
+
+    if selected_class and selected_subject_obj and selected_exam and selected_year:
+        students = Student.objects.filter(
+            current_class=selected_class,
+            old_student_year__isnull=True,
+        ).order_by('class_roll')
+        if selected_subject_obj.is_religion_based:
+            students = students.filter(religion=selected_subject_obj.effective_religion)
+        if selected_subject_obj.group_name and selected_class in ('9', '10'):
+            students = students.filter(group=selected_subject_obj.group_name)
+
+        for student in students:
+            mark = Mark.objects.filter(
+                student=student,
+                subject=selected_subject_obj,
+                exam_type=selected_exam,
+                exam_year=selected_year,
+            ).first()
+            student.existing_mark = mark
+            if mark:
+                percentage = (
+                    mark.total_mark / selected_subject_obj.full_mark_value * Decimal('100.00')
+                    if selected_subject_obj.full_mark_value else Decimal('0.00')
+                )
+                student.grade, student.gpa = calculate_grade_and_gpa(percentage)
+            else:
+                student.grade, student.gpa = 'F', '0.00'
+
+    publication = None
+    if selected_class and selected_exam and selected_year:
+        publication = StudentResultPublication.objects.filter(
+            class_level=selected_class,
+            exam_type=selected_exam,
+            exam_year=selected_year,
+        ).first()
+
+    return render(request, 'myteacher/headmaster_mark_control.html', {
+        'class_choices': Student.CLASS_CHOICES,
+        'subjects': subjects,
+        'exam_choices': Mark.EXAM_CHOICES,
+        'exam_years': exam_years,
+        'selected_class': selected_class,
+        'selected_subject': selected_subject,
+        'selected_exam': selected_exam,
+        'selected_year': selected_year,
+        'selected_subject_obj': selected_subject_obj,
+        'students': students,
+        'result_publication': publication,
+    })
+
+
+@login_required
 def mark_entry_view(request):
     teacher = getattr(request.user, 'teacher', None)
     is_master = request.user.is_superuser or is_head_or_admin(teacher, request.user)

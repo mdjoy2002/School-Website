@@ -9,6 +9,7 @@ urlpatterns = [
     path('teacher-details/', views.teacher_directory_view, name='teacher_directory'),
     path('logout/', views.teacher_logout_view, name='logout'),
     path('mark-entry/', views.mark_entry_view, name='mark_entry'),
+    path('headmaster-mark-control/', views.headmaster_mark_control_view, name='headmaster_mark_control'),
     path('mark-entry/history/', views.mark_entry_history_view, name='mark_entry_history'),
     path('profile/', views.teacher_profile, name='profile'),
 
