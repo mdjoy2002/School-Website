@@ -618,7 +618,17 @@
     <div class="td-card">
         <div class="td-empty">
             <div class="td-empty-icon"><i class="fas fa-user-shield"></i></div>
+            {% if is_head_teacher %}
+            <p>Master account: all classes and subjects are available for mark entry.</p>
+            <a href="{% url 'myteacher:mark_entry' %}" class="td-btn-pill td-btn-green">
+                <i class="fas fa-edit"></i>Mark Entry (All Teachers)
+            </a>
+            <a href="{% url 'myteacher:mark_entry_history' %}" class="td-btn-pill td-btn-green">
+                <i class="fas fa-history"></i>Mark Entry History
+            </a>
+            {% else %}
             <p>This account can access school SMS management without a teacher profile.</p>
+            {% endif %}
             {% if can_manage_sms %}
             <a href="{% url 'sms_management:dashboard' %}" class="td-btn-pill td-btn-green">
                 <i class="fas fa-comment-sms"></i>SMS Management

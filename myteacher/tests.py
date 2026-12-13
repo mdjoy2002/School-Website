@@ -3358,6 +3358,78 @@ class RoutineOnlySubjectAdminTests(TestCase):
         self.assertNotContains(response, 'Bangla + Practical')
 
 
+class MasterMarkEntryTests(TestCase):
+    def test_superuser_can_enter_marks_for_any_subject_and_class(self):
+        master = get_user_model().objects.create_superuser(
+            username='master',
+            password='test-password',
+            email='master@example.com',
+        )
+        subject = Subject.objects.create(
+            subject_name='Global Subject',
+            subject_type='1',
+            class_level='8',
+            religion='None',
+        )
+        student = Student.objects.create(
+            photo='',
+            full_name='Master Entry Student',
+            father_name='Father',
+            mother_name='Mother',
+            student_id='8000001',
+            gender='Male',
+            date_of_birth='2012-01-01',
+            current_class='8',
+            class_roll=1,
+            shift='Day',
+            mobile_num='01700000000',
+            group='',
+            religion='Islam',
+        )
+
+        self.client.force_login(master)
+        url = reverse('myteacher:mark_entry')
+
+        response = self.client.get(url, {
+            'class_level': '8',
+            'subject_id': subject.id,
+            'exam_type': 'Annual',
+            'exam_year': '2026',
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context['is_master_account'])
+        self.assertIn('8', response.context['assigned_classes'])
+        self.assertEqual(list(response.context['students']), [student])
+
+        response = self.client.post(url, {
+            'class_level': '8',
+            'subject_id': str(subject.id),
+            'exam_type': 'Annual',
+            'exam_year': '2026',
+            f'obj_{student.id}': '30',
+            f'sub_{student.id}': '40',
+            f'ct_{student.id}': '10',
+            'save_draft': '1',
+        })
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(Mark.objects.filter(
+            student=student,
+            subject=subject,
+            exam_type='Annual',
+            exam_year='2026',
+        ).exists())
+
+        preview_response = self.client.get(url, {
+            'class_level': '8',
+            'subject_id': subject.id,
+            'exam_type': 'Annual',
+            'exam_year': '2026',
+        })
+        preview_student = list(preview_response.context['students'])[0]
+        self.assertTrue(preview_student.result_preview['has_marks'])
+        self.assertIn(preview_student.result_preview['result_status'], ('Pass', 'Fail'))
+
+
 class GroupSpecificSubjectTests(TestCase):
     def setUp(self):
         user = get_user_model().objects.create_user(

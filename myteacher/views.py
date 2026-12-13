@@ -131,8 +131,39 @@ def dashboard_view(request):
     can_manage_sms = user_can_access_sms(request.user, teacher)
 
     if teacher is None:
-        if not can_manage_sms:
+        if not request.user.is_superuser and not can_manage_sms:
             return HttpResponseForbidden("A teacher profile or SMS administrator permission is required.")
+        if request.user.is_superuser:
+            all_assignments = [
+                SimpleNamespace(subject=subject)
+                for subject in Subject.objects.filter(is_routine_only=False).order_by('class_level', 'subject_name')
+            ]
+            all_classes = sorted(
+                {level for level, _ in Student.CLASS_CHOICES},
+                key=lambda level: int(level),
+            )
+            return render(request, 'myteacher/dashboard.html', {
+                'teacher': None,
+                'time_greeting': 'Welcome',
+                'assignments': all_assignments,
+                'class_students': Student.objects.filter(old_student_year__isnull=True).order_by('current_class', 'class_roll'),
+                'student_class_choices': Student.CLASS_CHOICES,
+                'selected_student_class': 'all',
+                'assigned_classes': all_classes,
+                'can_manage_routine': True,
+                'is_head_teacher': True,
+                'is_headmaster': True,
+                'can_print_student_list': True,
+                'can_print_result_cards': True,
+                'can_print_custom_result_cards': True,
+                'can_view_student_credentials': True,
+                'can_generate_admit_cards': True,
+                'can_generate_seat_plans': True,
+                'can_print_id_cards': True,
+                'can_print_result_summary': True,
+                'can_use_manual_asr': True,
+                'can_manage_sms': can_manage_sms,
+            })
         return render(request, 'myteacher/dashboard.html', {
             'teacher': None,
             'assignments': [],
@@ -232,14 +263,26 @@ def teacher_directory_view(request):
 
 @login_required
 def mark_entry_view(request):
-    teacher = request.user.teacher
-    assignments = TeacherSubjectAssignment.objects.filter(
-        teacher=teacher,
-        subject__is_routine_only=False,
-    )
-    
-    # Get assigned classes for this teacher
-    assigned_classes = list(set(list(TeacherClassAssignment.objects.filter(teacher=teacher).values_list('class_level', flat=True)) + list(TeacherSubjectAssignment.objects.filter(teacher=teacher, subject__is_routine_only=False).values_list('subject__class_level', flat=True))))
+    teacher = getattr(request.user, 'teacher', None)
+    is_master = request.user.is_superuser or is_head_or_admin(teacher, request.user)
+
+    if is_master:
+        assignments = [
+            SimpleNamespace(subject=subject)
+            for subject in Subject.objects.filter(is_routine_only=False).order_by('class_level', 'subject_name')
+        ]
+        assigned_classes = sorted(
+            {subject.subject.class_level for subject in assignments},
+            key=lambda level: int(level),
+        )
+    else:
+        if teacher is None:
+            return HttpResponseForbidden("A teacher profile is required.")
+        assignments = TeacherSubjectAssignment.objects.filter(
+            teacher=teacher,
+            subject__is_routine_only=False,
+        )
+        assigned_classes = list(set(list(TeacherClassAssignment.objects.filter(teacher=teacher).values_list('class_level', flat=True)) + list(TeacherSubjectAssignment.objects.filter(teacher=teacher, subject__is_routine_only=False).values_list('subject__class_level', flat=True))))
     
     selected_class = request.GET.get('class_level')
     selected_subject = request.GET.get('subject_id')
@@ -255,11 +298,17 @@ def mark_entry_view(request):
         return HttpResponseForbidden("You are not authorized to access this class.")
 
     if selected_class and selected_subject and selected_exam and selected_year:
-        assignment = assignments.filter(subject_id=selected_subject, subject__class_level=selected_class).first()
-        if not assignment:
+        if is_master:
+            selected_subject_obj = Subject.objects.filter(
+                id=selected_subject,
+                class_level=selected_class,
+                is_routine_only=False,
+            ).first()
+        else:
+            assignment = assignments.filter(subject_id=selected_subject, subject__class_level=selected_class).first()
+            selected_subject_obj = assignment.subject if assignment else None
+        if not selected_subject_obj:
             return HttpResponseForbidden("You are not authorized to enter marks for this subject/class.")
-
-        selected_subject_obj = assignment.subject
         if selected_subject_obj.is_religion_based:
             students = Student.objects.filter(
                 current_class=selected_class,
@@ -289,8 +338,14 @@ def mark_entry_view(request):
             else:
                 student.total_mark = Decimal('0.00')
                 student.grade, student.gpa = calculate_grade_and_gpa(0)
+            student.result_preview = get_student_result_summary(
+                student,
+                selected_exam,
+                selected_year,
+            )
 
     if request.method == 'POST':
+        url = reverse('myteacher:mark_entry')
         subject_id = request.POST.get('subject_id')
         s_class = request.POST.get('class_level')
         exam_type = request.POST.get('exam_type')
@@ -299,11 +354,18 @@ def mark_entry_view(request):
         # Validate class is assigned to teacher
         if s_class not in assigned_classes:
             return HttpResponseForbidden("Unauthorized access!")
-        
-        assignment = assignments.filter(subject_id=subject_id, subject__class_level=s_class).first()
-        if not assignment:
+
+        if is_master:
+            selected_subject_obj = Subject.objects.filter(
+                id=subject_id,
+                class_level=s_class,
+                is_routine_only=False,
+            ).first()
+        else:
+            assignment = assignments.filter(subject_id=subject_id, subject__class_level=s_class).first()
+            selected_subject_obj = assignment.subject if assignment else None
+        if not selected_subject_obj:
             return HttpResponseForbidden("Unauthorized access!")
-        selected_subject_obj = assignment.subject
 
         students_to_mark = Student.objects.filter(current_class=s_class, old_student_year__isnull=True)
         if selected_subject_obj.is_religion_based:
@@ -414,6 +476,7 @@ def mark_entry_view(request):
     return render(request, 'myteacher/mark_entry.html', {
         'assignments': assignments,
         'assigned_classes': list(assigned_classes),
+        'is_master_account': is_master,
         'selected_class': selected_class,
         'selected_subject': selected_subject,
         'selected_exam': selected_exam,
@@ -427,12 +490,26 @@ def mark_entry_view(request):
 
 @login_required
 def mark_entry_history_view(request):
-    teacher = request.user.teacher
-    assignments = TeacherSubjectAssignment.objects.filter(
-        teacher=teacher,
-        subject__is_routine_only=False,
-    )
-    assigned_classes = list(set(list(TeacherClassAssignment.objects.filter(teacher=teacher).values_list('class_level', flat=True)) + list(TeacherSubjectAssignment.objects.filter(teacher=teacher, subject__is_routine_only=False).values_list('subject__class_level', flat=True))))
+    teacher = getattr(request.user, 'teacher', None)
+    is_master = request.user.is_superuser or is_head_or_admin(teacher, request.user)
+
+    if is_master:
+        assignments = [
+            SimpleNamespace(subject=subject)
+            for subject in Subject.objects.filter(is_routine_only=False).order_by('class_level', 'subject_name')
+        ]
+        assigned_classes = sorted(
+            {subject.subject.class_level for subject in assignments},
+            key=lambda level: int(level),
+        )
+    else:
+        if teacher is None:
+            return HttpResponseForbidden("A teacher profile is required.")
+        assignments = TeacherSubjectAssignment.objects.filter(
+            teacher=teacher,
+            subject__is_routine_only=False,
+        )
+        assigned_classes = list(set(list(TeacherClassAssignment.objects.filter(teacher=teacher).values_list('class_level', flat=True)) + list(TeacherSubjectAssignment.objects.filter(teacher=teacher, subject__is_routine_only=False).values_list('subject__class_level', flat=True))))
 
     selected_class = request.GET.get('class_level')
     selected_subject = request.GET.get('subject_id')
@@ -455,6 +532,8 @@ def mark_entry_history_view(request):
 
         if selected_subject:
             selected_subject_obj = get_object_or_404(Subject, id=selected_subject)
+            if selected_subject_obj.class_level != selected_class:
+                return HttpResponseForbidden("The selected subject does not belong to this class.")
             marks = marks.filter(subject=selected_subject_obj)
 
         if selected_exam:
@@ -473,6 +552,7 @@ def mark_entry_history_view(request):
     return render(request, 'myteacher/mark_entry_history.html', {
         'assignments': assignments,
         'assigned_classes': list(assigned_classes),
+        'is_master_account': is_master,
         'selected_class': selected_class,
         'selected_subject': selected_subject,
         'selected_exam': selected_exam,
