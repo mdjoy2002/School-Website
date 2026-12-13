@@ -1400,6 +1400,14 @@ class NoticeLinkTests(TestCase):
         self.assertNotContains(response, 'বোর্ডে দেখাবে না')
         self.assertEqual(response.content.decode().count('NEW</span>'), 1)
 
+    def test_homepage_clock_uses_twelve_hour_time_with_period(self):
+        response = self.client.get(reverse('home'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "now.getHours() % 12 || 12")
+        self.assertContains(response, "now.getHours() < 12 ? 'AM' : 'PM'")
+        self.assertContains(response, "${hours}:${minutes}:${seconds} ${period}")
+
     def test_homepage_keeps_notice_board_compact_without_blank_space(self):
         for number in range(10):
             self.create_notice(

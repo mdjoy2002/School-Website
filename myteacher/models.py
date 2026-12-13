@@ -343,6 +343,11 @@ class Teacher(models.Model):
     can_print_id_cards = models.BooleanField(default=True, verbose_name="ID card")
     can_print_result_summary = models.BooleanField(default=True, verbose_name="Class result summary print")
     can_use_manual_asr = models.BooleanField(default=True, verbose_name="Manual ASR")
+    can_manage_all_class_subject_marks = models.BooleanField(
+        default=False,
+        verbose_name="All class subject marks",
+        help_text="Allow this class teacher to enter/update marks for every subject in their assigned class.",
+    )
 
     def __str__(self):
         return f"{self.teacher_name} ({self.designation})"

@@ -1,7 +1,16 @@
 from django.contrib import admin
 from django import forms
 from django.db import transaction
-from .models import Subject, Mark, Teacher, TeacherSubjectAssignment, ExamRoutine, Testimonial, ClassTeacherAccess
+from .models import (
+    Subject,
+    Mark,
+    Teacher,
+    TeacherClassAssignment,
+    TeacherSubjectAssignment,
+    ExamRoutine,
+    Testimonial,
+    ClassTeacherAccess,
+)
 
 
 class RoutineSubjectSelect(forms.Select):
@@ -286,8 +295,16 @@ class MarkAdmin(admin.ModelAdmin):
         return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
 # Teacher Admin
+class TeacherClassAssignmentInline(admin.TabularInline):
+    model = TeacherClassAssignment
+    extra = 1
+    max_num = 5
+    fields = ('class_level',)
+
+
 @admin.register(Teacher)
 class TeacherAdmin(admin.ModelAdmin):
+    inlines = (TeacherClassAssignmentInline,)
     list_display = ('teacher_name', 'teacher_id', 'designation', 'is_class_teacher', 'class_teacher_of', 'mobile')
     list_filter = ('designation', 'is_class_teacher', 'class_teacher_of')
     search_fields = ('teacher_name', 'teacher_id', 'designation')
@@ -331,6 +348,7 @@ class TeacherAdmin(admin.ModelAdmin):
 
 @admin.register(ClassTeacherAccess)
 class ClassTeacherAccessAdmin(admin.ModelAdmin):
+    inlines = (TeacherClassAssignmentInline,)
     list_display = (
         'teacher_name',
         'teacher_id',
@@ -341,6 +359,7 @@ class ClassTeacherAccessAdmin(admin.ModelAdmin):
         'can_generate_admit_cards',
         'can_generate_seat_plans',
         'can_use_manual_asr',
+        'can_manage_all_class_subject_marks',
     )
     list_filter = ('is_class_teacher', 'class_teacher_of')
     search_fields = ('teacher_name', 'teacher_name_bangla', 'teacher_id')
@@ -356,6 +375,7 @@ class ClassTeacherAccessAdmin(admin.ModelAdmin):
         'can_print_id_cards',
         'can_print_result_summary',
         'can_use_manual_asr',
+        'can_manage_all_class_subject_marks',
     )
 
     def get_queryset(self, request):
@@ -397,9 +417,6 @@ class SubjectAssignmentAdmin(admin.ModelAdmin):
             kwargs['queryset'] = qs
         return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
-
-# TeacherClassAssignment is intentionally not registered in admin
-# because subject assignments already contain class information.
 
 # ExamRoutine Admin
 @admin.register(ExamRoutine)

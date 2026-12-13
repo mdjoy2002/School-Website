@@ -153,6 +153,7 @@ def dashboard_view(request):
                 'can_manage_routine': True,
                 'is_head_teacher': True,
                 'is_headmaster': True,
+                'can_manage_all_class_subject_marks': True,
                 'can_print_student_list': True,
                 'can_print_result_cards': True,
                 'can_print_custom_result_cards': True,
@@ -186,6 +187,7 @@ def dashboard_view(request):
         subject__is_routine_only=False,
     ).values_list('subject__class_level', flat=True)
     assigned_classes = sorted(set(list(class_assign_qs) + list(subj_class_qs)), key=lambda x: int(x))
+    class_teacher_classes = get_class_teacher_assigned_classes(teacher)
 
     # Determine dashboard student list
     class_students = None
@@ -199,11 +201,11 @@ def dashboard_view(request):
         if selected_student_class != 'all':
             class_students = class_students.filter(current_class=selected_student_class)
         class_students = class_students.order_by('current_class', 'class_roll')
-    elif teacher.is_class_teacher and teacher.class_teacher_of:
+    elif class_teacher_classes:
         class_students = Student.objects.filter(
-            current_class=teacher.class_teacher_of,
+            current_class__in=class_teacher_classes,
             old_student_year__isnull=True,
-        ).order_by('class_roll')
+        ).order_by('current_class', 'class_roll')
     elif assigned_classes:
         class_students = Student.objects.filter(
             current_class__in=assigned_classes,
@@ -227,9 +229,11 @@ def dashboard_view(request):
         'student_class_choices': Student.CLASS_CHOICES,
         'selected_student_class': selected_student_class,
         'assigned_classes': assigned_classes,
+        'class_teacher_classes': class_teacher_classes,
         'can_manage_routine': teacher.is_class_teacher or is_head_teacher,
         'is_head_teacher': is_head_teacher,
         'is_headmaster': is_headmaster,
+        'can_manage_all_class_subject_marks': can_manage_all_class_subject_marks(teacher, request.user),
         'can_print_student_list': class_teacher_feature_allowed(teacher, request.user, 'can_print_student_list'),
         'can_print_result_cards': class_teacher_feature_allowed(teacher, request.user, 'can_print_result_cards'),
         'can_print_custom_result_cards': class_teacher_feature_allowed(teacher, request.user, 'can_print_custom_result_cards'),
@@ -264,13 +268,48 @@ def teacher_directory_view(request):
 @login_required
 def headmaster_mark_control_view(request):
     teacher = getattr(request.user, 'teacher', None)
-    if not request.user.is_superuser and (not teacher or teacher.designation != 'Headmaster'):
-        return HttpResponseForbidden("Only the Headmaster can control all subject marks.")
+    if not can_manage_all_class_subject_marks(teacher, request.user):
+        return HttpResponseForbidden("This account does not have permission to control all class subject marks.")
 
-    selected_class = request.GET.get('class_level') or request.POST.get('class_level')
+    is_full_mark_control = is_head_or_admin(teacher, request.user)
+    assigned_classes = get_class_teacher_assigned_classes(teacher)
+    mark_control_title = 'Headmaster Mark Control' if is_full_mark_control else 'Class Teacher Mark Control'
+
+    requested_class = request.GET.get('class_level') or request.POST.get('class_level')
+    selected_class = requested_class
     selected_subject = request.GET.get('subject_id') or request.POST.get('subject_id')
     selected_exam = request.GET.get('exam_type') or request.POST.get('exam_type')
-    selected_year = request.GET.get('exam_year') or request.POST.get('exam_year') or str(datetime.date.today().year)
+    requested_year = request.GET.get('exam_year') or request.POST.get('exam_year')
+
+    if not is_full_mark_control:
+        if requested_class and requested_class not in assigned_classes:
+            return HttpResponseForbidden("You can manage marks only for your assigned class.")
+        selected_class = requested_class or (
+            assigned_classes[0] if assigned_classes else None
+        )
+
+    class_choices = list(Student.CLASS_CHOICES) if is_full_mark_control else [
+        (value, label)
+        for value, label in Student.CLASS_CHOICES
+        if value in assigned_classes
+    ]
+
+    exam_choices = get_mark_control_exam_choices(selected_class)
+    valid_exam_values = {value for value, _ in exam_choices}
+    if selected_exam and selected_exam not in valid_exam_values:
+        selected_exam = exam_choices[0][0] if exam_choices else ''
+
+    current_year = datetime.date.today().year
+    available_years = set(
+        Mark.objects.filter(
+            student__current_class=selected_class,
+        ).values_list('exam_year', flat=True).distinct()
+    ) if selected_class else set()
+    available_years.update(range(current_year - 3, current_year + 2))
+    exam_years = [str(year) for year in sorted(available_years, reverse=True)]
+    selected_year = requested_year or str(current_year)
+    if selected_year not in exam_years:
+        selected_year = str(current_year)
 
     subjects = Subject.objects.filter(
         class_level=selected_class,
@@ -279,7 +318,6 @@ def headmaster_mark_control_view(request):
     selected_subject_obj = subjects.filter(pk=selected_subject).first() if selected_subject else None
     students = Student.objects.none()
 
-    exam_years = [str(year) for year in range(datetime.date.today().year - 3, datetime.date.today().year + 2)]
     url = reverse('myteacher:headmaster_mark_control')
 
     if request.method == 'POST':
@@ -350,9 +388,9 @@ def headmaster_mark_control_view(request):
                 if publication.is_published:
                     publication.is_published = False
                     publication.save(update_fields=['is_published', 'updated_at'])
-                messages.success(request, 'Headmaster Mark Control: চূড়ান্ত মার্ক ফলাফল কার্ডে আপডেট হয়েছে।')
+                messages.success(request, f'{mark_control_title}: চূড়ান্ত মার্ক ফলাফল কার্ডে আপডেট হয়েছে।')
             else:
-                messages.info(request, 'Headmaster Mark Control: Draft হিসেবে মার্ক সংরক্ষণ হয়েছে।')
+                messages.info(request, f'{mark_control_title}: Draft হিসেবে মার্ক সংরক্ষণ হয়েছে।')
 
         return redirect(
             f"{url}?class_level={selected_class}&subject_id={selected_subject}"
@@ -395,9 +433,10 @@ def headmaster_mark_control_view(request):
         ).first()
 
     return render(request, 'myteacher/headmaster_mark_control.html', {
-        'class_choices': Student.CLASS_CHOICES,
+        'class_choices': class_choices,
+        'mark_control_title': mark_control_title,
         'subjects': subjects,
-        'exam_choices': Mark.EXAM_CHOICES,
+        'exam_choices': exam_choices,
         'exam_years': exam_years,
         'selected_class': selected_class,
         'selected_subject': selected_subject,
@@ -406,6 +445,7 @@ def headmaster_mark_control_view(request):
         'selected_subject_obj': selected_subject_obj,
         'students': students,
         'result_publication': publication,
+        'is_full_mark_control': is_full_mark_control,
     })
 
 
@@ -1635,12 +1675,52 @@ def is_head_or_admin(teacher, user):
     )
 
 
+def can_manage_all_class_subject_marks(teacher, user):
+    if is_head_or_admin(teacher, user):
+        return True
+    return bool(
+        teacher
+        and teacher.is_class_teacher
+        and get_class_teacher_assigned_classes(teacher)
+        and getattr(teacher, 'can_manage_all_class_subject_marks', False)
+    )
+
+
+def get_class_teacher_assigned_classes(teacher):
+    if not teacher or not teacher.is_class_teacher:
+        return []
+    assigned_classes = set(
+        TeacherClassAssignment.objects.filter(teacher=teacher).values_list(
+            'class_level',
+            flat=True,
+        )
+    )
+    if teacher.class_teacher_of:
+        assigned_classes.add(teacher.class_teacher_of)
+    return sorted(assigned_classes, key=int)
+
+
+def get_mark_control_exam_choices(class_level):
+    if class_level == '10':
+        return (
+            ('Pretest', 'Pre-test Examination'),
+            ('Test', 'Test Examination'),
+        )
+    if class_level in ('6', '7', '8', '9'):
+        return (
+            ('Half Yearly', 'Half Yearly Examination'),
+            ('Annual', 'Annual Examination'),
+        )
+    return ()
+
+
 def class_teacher_feature_allowed(teacher, user, feature_name, selected_class=None):
     if is_head_or_admin(teacher, user):
         return True
-    if not teacher or not teacher.is_class_teacher or not teacher.class_teacher_of:
+    assigned_classes = get_class_teacher_assigned_classes(teacher)
+    if not assigned_classes:
         return False
-    if selected_class and selected_class != teacher.class_teacher_of:
+    if selected_class and selected_class not in assigned_classes:
         return False
     return bool(getattr(teacher, feature_name, False))
 
@@ -1657,9 +1737,7 @@ def get_teacher_class_teacher_classes(teacher):
 
 
 def get_teacher_own_class_teacher_classes(teacher):
-    if teacher.is_class_teacher and teacher.class_teacher_of:
-        return [teacher.class_teacher_of]
-    return []
+    return get_class_teacher_assigned_classes(teacher)
 
 
 def get_teacher_viewable_classes(teacher, user):

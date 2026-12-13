@@ -444,10 +444,10 @@
                     <a href="{% url 'myteacher:mark_entry' %}" class="td-cta">
                         <i class="fas fa-edit"></i>Go to Mark Entry
                     </a>
-                    {% if is_headmaster %}
+                    {% if can_manage_all_class_subject_marks %}
                     <a href="{% url 'myteacher:headmaster_mark_control' %}" class="td-action td-a-dark">
                         <span class="td-action-icon"><i class="fas fa-sliders"></i></span>
-                        <span class="td-action-text">Headmaster Mark Control</span>
+                        <span class="td-action-text">{% if is_head_teacher %}Headmaster Mark Control{% else %}Class Teacher Mark Control{% endif %}</span>
                         <i class="fas fa-chevron-right td-chev"></i>
                     </a>
                     {% endif %}
@@ -526,7 +526,7 @@
         <div class="col-xl-8 col-lg-8 col-md-12">
             <div class="td-card h-100">
                 <div class="td-panel-head">
-                    <h5 class="td-panel-title"><span class="td-title-icon"><i class="fas fa-users"></i></span>{% if is_head_teacher %}{% if selected_student_class == 'all' %}All Classes Students{% else %}Class {{ selected_student_class }} Students{% endif %}{% else %}Class {{ teacher.class_teacher_of }} Students{% endif %}</h5>
+                    <h5 class="td-panel-title"><span class="td-title-icon"><i class="fas fa-users"></i></span>{% if is_head_teacher %}{% if selected_student_class == 'all' %}All Classes Students{% else %}Class {{ selected_student_class }} Students{% endif %}{% elif class_teacher_classes|length > 1 %}Class Teacher Students{% else %}Class {{ class_teacher_classes.0|default:teacher.class_teacher_of }} Students{% endif %}</h5>
                     {% if is_head_teacher %}
                     <form method="get" class="td-class-filter">
                         <label for="dashboardStudentClass">Class</label>

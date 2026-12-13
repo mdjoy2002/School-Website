@@ -1682,15 +1682,17 @@ footer {
             const timeElement = clock.querySelector('.clock-time');
             const labelElement = clock.querySelector('.clock-label');
             const now = new Date();
-            const hours = String(now.getHours()).padStart(2, '0');
+            const hour = now.getHours() % 12 || 12;
+            const hours = String(hour).padStart(2, '0');
             const minutes = String(now.getMinutes()).padStart(2, '0');
             const seconds = String(now.getSeconds()).padStart(2, '0');
+            const period = now.getHours() < 12 ? 'AM' : 'PM';
             const day = String(now.getDate()).padStart(2, '0');
             const month = now.toLocaleString('bn-BD', { month: 'short' });
             const year = now.getFullYear();
             const banglaDate = window.getBanglaCalendarDate(now);
             if (timeElement) {
-                timeElement.textContent = `${hours}:${minutes}:${seconds}`;
+                timeElement.textContent = `${hours}:${minutes}:${seconds} ${period}`;
             }
             if (labelElement) {
                 labelElement.textContent = `${day} ${month} ${year} · ${banglaDate.day} ${banglaDate.month} ${banglaDate.year}`;

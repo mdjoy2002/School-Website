@@ -5,11 +5,153 @@
 {% endblock %}
 
 {% block content %}
-<div class="container py-4">
+<style>
+    .headmaster-mark-control,
+    .headmaster-mark-control * { box-sizing: border-box; }
+    .headmaster-mark-control .card,
+    .headmaster-mark-control .card-body,
+    .headmaster-mark-control .card-footer {
+        background: #fff;
+        color: #212529;
+    }
+    .headmaster-mark-control .card-header.bg-dark {
+        background: #212529 !important;
+        color: #fff !important;
+        border-color: #343a40 !important;
+    }
+    .headmaster-mark-control .table-responsive { background: #fff; }
+    .headmaster-mark-control .table {
+        --bs-table-bg: #fff;
+        --bs-table-color: #212529;
+        --bs-table-border-color: #dee2e6;
+        color: #212529;
+        background: #fff;
+    }
+    .headmaster-mark-control .table thead.table-light,
+    .headmaster-mark-control .table thead.table-light th {
+        background: #f8f9fa !important;
+        color: #212529 !important;
+        border-color: #dee2e6 !important;
+    }
+    .headmaster-mark-control .table tbody td,
+    .headmaster-mark-control .table tbody th {
+        color: #212529;
+        background: #fff;
+        border-color: #dee2e6;
+    }
+    .headmaster-mark-control .form-control,
+    .headmaster-mark-control .form-select {
+        color: #212529;
+        background-color: #fff;
+        border-color: #ced4da;
+    }
+    .headmaster-mark-control .modal-content,
+    .headmaster-mark-control .modal-header,
+    .headmaster-mark-control .modal-body {
+        background: #fff;
+        color: #212529;
+    }
+
+    html[data-bs-theme="dark"] body.pt-body .headmaster-mark-control .card,
+    html[data-bs-theme="dark"] body.pt-body .headmaster-mark-control .card-body,
+    html[data-bs-theme="dark"] body.pt-body .headmaster-mark-control .card-footer,
+    html[data-theme="dark"] body.pt-body .headmaster-mark-control .card,
+    html[data-theme="dark"] body.pt-body .headmaster-mark-control .card-body,
+    html[data-theme="dark"] body.pt-body .headmaster-mark-control .card-footer {
+        background: #14281f !important;
+        color: #edf7f1 !important;
+        border-color: rgba(255, 255, 255, .14) !important;
+    }
+    html[data-bs-theme="dark"] body.pt-body .headmaster-mark-control .card-header.bg-dark,
+    html[data-theme="dark"] body.pt-body .headmaster-mark-control .card-header.bg-dark {
+        background: #0d2118 !important;
+        color: #fff !important;
+        border-color: rgba(255, 255, 255, .16) !important;
+    }
+    html[data-bs-theme="dark"] body.pt-body .headmaster-mark-control .table-responsive,
+    html[data-theme="dark"] body.pt-body .headmaster-mark-control .table-responsive {
+        background: #14281f !important;
+    }
+    html[data-bs-theme="dark"] body.pt-body .headmaster-mark-control .table,
+    html[data-theme="dark"] body.pt-body .headmaster-mark-control .table {
+        --bs-table-bg: #14281f;
+        --bs-table-color: #edf7f1;
+        --bs-table-border-color: rgba(255, 255, 255, .12);
+        color: #edf7f1 !important;
+        background: #14281f !important;
+    }
+    html[data-bs-theme="dark"] body.pt-body .headmaster-mark-control .table thead.table-light,
+    html[data-bs-theme="dark"] body.pt-body .headmaster-mark-control .table thead.table-light th,
+    html[data-theme="dark"] body.pt-body .headmaster-mark-control .table thead.table-light,
+    html[data-theme="dark"] body.pt-body .headmaster-mark-control .table thead.table-light th {
+        background: #1b382b !important;
+        color: #fff !important;
+        border-color: rgba(255, 255, 255, .18) !important;
+    }
+    html[data-bs-theme="dark"] body.pt-body .headmaster-mark-control .table tbody td,
+    html[data-bs-theme="dark"] body.pt-body .headmaster-mark-control .table tbody th,
+    html[data-theme="dark"] body.pt-body .headmaster-mark-control .table tbody td,
+    html[data-theme="dark"] body.pt-body .headmaster-mark-control .table tbody th {
+        color: #edf7f1 !important;
+        background: #14281f !important;
+        border-color: rgba(255, 255, 255, .12) !important;
+    }
+    html[data-bs-theme="dark"] body.pt-body .headmaster-mark-control .table-hover tbody tr:hover td,
+    html[data-theme="dark"] body.pt-body .headmaster-mark-control .table-hover tbody tr:hover td {
+        color: #fff !important;
+        background: rgba(53, 195, 149, .12) !important;
+    }
+    html[data-bs-theme="dark"] body.pt-body .headmaster-mark-control .form-control,
+    html[data-bs-theme="dark"] body.pt-body .headmaster-mark-control .form-select,
+    html[data-theme="dark"] body.pt-body .headmaster-mark-control .form-control,
+    html[data-theme="dark"] body.pt-body .headmaster-mark-control .form-select {
+        color: #edf7f1 !important;
+        background-color: rgba(255, 255, 255, .06) !important;
+        border-color: rgba(255, 255, 255, .16) !important;
+    }
+    html[data-bs-theme="dark"] body.pt-body .headmaster-mark-control .modal-content,
+    html[data-bs-theme="dark"] body.pt-body .headmaster-mark-control .modal-header,
+    html[data-bs-theme="dark"] body.pt-body .headmaster-mark-control .modal-body,
+    html[data-theme="dark"] body.pt-body .headmaster-mark-control .modal-content,
+    html[data-theme="dark"] body.pt-body .headmaster-mark-control .modal-header,
+    html[data-theme="dark"] body.pt-body .headmaster-mark-control .modal-body {
+        background: #14281f !important;
+        color: #edf7f1 !important;
+        border-color: rgba(255, 255, 255, .14) !important;
+    }
+
+    .headmaster-mark-photo {
+        width: 45px;
+        height: 45px;
+        object-fit: cover;
+        border-radius: 50%;
+        border: 2px solid #ddd;
+    }
+    .headmaster-mark-photo-placeholder {
+        width: 45px;
+        height: 45px;
+        border-radius: 50%;
+        border: 2px solid #ddd;
+        background: #f1f5f9;
+        color: #64748b;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 10px;
+        text-align: center;
+    }
+</style>
+<div class="container py-4 headmaster-mark-control">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
         <div>
-            <h2 class="mb-1"><i class="fas fa-sliders text-success me-2"></i>Headmaster Mark Control</h2>
-            <p class="text-muted mb-0">সব teacher-এর subject mark Headmaster হিসেবে এখানে review, update ও ফলাফল কার্ডে apply করুন।</p>
+            <h2 class="mb-1"><i class="fas fa-sliders text-success me-2"></i>{{ mark_control_title }}</h2>
+            <p class="text-muted mb-0">
+                {% if is_full_mark_control %}
+                সব teacher-এর subject mark Headmaster হিসেবে এখানে review, update ও ফলাফল কার্ডে apply করুন।
+                {% else %}
+                আপনার assigned class-এর সব subject mark এখানে review, update ও ফলাফল কার্ডে apply করুন।
+                {% endif %}
+            </p>
         </div>
         <div class="d-flex gap-2">
             <a href="{% url 'myteacher:dashboard' %}" class="btn btn-outline-secondary">Dashboard</a>
@@ -87,6 +229,7 @@
                 <table class="table table-hover align-middle mb-0">
                     <thead class="table-light">
                         <tr>
+                            <th>Photo</th>
                             <th>Roll</th>
                             <th>Student</th>
                             <th>Subjective</th>
@@ -96,11 +239,19 @@
                             <th>Total</th>
                             <th>Grade</th>
                             <th>GPA</th>
+                            <th>Details</th>
                         </tr>
                     </thead>
                     <tbody>
                         {% for student in students %}
                         <tr>
+                            <td>
+                                {% if student.photo %}
+                                <img src="{{ student.photo.url }}" class="headmaster-mark-photo" alt="{{ student.full_name }}">
+                                {% else %}
+                                <span class="headmaster-mark-photo-placeholder">Photo</span>
+                                {% endif %}
+                            </td>
                             <td class="fw-bold">{{ student.class_roll }}</td>
                             <td>
                                 <div class="fw-bold">{{ student.full_name }}</div>
@@ -115,9 +266,38 @@
                             <td><strong id="total_{{ student.id }}">{{ student.existing_mark.total_mark|default:'0.00'|floatformat:2 }}</strong></td>
                             <td><span id="grade_{{ student.id }}" class="badge bg-secondary">{{ student.grade|default:'-' }}</span></td>
                             <td><span id="gpa_{{ student.id }}" class="badge bg-secondary">{{ student.gpa|default:'0.00' }}</span></td>
+                            <td>
+                                <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#headmasterMarkModal{{ student.id }}">View</button>
+                            </td>
                         </tr>
+                        <div class="modal fade" id="headmasterMarkModal{{ student.id }}" tabindex="-1" aria-hidden="true">
+                            <div class="modal-dialog">
+                                <div class="modal-content">
+                                    <div class="modal-header bg-light">
+                                        <h5 class="modal-title">Student Profile: {{ student.full_name }}</h5>
+                                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                    </div>
+                                    <div class="modal-body">
+                                        <div class="text-center mb-3">
+                                            {% if student.photo %}
+                                            <img src="{{ student.photo.url }}" alt="{{ student.full_name }}" style="width:100px;height:100px;object-fit:cover;border-radius:50%;">
+                                            {% else %}
+                                            <div class="mx-auto rounded-circle bg-light d-flex align-items-center justify-content-center" style="width:100px;height:100px;">No Photo</div>
+                                            {% endif %}
+                                        </div>
+                                        <p><strong>Student ID:</strong> {{ student.student_id|default:"-" }}</p>
+                                        <p><strong>Father's Name:</strong> {{ student.father_name|default:"-" }}</p>
+                                        <p><strong>Mother's Name:</strong> {{ student.mother_name|default:"-" }}</p>
+                                        <p><strong>Mobile:</strong> {{ student.mobile_num|default:"-" }}</p>
+                                        <p><strong>Group:</strong> {{ student.group|default:"N/A" }}</p>
+                                        <p><strong>Class:</strong> Class {{ student.current_class }}</p>
+                                        <p><strong>Roll:</strong> {{ student.class_roll }}</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
                         {% empty %}
-                        <tr><td colspan="{% if selected_subject_obj.has_practical %}9{% else %}8{% endif %}" class="text-center text-muted py-4">এই filter অনুযায়ী কোনো শিক্ষার্থী পাওয়া যায়নি।</td></tr>
+                        <tr><td colspan="{% if selected_subject_obj.has_practical %}11{% else %}10{% endif %}" class="text-center text-muted py-4">এই filter অনুযায়ী কোনো শিক্ষার্থী পাওয়া যায়নি।</td></tr>
                         {% endfor %}
                     </tbody>
                 </table>

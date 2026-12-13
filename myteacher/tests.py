@@ -19,7 +19,15 @@ from django.urls import reverse
 from django.contrib import admin
 
 from myteacher.admin import ExamRoutineAdminForm, SubjectAdmin, SubjectAdminForm
-from myteacher.models import ExamRoutine, Mark, Subject, Teacher, TeacherSubjectAssignment, Testimonial
+from myteacher.models import (
+    ExamRoutine,
+    Mark,
+    Subject,
+    Teacher,
+    TeacherClassAssignment,
+    TeacherSubjectAssignment,
+    Testimonial,
+)
 from myteacher.views import (
     _result_card_verification_url,
     get_student_result_summary,
@@ -187,6 +195,7 @@ class TeacherAdminPersonalDetailsTests(TestCase):
         add_response = self.client.get(reverse('admin:myteacher_teacher_add'))
 
         self.assertEqual(add_response.status_code, 200)
+        self.assertContains(add_response, 'class_assignments-TOTAL_FORMS')
         add_form = add_response.context['adminform'].form
         expected_labels = {
             'subject': 'Subject',
@@ -3402,6 +3411,72 @@ class HeadmasterMarkControlTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Headmaster Mark Control')
         self.assertContains(response, 'Normal Mark Entry')
+        self.assertContains(response, 'headmaster-mark-control')
+        self.assertContains(response, 'data-bs-theme="dark"]')
+
+    def test_mark_control_exam_choices_follow_selected_class(self):
+        class_nine = self.client.get(reverse('myteacher:headmaster_mark_control'), {
+            'class_level': '9',
+            'exam_type': 'Annual',
+        })
+        self.assertEqual(
+            list(class_nine.context['exam_choices']),
+            [
+                ('Half Yearly', 'Half Yearly Examination'),
+                ('Annual', 'Annual Examination'),
+            ],
+        )
+
+        class_ten = self.client.get(reverse('myteacher:headmaster_mark_control'), {
+            'class_level': '10',
+            'exam_type': 'Pretest',
+        })
+        self.assertEqual(
+            list(class_ten.context['exam_choices']),
+            [
+                ('Pretest', 'Pre-test Examination'),
+                ('Test', 'Test Examination'),
+            ],
+        )
+
+    def test_exam_year_dropdown_tracks_current_year_and_keeps_used_years(self):
+        Mark.objects.create(
+            student=self.student,
+            subject=self.subject,
+            exam_type='Annual',
+            exam_year=2018,
+            subjective_mark=Decimal('40.00'),
+        )
+
+        response = self.client.get(reverse('myteacher:headmaster_mark_control'), {
+            'class_level': '9',
+            'subject_id': str(self.subject.id),
+            'exam_type': 'Annual',
+        })
+
+        current_year = datetime.date.today().year
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['selected_year'], str(current_year))
+        self.assertIn('2018', response.context['exam_years'])
+        self.assertIn(str(current_year), response.context['exam_years'])
+        self.assertIn(str(current_year + 1), response.context['exam_years'])
+
+    def test_headmaster_mark_control_shows_student_photo_and_details(self):
+        response = self.client.get(reverse('myteacher:headmaster_mark_control'), {
+            'class_level': '9',
+            'subject_id': str(self.subject.id),
+            'exam_type': 'Annual',
+            'exam_year': '2026',
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(list(response.context['students']), [self.student])
+        self.assertContains(response, 'headmaster-mark-photo')
+        self.assertContains(response, f'headmasterMarkModal{self.student.id}')
+        self.assertContains(response, 'View</button>')
+        self.assertContains(response, "Father's Name:")
+        self.assertContains(response, "Mother's Name:")
+        self.assertContains(response, 'Student ID:')
 
     def test_headmaster_can_update_marks_and_result_card_data(self):
         response = self.client.post(reverse('myteacher:headmaster_mark_control'), {
@@ -3427,6 +3502,95 @@ class HeadmasterMarkControlTests(TestCase):
         self.assertEqual(mark.objective_mark, Decimal('30.00'))
         self.assertEqual(mark.practical_mark, Decimal('20.00'))
         self.assertEqual(mark.total_mark, Decimal('100.00'))
+
+    def test_class_teacher_needs_admin_permission_for_mark_control(self):
+        user = get_user_model().objects.create_user(
+            username='class-mark-teacher',
+            password='test-password',
+        )
+        teacher = Teacher.objects.create(
+            user=user,
+            teacher_id='CMT001',
+            teacher_name='Class Mark Teacher',
+            designation='Assistant Teacher',
+            is_class_teacher=True,
+            class_teacher_of='9',
+            can_manage_all_class_subject_marks=False,
+        )
+        self.client.force_login(user)
+
+        denied = self.client.get(reverse('myteacher:headmaster_mark_control'))
+        self.assertEqual(denied.status_code, 403)
+
+        teacher.can_manage_all_class_subject_marks = True
+        teacher.save(update_fields=['can_manage_all_class_subject_marks'])
+
+        allowed = self.client.get(reverse('myteacher:headmaster_mark_control'), {
+            'class_level': '9',
+            'subject_id': str(self.subject.id),
+            'exam_type': 'Annual',
+            'exam_year': '2026',
+        })
+        self.assertEqual(allowed.status_code, 200)
+        self.assertContains(allowed, 'Class Teacher Mark Control')
+        self.assertEqual(
+            list(allowed.context['class_choices']),
+            [('9', 'Class 9')],
+        )
+        self.assertTrue(
+            all(subject.class_level == '9' for subject in allowed.context['subjects'])
+        )
+
+        wrong_class = self.client.get(reverse('myteacher:headmaster_mark_control'), {
+            'class_level': '10',
+        })
+        self.assertEqual(wrong_class.status_code, 403)
+
+    def test_class_teacher_mark_control_supports_multiple_admin_assigned_classes(self):
+        user = get_user_model().objects.create_user(
+            username='multi-class-mark-teacher',
+            password='test-password',
+        )
+        teacher = Teacher.objects.create(
+            user=user,
+            teacher_id='MCM001',
+            teacher_name='Multi Class Teacher',
+            designation='Assistant Teacher',
+            is_class_teacher=True,
+            class_teacher_of='9',
+            can_manage_all_class_subject_marks=True,
+        )
+        TeacherClassAssignment.objects.create(teacher=teacher, class_level='10')
+        Subject.objects.create(
+            subject_name='Class 10 Physics',
+            subject_type='1',
+            religion='None',
+            class_level='10',
+            group_name='Science',
+            full_mark=Decimal('100.00'),
+        )
+        self.client.force_login(user)
+
+        response = self.client.get(reverse('myteacher:headmaster_mark_control'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            list(response.context['class_choices']),
+            [('9', 'Class 9'), ('10', 'Class 10')],
+        )
+
+        class_ten_response = self.client.get(reverse('myteacher:headmaster_mark_control'), {
+            'class_level': '10',
+        })
+        self.assertEqual(class_ten_response.status_code, 200)
+        self.assertTrue(
+            all(subject.class_level == '10' for subject in class_ten_response.context['subjects'])
+        )
+
+        unauthorized = self.client.get(reverse('myteacher:headmaster_mark_control'), {
+            'class_level': '8',
+        })
+        self.assertEqual(unauthorized.status_code, 403)
 
     def test_headmaster_mark_control_rejects_negative_and_over_total_marks(self):
         negative = self.client.post(reverse('myteacher:headmaster_mark_control'), {
