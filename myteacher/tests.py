@@ -1202,6 +1202,11 @@ class DashboardStudentFilterTests(TestCase):
         self.assertContains(response, 'Class 7 Students')
         self.assertNotContains(response, class_six_student.full_name)
         self.assertContains(response, 'option value="7" selected')
+        self.assertContains(response, 'td-profile-card')
+        self.assertNotIn(
+            '<div class="td-card td-profile-card h-100">',
+            response.content.decode('utf-8'),
+        )
 
 
 class DashboardTeacherDirectoryTests(TestCase):

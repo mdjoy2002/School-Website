@@ -161,6 +161,11 @@
         -webkit-backdrop-filter: blur(14px) saturate(140%);
         backdrop-filter: blur(14px) saturate(140%);
     }
+    .td-profile-card {
+        align-self: flex-start;
+        width: 100%;
+        height: auto;
+    }
     @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
         .td-card { background: var(--td-solid); }
     }
@@ -412,7 +417,7 @@
     <div class="row g-4">
         <!-- ===== Profile & actions ===== -->
         <div class="col-xl-4 col-lg-4 col-md-12">
-            <div class="td-card h-100">
+            <div class="td-card td-profile-card">
                 <div class="td-profile">
                     <img src="{{ teacher.teacher_img.url }}" class="td-avatar" alt="{{ teacher.teacher_name }}">
                     <h5 class="td-name">{{ teacher.teacher_name }}</h5>
