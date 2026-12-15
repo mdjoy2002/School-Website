@@ -366,6 +366,7 @@ def headmaster_mark_control_view(request):
                     f"{url}?class_level={selected_class}&subject_id={selected_subject}"
                     f"&exam_type={selected_exam}&exam_year={selected_year}"
                 )
+            marks['is_final'] = 'final_submit' in request.POST
             parsed_marks.append((student, marks))
 
         with transaction.atomic():
@@ -629,6 +630,7 @@ def mark_entry_view(request):
                     'class_test_mark': ct,
                     'practical_mark': prac,
                     'exam_year': exam_year,
+                    'is_final': 'final_submit' in request.POST,
                 }
             )
 
@@ -1438,6 +1440,7 @@ def _get_annual_result_positions(class_level, exam_year):
         student__current_class=class_level,
         exam_type='Annual',
         exam_year=exam_year,
+        is_final=True,
     ).select_related('student', 'subject')
     for mark in marks:
         student = mark.student
@@ -1562,6 +1565,7 @@ def student_promotion_view(request):
         student__current_class=selected_class,
         student__old_student_year__isnull=True,
         exam_type='Annual',
+        is_final=True,
     ).aggregate(latest_year=Max('exam_year'))['latest_year']
     automatic_roll_assignment = selected_class != '10' and annual_exam_year is not None
     annual_positions = {}
@@ -1772,14 +1776,39 @@ def get_teacher_viewable_classes(teacher, user):
     return allowed_classes
 
 
+def _finalized_subject_ids_for_class(class_level, exam_type, exam_year=None):
+    final_marks = Mark.objects.filter(
+        student__current_class=class_level,
+        exam_type=exam_type,
+        is_final=True,
+    )
+    if exam_year is not None:
+        try:
+            final_marks = final_marks.filter(exam_year=int(exam_year))
+        except (TypeError, ValueError):
+            return set()
+    return set(final_marks.values_list('subject_id', flat=True).distinct())
+
+
 def get_student_result_summary(student, exam_type, exam_year=None):
-    marks = Mark.objects.filter(student=student, exam_type=exam_type).select_related('subject').order_by('subject__subject_name')
+    marks = Mark.objects.filter(
+        student=student,
+        exam_type=exam_type,
+        is_final=True,
+    ).select_related('subject').order_by('subject__subject_name')
     if exam_year is not None:
         try:
             exam_year = int(exam_year)
             marks = marks.filter(exam_year=exam_year)
         except (TypeError, ValueError):
             pass
+
+    finalized_subject_ids = _finalized_subject_ids_for_class(
+        student.current_class,
+        exam_type,
+        exam_year,
+    )
+    marks = marks.filter(subject_id__in=finalized_subject_ids)
 
     filtered_marks = []
     for mark in marks:
@@ -1791,6 +1820,7 @@ def get_student_result_summary(student, exam_type, exam_year=None):
     marks = filtered_marks
     class_subjects = list(Subject.objects.filter(
         class_level=student.current_class,
+        pk__in=finalized_subject_ids,
         is_routine_only=False,
     ).order_by('subject_name'))
 
@@ -1831,17 +1861,6 @@ def get_student_result_summary(student, exam_type, exam_year=None):
     compulsory_subject_count = 0
     fail_count = 0
     optional_benefit = Decimal('0.00')
-    # Determine the set of published/displayed subject IDs for this class/exam/year
-    try:
-        published_qs = Mark.objects.filter(student__current_class=student.current_class, exam_type=exam_type)
-        if exam_year is not None:
-            try:
-                published_qs = published_qs.filter(exam_year=int(exam_year))
-            except (TypeError, ValueError):
-                pass
-        published_subject_ids = set(published_qs.values_list('subject_id', flat=True).distinct())
-    except Exception:
-        published_subject_ids = set()
     routine_codes = {}
 
     def get_subject_code(subject_name, subject_obj=None, subject_type=None):
@@ -2083,13 +2102,14 @@ def get_student_result_summary(student, exam_type, exam_year=None):
         result_status = 'Incomplete'
 
     def get_total_marks_for_candidate(candidate_student):
-        if not published_subject_ids:
+        if not finalized_subject_ids:
             return Decimal('0.00'), False
 
         candidate_marks = Mark.objects.filter(
             student=candidate_student,
-            subject_id__in=published_subject_ids,
+            subject_id__in=finalized_subject_ids,
             exam_type=exam_type,
+            is_final=True,
         ).select_related('subject').order_by('subject__subject_name')
         if exam_year is not None:
             try:
@@ -2111,7 +2131,11 @@ def get_student_result_summary(student, exam_type, exam_year=None):
         return candidate_total, bool(filtered_candidate_marks)
 
     def get_candidate_result_status(candidate_student):
-        candidate_marks = Mark.objects.filter(student=candidate_student, exam_type=exam_type).select_related('subject').order_by('subject__subject_name')
+        candidate_marks = Mark.objects.filter(
+            student=candidate_student,
+            exam_type=exam_type,
+            is_final=True,
+        ).select_related('subject').order_by('subject__subject_name')
         if exam_year is not None:
             try:
                 candidate_marks = candidate_marks.filter(exam_year=int(exam_year))
@@ -2230,7 +2254,7 @@ def get_student_result_summary(student, exam_type, exam_year=None):
             position = current_position
             break
 
-    return {
+    result_data = {
         'student': student,
         'marks': subject_results,
         'subject_count': subject_count,
@@ -2253,6 +2277,14 @@ def get_student_result_summary(student, exam_type, exam_year=None):
             + (f" · {group_value} group" if group_value else '')
         ),
     }
+    if result_data['has_marks']:
+        _rank_manual_asr_results(
+            [result_data],
+            student.current_class,
+            exam_type,
+            exam_year,
+        )
+    return result_data
 
 
 @login_required
@@ -2318,6 +2350,7 @@ def jsc_certificate_print_view(request, student_id):
         student=student,
         exam_type='Annual',
         exam_year=exam_year,
+        is_final=True,
     ).exists()
     if not has_annual_marks:
         raise Http404
@@ -2456,10 +2489,17 @@ def _rank_manual_asr_results(
         })
 
     existing_results = {}
+    finalized_subject_ids = _finalized_subject_ids_for_class(
+        class_level,
+        exam_type,
+        exam_year,
+    )
     existing_marks = Mark.objects.filter(
         student__current_class=class_level,
+        subject_id__in=finalized_subject_ids,
         exam_type=exam_type,
         exam_year=exam_year,
+        is_final=True,
     ).exclude(student_id__in=excluded_student_ids or []).select_related('student', 'subject')
     for mark in existing_marks:
         student = mark.student
@@ -2510,15 +2550,17 @@ def _rank_manual_asr_results(
             suffix = 'th'
         else:
             suffix = {1: 'st', 2: 'nd', 3: 'rd'}.get(position % 10, 'th')
-        manual_result = result['manual_result']
+        rank_data = {
+            'position': position,
+            'position_display': f'{position}{suffix}',
+            'highest_total_mark_in_class': highest_total,
+            'highest_scorers': highest_scorers,
+            'highest_total_scope': f'Class {class_level}',
+        }
+        result.update(rank_data)
+        manual_result = result.get('manual_result')
         if manual_result is not None:
-            manual_result.update({
-                'position': position,
-                'position_display': f'{position}{suffix}',
-                'highest_total_mark_in_class': highest_total,
-                'highest_scorers': highest_scorers,
-                'highest_total_scope': f'Class {class_level}',
-            })
+            manual_result.update(rank_data)
 
 
 def _format_result_card_plain_text(result_data, exam_type, exam_year, result_published):
@@ -2790,7 +2832,8 @@ def student_results_view(request):
             Mark.objects.filter(
                 student__current_class=selected_class,
                 exam_type=selected_exam,
-                exam_year=selected_year
+                exam_year=selected_year,
+                is_final=True,
             ).values_list('student_id', flat=True).distinct()
         )
 
@@ -2963,7 +3006,11 @@ def student_results_summary_pdf_view(request):
     except ValueError:
         return HttpResponseBadRequest('A valid exam year is required.')
 
-    marks = Mark.objects.filter(exam_type=selected_exam, exam_year=exam_year)
+    marks = Mark.objects.filter(
+        exam_type=selected_exam,
+        exam_year=exam_year,
+        is_final=True,
+    )
     if scope == 'all':
         if not is_head_teacher:
             return HttpResponseForbidden('Only headmaster or assistant headmaster can download all-class reports.')
@@ -3051,6 +3098,129 @@ def student_results_summary_pdf_view(request):
     }
     html = get_template('myteacher/student_results_summary_pdf.html').render(context)
     return HttpResponse(html, content_type='text/html; charset=utf-8')
+
+
+@login_required
+def student_subject_mark_report_view(request):
+    teacher = getattr(request.user, 'teacher', None)
+    if not is_head_or_admin(teacher, request.user):
+        return HttpResponseForbidden('Only headmaster or assistant headmaster can view subject mark reports.')
+
+    class_choices = Student.CLASS_CHOICES
+    exam_choices = Mark.EXAM_CHOICES
+    selected_class = request.GET.get('class_level', '').strip()
+    selected_exam = request.GET.get('exam_type', '').strip()
+    selected_year = request.GET.get('exam_year', '').strip()
+    report_rows = []
+    report_loaded = False
+
+    if selected_class and selected_class not in dict(class_choices):
+        return HttpResponseBadRequest('Select a valid class.')
+    if selected_exam and selected_exam not in dict(exam_choices):
+        return HttpResponseBadRequest('Select a valid exam.')
+
+    exam_year = None
+    if selected_year:
+        try:
+            exam_year = int(selected_year)
+        except ValueError:
+            return HttpResponseBadRequest('Select a valid exam year.')
+
+    if selected_class and selected_exam and exam_year is not None:
+        assignments = list(
+            TeacherSubjectAssignment.objects.filter(
+                subject__class_level=selected_class,
+                subject__is_routine_only=False,
+            ).select_related('teacher', 'subject').order_by(
+                'subject__subject_name',
+                'teacher__teacher_name',
+            )
+        )
+        subjects_by_id = {}
+        teachers_by_subject = {}
+        for assignment in assignments:
+            subject = assignment.subject
+            subjects_by_id[subject.pk] = subject
+            teachers_by_subject.setdefault(subject.pk, set()).add(
+                assignment.teacher.teacher_name
+            )
+
+        students = list(Student.objects.filter(
+            current_class=selected_class,
+            old_student_year__isnull=True,
+        ).order_by('class_roll', 'full_name'))
+        subject_ids = list(subjects_by_id)
+        marks = list(Mark.objects.filter(
+            student__current_class=selected_class,
+            student__old_student_year__isnull=True,
+            subject_id__in=subject_ids,
+            exam_type=selected_exam,
+            exam_year=exam_year,
+        ).select_related('student', 'subject'))
+        marks_by_subject = {}
+        for mark in marks:
+            marks_by_subject.setdefault(mark.subject_id, []).append(mark)
+
+        for subject in sorted(
+            subjects_by_id.values(),
+            key=lambda item: (item.subject_name.casefold(), item.subject_code.casefold()),
+        ):
+            eligible_student_ids = {
+                student.pk
+                for student in students
+                if (
+                    (not subject.is_religion_based
+                     or subject.effective_religion == student.religion)
+                    and subject.is_available_for_student(student)
+                )
+            }
+            subject_marks = [
+                mark for mark in marks_by_subject.get(subject.pk, [])
+                if mark.student_id in eligible_student_ids
+            ]
+            marked_student_ids = {mark.student_id for mark in subject_marks}
+            zero_mark_student_ids = {
+                mark.student_id for mark in subject_marks
+                if mark.total_mark == Decimal('0.00')
+            }
+            eligible_count = len(eligible_student_ids)
+            entered_count = len(marked_student_ids)
+            missing_count = max(eligible_count - entered_count, 0)
+            zero_count = len(zero_mark_student_ids)
+
+            if not eligible_count:
+                status = 'No eligible students'
+            elif not entered_count:
+                status = 'No marks entered'
+            elif missing_count:
+                status = 'Incomplete'
+            elif zero_count == eligible_count:
+                status = 'All marks are 0'
+            elif zero_count:
+                status = 'Complete (some marks are 0)'
+            else:
+                status = 'Complete'
+
+            report_rows.append({
+                'subject': subject,
+                'teachers': ', '.join(sorted(teachers_by_subject[subject.pk])),
+                'eligible_count': eligible_count,
+                'entered_count': entered_count,
+                'missing_count': missing_count,
+                'zero_count': zero_count,
+                'status': status,
+            })
+        report_loaded = True
+
+    return render(request, 'myteacher/student_subject_mark_report.html', {
+        'class_choices': class_choices,
+        'exam_choices': exam_choices,
+        'selected_class': selected_class,
+        'selected_exam': selected_exam,
+        'selected_year': selected_year or str(datetime.date.today().year),
+        'report_rows': report_rows,
+        'report_loaded': report_loaded,
+    })
 
 
 @login_required

@@ -161,6 +161,7 @@ class Mark(models.Model):
     
     exam_type = models.CharField(max_length=20, choices=EXAM_CHOICES, verbose_name="Exam Type", default='Half Yearly')
     exam_year = models.IntegerField(default=datetime.date.today().year, verbose_name="Exam Year")
+    is_final = models.BooleanField(default=True, verbose_name="Finalized for Result Card")
     
     student = models.ForeignKey(Student, on_delete=models.CASCADE, verbose_name="Student")
     subject = models.ForeignKey(Subject, on_delete=models.CASCADE, verbose_name="Subject")
@@ -256,6 +257,7 @@ class Testimonial(models.Model):
     class Meta:
         verbose_name = "Student Mark"
         verbose_name_plural = "Student Marks"
+
 
 # 3. Teacher Model
 class Teacher(models.Model):

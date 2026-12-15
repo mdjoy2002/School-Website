@@ -2369,6 +2369,86 @@ class ManualASRTests(TestCase):
         self.assertEqual(saved_single.content.count(b'class="manual-result-page"'), 1)
         self.assertContains(saved_single, '3rd')
 
+    def test_existing_student_position_includes_higher_manual_asr_result(self):
+        subject = Subject.objects.create(
+            subject_name='Combined Ranking Mathematics',
+            subject_code='CRM7',
+            subject_type='1',
+            religion='None',
+            class_level='7',
+            has_practical=False,
+            full_mark=Decimal('100.00'),
+        )
+        existing_student = Student.objects.create(
+            photo='',
+            full_name='Existing Ranked Student',
+            father_name='Father',
+            mother_name='Mother',
+            student_id='7000991',
+            gender='Male',
+            current_class='7',
+            class_roll=1,
+            shift='Day',
+            mobile_num='01700000991',
+            religion='Islam',
+        )
+        Mark.objects.create(
+            student=existing_student,
+            subject=subject,
+            exam_type='Annual',
+            exam_year=self.year,
+            subjective_mark=Decimal('40.00'),
+        )
+
+        manual_response = self.client.post(reverse('myteacher:manual_asr'), {
+            'action': 'result',
+            'result_mode': 'all_at_once',
+            'class_level': '7',
+            'exam_type': 'Annual Exam',
+            'exam_year': str(self.year),
+            'full_name': ['Higher Manual ASR Student'],
+            'student_id': ['MANUAL-592'],
+            'class_roll': ['2'],
+            f'mark_0_{subject.pk}_subjective': '80',
+            f'mark_0_{subject.pk}_objective': '',
+            f'mark_0_{subject.pk}_practical': '',
+            f'mark_0_{subject.pk}_class_test': '',
+        })
+        self.assertEqual(manual_response.status_code, 200)
+        self.assertEqual(manual_response.context['results'][0]['position_display'], '1st')
+        self.assertEqual(
+            manual_response.context['results'][0]['highest_total_mark_in_class'],
+            Decimal('80.00'),
+        )
+
+        existing_result = get_student_result_summary(
+            existing_student,
+            'Annual',
+            self.year,
+        )
+
+        self.assertEqual(existing_result['position_display'], '2nd')
+        self.assertEqual(
+            existing_result['highest_total_mark_in_class'],
+            Decimal('80.00'),
+        )
+        self.assertEqual(
+            existing_result['highest_scorers'][0]['full_name'],
+            'Higher Manual ASR Student',
+        )
+        result_cards = self.client.get(reverse('myteacher:student_results'), {
+            'class_level': '7',
+            'exam_type': 'Annual',
+            'exam_year': str(self.year),
+            'student_id': str(existing_student.pk),
+        })
+        self.assertEqual(result_cards.status_code, 200)
+        self.assertEqual(result_cards.context['result_data']['position_display'], '2nd')
+        self.assertEqual(
+            result_cards.context['result_data']['highest_total_mark_in_class'],
+            Decimal('80.00'),
+        )
+
     def test_saved_manual_result_can_be_edited_and_saved_to_result_cards(self):
         subject = Subject.objects.create(
             subject_name='Saved Result Mathematics',
@@ -2545,6 +2625,155 @@ class ManualASRTests(TestCase):
         self.assertEqual(response.status_code, 403)
 
 
+class SubjectMarkCompletionReportTests(TestCase):
+    def setUp(self):
+        user = get_user_model().objects.create_user(
+            username='subject-report-headmaster',
+            password='test-password',
+        )
+        self.headmaster = Teacher.objects.create(
+            user=user,
+            teacher_id='T-SUBJECT-REPORT-HM',
+            teacher_name='Headmaster',
+            designation='Headmaster',
+            mobile='01700000101',
+            email='subject-report-hm@example.com',
+            teacher_img='teachers/subject-report-headmaster.png',
+            assigned_class='7',
+        )
+        self.client.force_login(user)
+        self.year = 2026
+
+    def create_teacher(self, username, teacher_id, name):
+        user = get_user_model().objects.create_user(
+            username=username,
+            password='test-password',
+        )
+        return Teacher.objects.create(
+            user=user,
+            teacher_id=teacher_id,
+            teacher_name=name,
+            designation='Assistant Teacher',
+            mobile='01700000102',
+            email=f'{username}@example.com',
+            teacher_img='',
+            assigned_class='7',
+        )
+
+    def create_student(self, student_id, full_name, roll):
+        return Student.objects.create(
+            photo='',
+            full_name=full_name,
+            father_name='Father',
+            mother_name='Mother',
+            student_id=student_id,
+            gender='Male',
+            current_class='7',
+            class_roll=roll,
+            shift='Day',
+            mobile_num='01700000103',
+            religion='Islam',
+        )
+
+    def create_subject(self, name, code):
+        return Subject.objects.create(
+            subject_name=name,
+            subject_code=code,
+            subject_type='1',
+            religion='None',
+            class_level='7',
+            full_mark=Decimal('100.00'),
+        )
+
+    def test_report_lists_assigned_teachers_missing_marks_and_all_zero_subjects(self):
+        math_teacher = self.create_teacher('subject-report-math', 'T-SUBJECT-MATH', 'Math Teacher')
+        science_teacher = self.create_teacher(
+            'subject-report-science',
+            'T-SUBJECT-SCIENCE',
+            'Science Teacher',
+        )
+        math = self.create_subject('Mathematics', 'MAT7')
+        science = self.create_subject('Science', 'SCI7')
+        no_marks = self.create_subject('History', 'HIS7')
+        unassigned = self.create_subject('Unassigned Subject', 'UN7')
+        routine_only = self.create_subject('Routine Only', 'RO7')
+        routine_only.is_routine_only = True
+        routine_only.save(update_fields=['is_routine_only'])
+        TeacherSubjectAssignment.objects.create(teacher=math_teacher, subject=math)
+        TeacherSubjectAssignment.objects.create(teacher=science_teacher, subject=science)
+        TeacherSubjectAssignment.objects.create(teacher=science_teacher, subject=no_marks)
+        TeacherSubjectAssignment.objects.create(teacher=math_teacher, subject=routine_only)
+
+        first_student = self.create_student('7001001', 'First Student', 1)
+        second_student = self.create_student('7001002', 'Second Student', 2)
+        Mark.objects.create(
+            student=first_student,
+            subject=math,
+            exam_type='Annual',
+            exam_year=self.year,
+            subjective_mark=Decimal('50.00'),
+        )
+        for student in (first_student, second_student):
+            Mark.objects.create(
+                student=student,
+                subject=science,
+                exam_type='Annual',
+                exam_year=self.year,
+            )
+
+        response = self.client.get(reverse('myteacher:student_subject_mark_report'), {
+            'class_level': '7',
+            'exam_type': 'Annual',
+            'exam_year': str(self.year),
+        })
+
+        self.assertEqual(response.status_code, 200)
+        rows = {row['subject'].subject_code: row for row in response.context['report_rows']}
+        self.assertEqual(set(rows), {'MAT7', 'SCI7', 'HIS7'})
+        self.assertEqual(rows['MAT7']['teachers'], 'Math Teacher')
+        self.assertEqual(rows['MAT7']['entered_count'], 1)
+        self.assertEqual(rows['MAT7']['missing_count'], 1)
+        self.assertEqual(rows['MAT7']['status'], 'Incomplete')
+        self.assertEqual(rows['SCI7']['zero_count'], 2)
+        self.assertEqual(rows['SCI7']['status'], 'All marks are 0')
+        self.assertEqual(rows['HIS7']['entered_count'], 0)
+        self.assertEqual(rows['HIS7']['status'], 'No marks entered')
+        self.assertContains(response, 'Print / Save as PDF')
+        self.assertContains(response, 'Science Teacher')
+
+        dashboard = self.client.get(reverse('myteacher:dashboard'))
+        self.assertEqual(dashboard.status_code, 200)
+        self.assertContains(dashboard, 'Subject Mark Status Report')
+
+        results_page = self.client.get(reverse('myteacher:student_results'), {
+            'class_level': '7',
+            'exam_type': 'Annual',
+            'exam_year': str(self.year),
+        })
+        self.assertContains(results_page, reverse('myteacher:student_subject_mark_report'))
+
+    def test_non_headmaster_cannot_view_subject_mark_report(self):
+        user = get_user_model().objects.create_user(
+            username='subject-report-teacher',
+            password='test-password',
+        )
+        Teacher.objects.create(
+            user=user,
+            teacher_id='T-SUBJECT-REPORT-TEACHER',
+            teacher_name='Regular Teacher',
+            designation='Assistant Teacher',
+            mobile='01700000104',
+            email='subject-report-teacher@example.com',
+            teacher_img='',
+            assigned_class='7',
+        )
+        self.client.force_login(user)
+
+        response = self.client.get(reverse('myteacher:student_subject_mark_report'))
+
+        self.assertEqual(response.status_code, 403)
+
+
 class ResultSummarySubjectCodeTests(TestCase):
     def test_result_summary_uses_configured_subject_code(self):
         student = Student.objects.create(
@@ -2618,12 +2847,50 @@ class ResultSummarySubjectCodeTests(TestCase):
             class_level='6',
             full_mark=Decimal('100.00'),
         )
+        unsubmitted_subject = Subject.objects.create(
+            subject_name='Not Yet Submitted Subject',
+            subject_code='NS101',
+            subject_type='1',
+            religion='None',
+            class_level='6',
+            full_mark=Decimal('100.00'),
+        )
+        other_student = Student.objects.create(
+            photo='',
+            full_name='Other Student',
+            father_name='Father',
+            mother_name='Mother',
+            student_id='1234560',
+            gender='Male',
+            date_of_birth='2008-01-01',
+            current_class='6',
+            class_roll=4,
+            shift='Day',
+            mobile_num='01700000004',
+            group=None,
+            religion='Islam',
+        )
         Mark.objects.create(
             student=student,
             subject=marked_subject,
             exam_type='Annual',
             exam_year=2026,
             subjective_mark=Decimal('70.00'),
+        )
+        Mark.objects.create(
+            student=other_student,
+            subject=unmarked_subject,
+            exam_type='Annual',
+            exam_year=2026,
+            subjective_mark=Decimal('30.00'),
+        )
+        Mark.objects.create(
+            student=student,
+            subject=unsubmitted_subject,
+            exam_type='Annual',
+            exam_year=2026,
+            subjective_mark=Decimal('99.00'),
+            is_final=False,
         )
 
         summary = get_student_result_summary(student, 'Annual', '2026')
@@ -2637,6 +2904,10 @@ class ResultSummarySubjectCodeTests(TestCase):
         self.assertEqual(unmarked_result['objective_mark'], Decimal('0.00'))
         self.assertEqual(summary['total_marks'], Decimal('70.00'))
         self.assertEqual(summary['total_possible_marks'], Decimal('200.00'))
+        self.assertNotIn(
+            unsubmitted_subject.subject_code,
+            {mark['subject_code'] for mark in summary['marks']},
+        )
 
     def test_result_summary_has_no_result_rows_when_no_subject_has_marks(self):
         student = Student.objects.create(
@@ -3274,6 +3545,35 @@ class ResultSummarySubjectCodeTests(TestCase):
             exam_year='2026',
         )
         self.assertFalse(publication.is_published)
+        self.assertTrue(Mark.objects.get(student=student, subject=subject).is_final)
+
+        draft_request = factory.post(
+            '/myteacher/mark-entry/',
+            {
+                'subject_id': str(subject.id),
+                'class_level': '6',
+                'exam_type': 'Half Yearly',
+                'exam_year': '2026',
+                'save_draft': '1',
+                f'obj_{student.id}': '20',
+                f'sub_{student.id}': '20',
+                f'ct_{student.id}': '10',
+            },
+        )
+        draft_request.user = user
+        setattr(draft_request, 'session', {})
+        setattr(draft_request, '_messages', FallbackStorage(draft_request))
+
+        draft_response = mark_entry_view(draft_request)
+
+        self.assertEqual(draft_response.status_code, 302)
+        draft_mark = Mark.objects.get(student=student, subject=subject)
+        self.assertFalse(draft_mark.is_final)
+        self.assertFalse(get_student_result_summary(
+            student,
+            'Half Yearly',
+            2026,
+        )['has_marks'])
 
     def test_user_screenshot_case(self):
         # Reproduce user-provided marks (screenshot) and verify final GPA/grade
@@ -3945,6 +4245,26 @@ class HeadmasterMarkControlTests(TestCase):
         self.assertEqual(mark.objective_mark, Decimal('30.00'))
         self.assertEqual(mark.practical_mark, Decimal('20.00'))
         self.assertEqual(mark.total_mark, Decimal('100.00'))
+        self.assertTrue(mark.is_final)
+
+    def test_headmaster_draft_marks_are_not_in_result_cards(self):
+        response = self.client.post(reverse('myteacher:headmaster_mark_control'), {
+            'class_level': '9',
+            'subject_id': str(self.subject.pk),
+            'exam_type': 'Annual',
+            'exam_year': '2026',
+            f'subjective_{self.student.pk}': '40',
+            f'objective_{self.student.pk}': '40',
+            f'class_test_{self.student.pk}': '20',
+            f'practical_{self.student.pk}': '0',
+            'save_draft': '1',
+        })
+
+        self.assertEqual(response.status_code, 302)
+        mark = Mark.objects.get(student=self.student, subject=self.subject)
+        self.assertFalse(mark.is_final)
+        summary = get_student_result_summary(self.student, 'Annual', 2026)
+        self.assertFalse(summary['has_marks'])
 
     def test_class_teacher_needs_admin_permission_for_mark_control(self):
         user = get_user_model().objects.create_user(

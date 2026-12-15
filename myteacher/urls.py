@@ -28,6 +28,7 @@ urlpatterns = [
     path('manual-asr/saved/<int:batch_id>/print/', views.manual_asr_saved_print_view, name='manual_asr_saved_print'),
     path('manual-asr/saved/<int:batch_id>/print/<int:student_id>/', views.manual_asr_saved_print_view, name='manual_asr_saved_student_print'),
     path('student-results/', views.student_results_view, name='student_results'),
+    path('student-results/subject-mark-report/', views.student_subject_mark_report_view, name='student_subject_mark_report'),
     path('student-results/summary-pdf/', views.student_results_summary_pdf_view, name='student_results_summary_pdf'),
     path('student-results/pdf/<int:student_id>/', views.student_results_pdf_view, name='student_result_pdf'),
     path('jsc-certificates/', views.jsc_certificate_view, name='jsc_certificate'),

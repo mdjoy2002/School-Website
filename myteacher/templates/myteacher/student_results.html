@@ -34,6 +34,10 @@
            href="{% url 'myteacher:student_results_summary_pdf' %}?scope=all&exam_type={{ selected_exam|urlencode }}&exam_year={{ selected_year|urlencode }}">
             <i class="fas fa-layer-group me-1" aria-hidden="true"></i>সব ক্লাসের সারাংশ প্রিন্ট / PDF
         </a>
+        <a class="btn btn-gradient-outline-primary rc-pill-btn"
+           href="{% url 'myteacher:student_subject_mark_report' %}?class_level={{ selected_class|urlencode }}&exam_type={{ selected_exam|urlencode }}&exam_year={{ selected_year|urlencode }}">
+            <i class="fas fa-clipboard-check me-1" aria-hidden="true"></i>বিষয়ভিত্তিক Mark Report
+        </a>
         {% endif %}
     </div>
     {% endif %}

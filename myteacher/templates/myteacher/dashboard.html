@@ -502,6 +502,11 @@
                         <span class="td-action-text">Result Cards</span>
                         <i class="fas fa-chevron-right td-chev"></i>
                     </a>
+                    <a href="{% url 'myteacher:student_subject_mark_report' %}" class="td-action td-a-info">
+                        <span class="td-action-icon"><i class="fas fa-clipboard-check"></i></span>
+                        <span class="td-action-text">Subject Mark Status Report</span>
+                        <i class="fas fa-chevron-right td-chev"></i>
+                    </a>
                     {% endif %}
                     {% if can_use_manual_asr or is_head_teacher %}
                     <a href="{% url 'myteacher:manual_asr' %}" class="td-action td-a-violet">
