@@ -2,15 +2,25 @@
 
 {% block content %}
 <div class="no-print mx-auto max-w-6xl px-4 py-4 text-center">
-    <button onclick="window.print()" class="rounded-lg bg-indigo-700 px-5 py-3 font-bold text-white">Print Result Card</button>
+    {% if results %}<button onclick="window.print()" class="rounded-lg bg-indigo-700 px-5 py-3 font-bold text-white">Print Result Card</button>{% endif %}
     <a href="{% url 'myteacher:manual_asr' %}?action=result" class="ml-2 rounded-lg bg-slate-700 px-5 py-3 font-bold text-white">Back to Manual ASR</a>
     {% if saved_batch %}<a href="{% url 'myteacher:manual_asr_saved' %}" class="ml-2 rounded-lg bg-emerald-700 px-5 py-3 font-bold text-white">Saved Documents</a>{% endif %}
 </div>
+{% if unmarked_student_count %}
+<div class="no-print mx-auto max-w-6xl px-4">
+    <div class="rounded-lg border border-amber-200 bg-amber-50 p-4 text-amber-900">
+        {{ unmarked_student_count }} জন শিক্ষার্থীর কোনো নম্বর দেওয়া হয়নি, তাই তাদের Result Card তৈরি হয়নি।
+        {% if saved_batch %}<a class="font-bold underline" href="{% url 'myteacher:manual_asr_saved_edit' saved_batch.id %}">পরে নম্বর দিয়ে save করুন</a>{% endif %}
+    </div>
+</div>
+{% endif %}
 <div class="mx-auto max-w-6xl px-4 pb-8">
     {% for result_data in results %}
         <div class="manual-result-page">
             {% include 'myteacher/result_card_display.html' %}
         </div>
+    {% empty %}
+        <p class="rounded-lg bg-amber-50 p-4 text-center text-amber-900">কোনো নম্বর দেওয়া হয়নি, তাই Result Card তৈরি হয়নি। পরে Saved Documents থেকে edit করে নম্বর দিয়ে save করতে পারবেন।</p>
     {% endfor %}
 </div>
 <style>

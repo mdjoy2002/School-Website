@@ -2447,6 +2447,82 @@ class ManualASRTests(TestCase):
         self.assertContains(result_cards, 'Edited Saved Result Student')
         self.assertContains(result_cards, 'Position: 1st')
 
+    def test_manual_result_is_created_only_after_at_least_one_mark_is_entered(self):
+        subject = Subject.objects.create(
+            subject_name='Unmarked Result Mathematics',
+            subject_code='URM7',
+            subject_type='1',
+            religion='None',
+            class_level='7',
+            has_practical=False,
+            full_mark=Decimal('100.00'),
+        )
+        response = self.client.post(reverse('myteacher:manual_asr'), {
+            'action': 'result',
+            'result_mode': 'all_at_once',
+            'class_level': '7',
+            'exam_type': 'Annual Exam',
+            'exam_year': str(self.year),
+            'full_name': ['Initially Unmarked Student'],
+            'student_id': ['UNMARKED-1'],
+            'class_roll': ['1'],
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'কোনো নম্বর দেওয়া হয়নি')
+        self.assertNotContains(response, 'class="manual-result-page"')
+        batch = ManualASRBatch.objects.get(action='result')
+        entry = batch.students.get()
+        self.assertFalse(entry.result_snapshot['has_marks_entered'])
+        self.assertNotIn('marks', entry.result_snapshot)
+        self.assertEqual(Mark.objects.count(), 0)
+        self.assertEqual(Student.objects.count(), 0)
+
+        result_cards = self.client.get(reverse('myteacher:student_results'), {
+            'class_level': '7',
+            'exam_type': 'Annual',
+            'exam_year': str(self.year),
+        })
+        self.assertEqual(result_cards.status_code, 200)
+        self.assertNotContains(result_cards, 'Initially Unmarked Student')
+        self.assertNotContains(result_cards, 'Manual ASR Result Cards')
+        self.assertContains(
+            self.client.get(reverse('myteacher:manual_asr_saved_print', args=[batch.pk])),
+            'No result cards are available',
+        )
+        self.assertEqual(self.client.get(reverse(
+            'myteacher:manual_asr_saved_student_print',
+            args=[batch.pk, entry.pk],
+        )).status_code, 400)
+
+        edit_page = self.client.get(reverse('myteacher:manual_asr_saved_edit', args=[batch.pk]))
+        self.assertEqual(edit_page.status_code, 200)
+        self.assertContains(edit_page, f'name="mark_0_{subject.pk}_subjective" value=""')
+        save_response = self.client.post(
+            reverse('myteacher:manual_asr_saved_edit', args=[batch.pk]),
+            {
+                'full_name': ['Initially Unmarked Student'],
+                'student_id': ['UNMARKED-1'],
+                'class_roll': ['1'],
+                f'mark_0_{subject.pk}_subjective': '76',
+                f'mark_0_{subject.pk}_objective': '',
+                f'mark_0_{subject.pk}_practical': '',
+                f'mark_0_{subject.pk}_class_test': '',
+            },
+        )
+        self.assertEqual(save_response.status_code, 302)
+        entry.refresh_from_db()
+        self.assertTrue(entry.result_snapshot['has_marks_entered'])
+        self.assertEqual(entry.result_snapshot['total_marks'], '76.00')
+
+        result_cards = self.client.get(reverse('myteacher:student_results'), {
+            'class_level': '7',
+            'exam_type': 'Annual',
+            'exam_year': str(self.year),
+        })
+        self.assertContains(result_cards, 'Initially Unmarked Student')
+        self.assertContains(result_cards, 'Position: 1st')
+
     def test_non_head_teacher_cannot_open_manual_asr(self):
         user = get_user_model().objects.create_user(
             username='regular-teacher-asr',
@@ -2509,6 +2585,87 @@ class ResultSummarySubjectCodeTests(TestCase):
         summary = get_student_result_summary(student, 'Half Yearly', '2026')
 
         self.assertEqual(summary['marks'][0]['subject_code'], 'B101')
+
+    def test_result_summary_shows_zero_for_unentered_subject_when_other_marks_exist(self):
+        student = Student.objects.create(
+            photo='',
+            full_name='Partial Marks Student',
+            father_name='Father',
+            mother_name='Mother',
+            student_id='1234568',
+            gender='Male',
+            date_of_birth='2008-01-01',
+            current_class='6',
+            class_roll=2,
+            shift='Day',
+            mobile_num='01700000000',
+            group=None,
+            religion='Islam',
+        )
+        marked_subject = Subject.objects.create(
+            subject_name='Marked Subject',
+            subject_code='M101',
+            subject_type='1',
+            religion='None',
+            class_level='6',
+            full_mark=Decimal('100.00'),
+        )
+        unmarked_subject = Subject.objects.create(
+            subject_name='Unmarked Subject',
+            subject_code='U101',
+            subject_type='1',
+            religion='None',
+            class_level='6',
+            full_mark=Decimal('100.00'),
+        )
+        Mark.objects.create(
+            student=student,
+            subject=marked_subject,
+            exam_type='Annual',
+            exam_year=2026,
+            subjective_mark=Decimal('70.00'),
+        )
+
+        summary = get_student_result_summary(student, 'Annual', '2026')
+
+        unmarked_result = next(
+            mark for mark in summary['marks']
+            if mark['subject_code'] == unmarked_subject.subject_code
+        )
+        self.assertEqual(unmarked_result['total_mark'], Decimal('0.00'))
+        self.assertEqual(unmarked_result['subjective_mark'], Decimal('0.00'))
+        self.assertEqual(unmarked_result['objective_mark'], Decimal('0.00'))
+        self.assertEqual(summary['total_marks'], Decimal('70.00'))
+        self.assertEqual(summary['total_possible_marks'], Decimal('200.00'))
+
+    def test_result_summary_has_no_result_rows_when_no_subject_has_marks(self):
+        student = Student.objects.create(
+            photo='',
+            full_name='No Marks Student',
+            father_name='Father',
+            mother_name='Mother',
+            student_id='1234569',
+            gender='Male',
+            date_of_birth='2008-01-01',
+            current_class='6',
+            class_roll=3,
+            shift='Day',
+            mobile_num='01700000000',
+            group=None,
+            religion='Islam',
+        )
+        Subject.objects.create(
+            subject_name='No Marks Subject',
+            subject_code='N101',
+            subject_type='1',
+            religion='None',
+            class_level='6',
+        )
+
+        summary = get_student_result_summary(student, 'Annual', '2026')
+
+        self.assertFalse(summary['has_marks'])
+        self.assertEqual(summary['marks'], [])
 
     def test_optional_subject_failure_renders_as_failing_row(self):
         student = SimpleNamespace(
@@ -3673,6 +3830,32 @@ class HeadmasterMarkControlTests(TestCase):
         self.assertContains(response, 'Normal Mark Entry')
         self.assertContains(response, 'headmaster-mark-control')
         self.assertContains(response, 'data-bs-theme="dark"]')
+
+    def test_mark_entry_does_not_save_a_mark_when_every_component_is_blank(self):
+        Mark.objects.create(
+            student=self.student,
+            subject=self.subject,
+            exam_type='Annual',
+            exam_year=2026,
+        )
+        response = self.client.post(reverse('myteacher:mark_entry'), {
+            'class_level': '9',
+            'subject_id': str(self.subject.pk),
+            'exam_type': 'Annual',
+            'exam_year': '2026',
+            f'obj_{self.student.pk}': '',
+            f'sub_{self.student.pk}': '',
+            f'ct_{self.student.pk}': '',
+            f'prac_{self.student.pk}': '',
+        })
+
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(Mark.objects.filter(
+            student=self.student,
+            subject=self.subject,
+            exam_type='Annual',
+            exam_year=2026,
+        ).exists())
 
     def test_mark_control_exam_choices_follow_selected_class(self):
         class_nine = self.client.get(reverse('myteacher:headmaster_mark_control'), {
