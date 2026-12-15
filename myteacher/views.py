@@ -1436,8 +1436,19 @@ def _get_annual_result_positions(class_level, exam_year):
         for student in students
     }
 
+    finalized_subject_ids = _finalized_subject_ids_for_class(
+        class_level,
+        'Annual',
+        exam_year,
+    )
+    class_subjects = list(Subject.objects.filter(
+        class_level=class_level,
+        pk__in=finalized_subject_ids,
+        is_routine_only=False,
+    ))
     marks = Mark.objects.filter(
         student__current_class=class_level,
+        subject_id__in=finalized_subject_ids,
         exam_type='Annual',
         exam_year=exam_year,
         is_final=True,
@@ -1455,74 +1466,24 @@ def _get_annual_result_positions(class_level, exam_year):
 
     ranked_groups = {}
     for result in result_by_student.values():
-        grouped_marks = {}
-        fail_count = 0
-
-        for mark in result['marks']:
-            subject_type = mark.subject.subject_type
-            if subject_type == '4':
-                continue
-
-            subject_name = mark.subject.subject_name.strip().lower()
-            is_combined_subject = (
-                subject_type in ['1', '2']
-                and ('bangla' in subject_name or 'english' in subject_name)
-            )
-            if is_combined_subject:
-                grouped_marks.setdefault(subject_name, []).append(mark)
-                continue
-
-            full_mark = mark.subject.full_mark_value
-            percentage = (
-                mark.total_mark / full_mark * Decimal('100.00')
-                if full_mark else Decimal('0.00')
-            )
-            grade, _ = calculate_grade_and_gpa(percentage)
-            if grade == 'F':
-                fail_count += 1
-
-        for grouped in grouped_marks.values():
-            if len(grouped) > 1:
-                full_mark = sum(mark.subject.full_mark_value for mark in grouped)
-                total_mark = sum(mark.total_mark for mark in grouped)
-                percentage = (
-                    total_mark / full_mark * Decimal('100.00')
-                    if full_mark else Decimal('0.00')
-                )
-                grade, _ = calculate_grade_and_gpa(percentage)
-            else:
-                mark = grouped[0]
-                full_mark = mark.subject.full_mark_value
-                percentage = (
-                    mark.total_mark / full_mark * Decimal('100.00')
-                    if full_mark else Decimal('0.00')
-                )
-                grade, _ = calculate_grade_and_gpa(percentage)
-
-            if grade == 'F':
-                fail_count += 1
-
-        result['result_status'] = 'Pass' if fail_count == 0 else 'Fail'
+        result.update(_calculate_result_ranking_metrics(
+            result['student'],
+            result['marks'],
+            class_subjects,
+        ))
         group_key = result['student'].group or ''
         ranked_groups.setdefault(group_key, []).append(result)
 
     positions = {}
     for group_results in ranked_groups.values():
-        passed_results = [result for result in group_results if result['result_status'] == 'Pass']
-        failed_results = [result for result in group_results if result['result_status'] != 'Pass']
-        passed_results.sort(key=lambda result: result['total_marks'], reverse=True)
-        failed_results.sort(key=lambda result: result['total_marks'], reverse=True)
-
-        previous_total = None
-        previous_position = 0
-        for result in passed_results + failed_results:
-            total_marks = result['total_marks']
-            if previous_total is None or total_marks != previous_total:
-                position = previous_position + 1
-                previous_total = total_marks
-                previous_position = position
-            else:
-                position = previous_position
+        group_results.sort(key=_result_ranking_key)
+        previous_key = None
+        position = 0
+        for result in group_results:
+            ranking_key = _result_ranking_key(result)
+            if previous_key is None or ranking_key != previous_key:
+                position += 1
+                previous_key = ranking_key
             positions[result['student'].pk] = position
 
     return positions
@@ -1790,6 +1751,182 @@ def _finalized_subject_ids_for_class(class_level, exam_type, exam_year=None):
     return set(final_marks.values_list('subject_id', flat=True).distinct())
 
 
+def _calculate_result_ranking_metrics(student, marks, class_subjects):
+    if not marks:
+        return {
+            'result_status': 'Fail',
+            'overall_gpa': Decimal('0.00'),
+        }
+
+    completed_marks = list(marks)
+    entered_subject_ids = {mark.subject_id for mark in completed_marks}
+    for subject in class_subjects:
+        if (
+            subject.pk not in entered_subject_ids
+            and (not subject.is_religion_based or subject.effective_religion == student.religion)
+            and subject.is_available_for_student(student)
+        ):
+            completed_marks.append(SimpleNamespace(
+                subject=subject,
+                subject_id=subject.pk,
+                total_mark=Decimal('0.00'),
+            ))
+
+    grouped_marks = {}
+    compulsory_gpa_total = Decimal('0.00')
+    optional_benefit = Decimal('0.00')
+    compulsory_subject_count = 0
+    fail_count = 0
+
+    def add_compulsory_result(grade, gpa):
+        nonlocal compulsory_gpa_total, compulsory_subject_count, fail_count
+        gpa_value = Decimal(str(gpa))
+        compulsory_gpa_total += gpa_value
+        compulsory_subject_count += 1
+        if grade == 'F':
+            fail_count += 1
+
+    for mark in completed_marks:
+        subject_type = mark.subject.subject_type
+        subject_name = mark.subject.subject_name.strip().lower()
+        if subject_type == '4':
+            full_mark = mark.subject.full_mark_value
+            percentage = (
+                mark.total_mark / full_mark * Decimal('100.00')
+                if full_mark else Decimal('0.00')
+            )
+            grade, gpa = calculate_grade_and_gpa(percentage)
+            gpa_value = Decimal(str(gpa))
+            if grade != 'F' and gpa_value > Decimal('2.00'):
+                optional_benefit += gpa_value - Decimal('2.00')
+            continue
+
+        if (
+            subject_type in ['1', '2']
+            and ('bangla' in subject_name or 'english' in subject_name)
+        ):
+            grouped_marks.setdefault(subject_name, []).append(mark)
+            continue
+
+        full_mark = mark.subject.full_mark_value
+        percentage = (
+            mark.total_mark / full_mark * Decimal('100.00')
+            if full_mark else Decimal('0.00')
+        )
+        grade, gpa = calculate_grade_and_gpa(percentage)
+        add_compulsory_result(grade, gpa)
+
+    for grouped in grouped_marks.values():
+        if len(grouped) > 1:
+            full_mark = sum(mark.subject.full_mark_value for mark in grouped)
+            total_mark = sum(mark.total_mark for mark in grouped)
+        else:
+            full_mark = grouped[0].subject.full_mark_value
+            total_mark = grouped[0].total_mark
+        percentage = (
+            total_mark / full_mark * Decimal('100.00')
+            if full_mark else Decimal('0.00')
+        )
+        grade, gpa = calculate_grade_and_gpa(percentage)
+        add_compulsory_result(grade, gpa)
+
+    if fail_count:
+        overall_gpa = Decimal('0.00')
+        result_status = 'Fail'
+    else:
+        result_status = 'Pass'
+        if str(student.current_class) in ('9', '10') and compulsory_subject_count:
+            gpa_total = compulsory_gpa_total + optional_benefit
+        else:
+            gpa_total = compulsory_gpa_total
+        overall_gpa = (
+            min(gpa_total / compulsory_subject_count, Decimal('5.00')).quantize(Decimal('0.00'))
+            if compulsory_subject_count else Decimal('0.00')
+        )
+
+    return {
+        'result_status': result_status,
+        'overall_gpa': overall_gpa,
+    }
+
+
+def _result_ranking_key(result):
+    try:
+        overall_gpa = Decimal(str(result.get('overall_gpa') or '0'))
+    except (InvalidOperation, TypeError, ValueError):
+        overall_gpa = Decimal('0.00')
+    try:
+        total_marks = Decimal(str(result.get('total_marks') or '0'))
+    except (InvalidOperation, TypeError, ValueError):
+        total_marks = Decimal('0.00')
+    return (
+        0 if result.get('result_status') == 'Pass' else 1,
+        -overall_gpa,
+        -total_marks,
+    )
+
+
+def _manual_snapshot_ranking_metrics(snapshot, class_level):
+    subject_results = snapshot.get('marks')
+    if not isinstance(subject_results, list) or not subject_results:
+        return {
+            'result_status': snapshot.get('result_status') or 'Fail',
+            'overall_gpa': snapshot.get('overall_gpa') or Decimal('0.00'),
+        }
+
+    compulsory_gpa_total = Decimal('0.00')
+    optional_benefit = Decimal('0.00')
+    compulsory_subject_count = 0
+    fail_count = 0
+    for subject_result in subject_results:
+        if subject_result.get('show_combined') is False:
+            continue
+        optional = subject_result.get('optional') or str(
+            subject_result.get('subject_type', '')
+        ) == '4'
+        grade = subject_result.get('combined_grade') or subject_result.get('grade') or ''
+        try:
+            gpa = Decimal(str(
+                subject_result.get('combined_gpa')
+                or subject_result.get('gpa')
+                or '0'
+            ))
+        except (InvalidOperation, TypeError, ValueError):
+            continue
+        if optional:
+            if grade != 'F' and gpa > Decimal('2.00'):
+                optional_benefit += gpa - Decimal('2.00')
+            continue
+        compulsory_gpa_total += gpa
+        compulsory_subject_count += 1
+        if grade == 'F':
+            fail_count += 1
+
+    if not compulsory_subject_count:
+        return {
+            'result_status': snapshot.get('result_status') or 'Fail',
+            'overall_gpa': snapshot.get('overall_gpa') or Decimal('0.00'),
+        }
+    if fail_count:
+        return {
+            'result_status': 'Fail',
+            'overall_gpa': Decimal('0.00'),
+        }
+
+    if str(class_level) in ('9', '10') and compulsory_subject_count:
+        gpa_total = compulsory_gpa_total + optional_benefit
+    else:
+        gpa_total = compulsory_gpa_total
+    overall_gpa = (
+        min(gpa_total / compulsory_subject_count, Decimal('5.00')).quantize(Decimal('0.00'))
+        if compulsory_subject_count else Decimal('0.00')
+    )
+    return {
+        'result_status': 'Pass',
+        'overall_gpa': overall_gpa,
+    }
+
+
 def get_student_result_summary(student, exam_type, exam_year=None):
     marks = Mark.objects.filter(
         student=student,
@@ -1852,11 +1989,13 @@ def get_student_result_summary(student, exam_type, exam_year=None):
                 ))
         return sorted(completed_marks, key=lambda mark: mark.subject.subject_name)
 
+    entered_marks = marks
     marks = include_unentered_subjects(student, marks)
     subject_results = []
     total_marks = Decimal('0.00')
     total_possible_marks = Decimal('0.00')
     total_gpa = Decimal('0.00')
+    compulsory_gpa_total = Decimal('0.00')
     subject_count = 0
     compulsory_subject_count = 0
     fail_count = 0
@@ -1907,7 +2046,7 @@ def get_student_result_summary(student, exam_type, exam_year=None):
                 benefit = gpa_value - Decimal('2.00')
             else:
                 benefit = Decimal('0.00')
-            # Treat optional (4th) subject as a regular GPA contributor for averaging
+            optional_benefit += benefit
             total_gpa += Decimal(gpa)
 
             subject_type_label = '4th'
@@ -1976,6 +2115,7 @@ def get_student_result_summary(student, exam_type, exam_year=None):
             total_marks += obtained
             total_possible_marks += subject_max
             total_gpa += Decimal(gpa)
+            compulsory_gpa_total += Decimal(gpa)
             subject_count += 1
             compulsory_subject_count += 1
             if mark.subject.subject_type != '4' and grade == 'F':
@@ -2018,6 +2158,7 @@ def get_student_result_summary(student, exam_type, exam_year=None):
                         'grade': combined_grade,
                     })
                     total_gpa += Decimal(combined_gpa)
+                    compulsory_gpa_total += Decimal(combined_gpa)
                     subject_count += 1
                     compulsory_subject_count += 1
                     if mark.subject.subject_type != '4' and combined_grade == 'F':
@@ -2063,6 +2204,7 @@ def get_student_result_summary(student, exam_type, exam_year=None):
             total_marks += obtained
             total_possible_marks += subject_max
             total_gpa += Decimal(gpa)
+            compulsory_gpa_total += Decimal(gpa)
             subject_count += 1
             compulsory_subject_count += 1
             if mark.subject.subject_type != '4' and grade == 'F':
@@ -2080,8 +2222,15 @@ def get_student_result_summary(student, exam_type, exam_year=None):
     if subject_count > 0 and total_possible_marks > 0:
         average_mark = total_marks / subject_count
         overall_percentage = (total_marks / total_possible_marks * Decimal('100.00'))
-        # Average GPA across all subjects (including optional 4th) as requested.
-        average_gpa = (total_gpa / subject_count).quantize(Decimal('0.00'))
+        if str(student.current_class) in ('9', '10') and compulsory_subject_count:
+            average_gpa = min(
+                (compulsory_gpa_total + optional_benefit) / compulsory_subject_count,
+                Decimal('5.00'),
+            ).quantize(Decimal('0.00'))
+        else:
+            average_gpa = (
+                compulsory_gpa_total / compulsory_subject_count
+            ).quantize(Decimal('0.00')) if compulsory_subject_count else Decimal('0.00')
 
         # Only compulsory subjects determine pass/fail. If any compulsory subject failed, overall is Fail.
         if fail_count > 0:
@@ -2103,7 +2252,7 @@ def get_student_result_summary(student, exam_type, exam_year=None):
 
     def get_total_marks_for_candidate(candidate_student):
         if not finalized_subject_ids:
-            return Decimal('0.00'), False
+            return Decimal('0.00'), False, []
 
         candidate_marks = Mark.objects.filter(
             student=candidate_student,
@@ -2128,70 +2277,7 @@ def get_student_result_summary(student, exam_type, exam_year=None):
         candidate_total = Decimal('0.00')
         for mark in filtered_candidate_marks:
             candidate_total += mark.total_mark
-        return candidate_total, bool(filtered_candidate_marks)
-
-    def get_candidate_result_status(candidate_student):
-        candidate_marks = Mark.objects.filter(
-            student=candidate_student,
-            exam_type=exam_type,
-            is_final=True,
-        ).select_related('subject').order_by('subject__subject_name')
-        if exam_year is not None:
-            try:
-                candidate_marks = candidate_marks.filter(exam_year=int(exam_year))
-            except (TypeError, ValueError):
-                pass
-
-        filtered_candidate_marks = []
-        for mark in candidate_marks:
-            if mark.subject.is_religion_based and mark.subject.effective_religion != candidate_student.religion:
-                continue
-            if not mark.subject.is_available_for_student(candidate_student):
-                continue
-            filtered_candidate_marks.append(mark)
-
-        filtered_candidate_marks = include_unentered_subjects(
-            candidate_student,
-            filtered_candidate_marks,
-        )
-        grouped_marks = {}
-        fail_count = 0
-        for mark in filtered_candidate_marks:
-            subject_type = mark.subject.subject_type
-            lower_name = mark.subject.subject_name.strip().lower()
-
-            if subject_type == '4':
-                continue
-
-            is_combined_subject = (
-                subject_type in ['1', '2'] and
-                ('bangla' in lower_name or 'english' in lower_name)
-            )
-
-            if is_combined_subject:
-                grouped_marks.setdefault(lower_name, []).append(mark)
-            else:
-                percentage = (mark.total_mark / mark.subject.full_mark_value * Decimal('100.00')) if mark.subject.full_mark_value else Decimal('0.00')
-                grade, _ = calculate_grade_and_gpa(percentage)
-                if grade == 'F':
-                    fail_count += 1
-
-        for grouped in grouped_marks.values():
-            if len(grouped) > 1:
-                combined_full_mark = sum(m.subject.full_mark_value for m in grouped)
-                combined_total_mark = sum(m.total_mark for m in grouped)
-                combined_percentage = (combined_total_mark / combined_full_mark * Decimal('100.00')) if combined_full_mark else Decimal('0.00')
-                combined_grade, _ = calculate_grade_and_gpa(combined_percentage)
-                if combined_grade == 'F':
-                    fail_count += 1
-            else:
-                mark = grouped[0]
-                percentage = (mark.total_mark / mark.subject.full_mark_value * Decimal('100.00')) if mark.subject.full_mark_value else Decimal('0.00')
-                grade, _ = calculate_grade_and_gpa(percentage)
-                if grade == 'F':
-                    fail_count += 1
-
-        return 'Pass' if fail_count == 0 else 'Fail'
+        return candidate_total, bool(filtered_candidate_marks), filtered_candidate_marks
 
     def get_ordinal_suffix(value):
         if value is None:
@@ -2211,24 +2297,24 @@ def get_student_result_summary(student, exam_type, exam_year=None):
 
     ranked_results = []
     for candidate_student in ranked_students:
-        candidate_total_marks, candidate_has_marks = get_total_marks_for_candidate(candidate_student)
+        candidate_total_marks, candidate_has_marks, candidate_marks = get_total_marks_for_candidate(
+            candidate_student
+        )
         if not candidate_has_marks:
             continue
-        candidate_result_status = get_candidate_result_status(candidate_student)
+        candidate_metrics = _calculate_result_ranking_metrics(
+            candidate_student,
+            candidate_marks,
+            class_subjects,
+        )
         ranked_results.append({
             'student': candidate_student,
             'total_marks': candidate_total_marks,
-            'result_status': candidate_result_status,
+            **candidate_metrics,
             'has_marks': candidate_has_marks,
         })
 
-    passed_results = [entry for entry in ranked_results if entry['result_status'] == 'Pass']
-    failed_results = [entry for entry in ranked_results if entry['result_status'] != 'Pass']
-
-    passed_results.sort(key=lambda item: item['total_marks'], reverse=True)
-    failed_results.sort(key=lambda item: item['total_marks'], reverse=True)
-
-    ranked_results = passed_results + failed_results
+    ranked_results.sort(key=_result_ranking_key)
 
     highest_total_mark_in_class = max((entry['total_marks'] for entry in ranked_results), default=Decimal('0.00'))
     highest_scorers = [
@@ -2240,15 +2326,13 @@ def get_student_result_summary(student, exam_type, exam_year=None):
         if entry['has_marks'] and entry['total_marks'] == highest_total_mark_in_class
     ]
     position = None
-    previous_total = None
-    previous_position = 0
+    previous_key = None
+    current_position = 0
     for entry in ranked_results:
-        if previous_total is None or entry['total_marks'] != previous_total:
-            current_position = previous_position + 1
-            previous_total = entry['total_marks']
-            previous_position = current_position
-        else:
-            current_position = previous_position
+        ranking_key = _result_ranking_key(entry)
+        if previous_key is None or ranking_key != previous_key:
+            current_position += 1
+            previous_key = ranking_key
 
         if entry['student'].pk == student.pk:
             position = current_position
@@ -2482,9 +2566,14 @@ def _rank_manual_asr_results(
         if identity_keys and identity_keys.intersection(manual_identity_keys):
             continue
         manual_identity_keys.update(identity_keys)
+        snapshot_metrics = _manual_snapshot_ranking_metrics(
+            entry.result_snapshot,
+            class_level,
+        )
         historical_results.append({
             'student': student,
             'total_marks': Decimal(str(entry.result_snapshot.get('total_marks') or '0')),
+            **snapshot_metrics,
             'manual_result': None,
         })
 
@@ -2494,6 +2583,11 @@ def _rank_manual_asr_results(
         exam_type,
         exam_year,
     )
+    class_subjects = list(Subject.objects.filter(
+        class_level=class_level,
+        pk__in=finalized_subject_ids,
+        is_routine_only=False,
+    ))
     existing_marks = Mark.objects.filter(
         student__current_class=class_level,
         subject_id__in=finalized_subject_ids,
@@ -2514,19 +2608,33 @@ def _rank_manual_asr_results(
         candidate = existing_results.setdefault(student.pk, {
             'student': student,
             'total_marks': Decimal('0.00'),
+            'marks': [],
             'manual_result': None,
         })
         candidate['total_marks'] += mark.total_mark
+        candidate['marks'].append(mark)
+
+    for candidate in existing_results.values():
+        candidate.update(_calculate_result_ranking_metrics(
+            candidate['student'],
+            candidate['marks'],
+            class_subjects,
+        ))
 
     ranked_results = list(existing_results.values()) + historical_results
     ranked_results.extend({
         'student': result['student'],
         'total_marks': Decimal(str(result.get('total_marks') or '0')),
+        'result_status': result.get('result_status', 'Fail'),
+        'overall_gpa': result.get('overall_gpa', Decimal('0.00')),
         'manual_result': result,
     } for result in results)
-    ranked_results.sort(key=lambda result: result['total_marks'], reverse=True)
+    ranked_results.sort(key=_result_ranking_key)
 
-    highest_total = ranked_results[0]['total_marks'] if ranked_results else Decimal('0.00')
+    highest_total = max(
+        (result['total_marks'] for result in ranked_results),
+        default=Decimal('0.00'),
+    )
     highest_scorers = [
         {
             'full_name': result['student'].full_name,
@@ -2535,16 +2643,13 @@ def _rank_manual_asr_results(
         for result in ranked_results
         if result['total_marks'] == highest_total
     ]
-    previous_total = None
-    previous_position = 0
+    previous_key = None
+    position = 0
     for result in ranked_results:
-        total_marks = result['total_marks']
-        if previous_total is None or total_marks != previous_total:
-            position = previous_position + 1
-            previous_total = total_marks
-            previous_position = position
-        else:
-            position = previous_position
+        ranking_key = _result_ranking_key(result)
+        if previous_key is None or ranking_key != previous_key:
+            position += 1
+            previous_key = ranking_key
 
         if 10 <= position % 100 <= 20:
             suffix = 'th'

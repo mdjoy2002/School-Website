@@ -110,7 +110,7 @@ class SchoolInfo(models.Model):
     )
     school_name_english = models.CharField(
         max_length=255,
-        default="Khondakar Naser Uddin Secondary School",
+        default="Khondokar Naser Uddin High School",
         verbose_name="স্কুলের নাম (ইংরেজি)",
     )
     school_code = models.CharField(

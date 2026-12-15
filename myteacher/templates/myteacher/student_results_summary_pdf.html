@@ -13,11 +13,13 @@
         * { box-sizing: border-box; }
         html, body { margin: 0; padding: 0; color: #17231d; background: #fff; }
         body {
-            font-family: 'Kalpurush', 'Times New Roman', serif;
+            font-family: 'Times New Roman', Times, 'Kalpurush', serif;
             font-size: 8.5pt;
             -webkit-print-color-adjust: exact;
             print-color-adjust: exact;
         }
+        .bangla-text { font-family: 'Kalpurush', serif; }
+        .english-text { font-family: 'Times New Roman', Times, serif; }
         .report-watermark {
             position: fixed;
             z-index: 0;
@@ -123,7 +125,7 @@
 </head>
 <body>
     <div class="print-toolbar no-print">
-        <button type="button" onclick="window.print()">প্রিন্ট / PDF হিসেবে সংরক্ষণ</button>
+        <button class="bangla-text" type="button" onclick="window.print()">প্রিন্ট / PDF হিসেবে সংরক্ষণ</button>
     </div>
     <div class="report-watermark" aria-hidden="true"></div>
     <main>
@@ -141,8 +143,8 @@
                         <div class="report-header">
                             <img class="report-logo" src="{% static 'images/logo.png' %}" alt="">
                             <div class="school-name">
-                                <strong>খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়</strong>
-                                <span>Khondakar Naser Uddin Secondary School</span>
+                                <strong class="bangla-text">খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়</strong>
+                                <span class="english-text">Khondokar Naser Uddin High School</span>
                                 <span class="school-contact">
                                     বয়রা, খুলনা, বাংলাদেশ
                                     {% if school_info.phone_main and school_info.phone_main != "+৮৮০" %} · {{ school_info.phone_main }}{% endif %}
@@ -222,7 +224,7 @@
     <footer class="report-footer">
         <span>School website: <a href="https://knuhighschool.pythonanywhere.com/">https://knuhighschool.pythonanywhere.com/</a></span>
         <span class="developer">Developed by <a href="https://www.facebook.com/mdimtiaz.joy.50" target="_blank" rel="noopener noreferrer">Md. Imtiaz Sarder</a></span>
-        <span class="school-name-footer">{{ school_info.school_name_english|default:"Khondakar Naser Uddin Secondary School" }}</span>
+        <span class="school-name-footer english-text">{{ school_info.school_name_english|default:"Khondokar Naser Uddin High School" }}</span>
     </footer>
 </body>
 </html>

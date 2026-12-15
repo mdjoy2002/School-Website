@@ -109,7 +109,7 @@ def generate_admission_pdf(application):
     _register_kalpurush_font()
     school_data = {
         'school_name_bangla': 'খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়',
-        'school_name_english': 'Khondoker Naser Uddin High School',
+        'school_name_english': 'Khondokar Naser Uddin High School',
         'school_code': '৩৫৭৪',
         'eiin': '117407',
     }

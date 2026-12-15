@@ -592,7 +592,7 @@ def admission_application_print(request, application=None):
         })
     else_data = {
         'school_name_bangla': 'খন্দকার নাসের উদ্দিন মাধ্যমিক বিদ্যালয়',
-        'school_name_english': 'Khondakar Naser Uddin Secondary School',
+        'school_name_english': 'Khondokar Naser Uddin High School',
         'school_code': 'KNS-001',
         'address': 'বয়রা, খুলনা, বাংলাদেশ',
     }

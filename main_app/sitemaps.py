@@ -27,6 +27,6 @@ class StaticViewSitemap(Sitemap):
         # ডাটাবেজের সেটিংসের ওপর নির্ভর না করে সরাসরি আপনার ডোমেইনটি বসিয়ে দেওয়ার জন্য এই অংশটি
         site = Site(
             domain='knuhighschool.pythonanywhere.com', 
-            name='Khandaker Naser Uddin High School'
+            name='Khondokar Naser Uddin High School'
         )
         return super().get_urls(site=site, **kwargs)

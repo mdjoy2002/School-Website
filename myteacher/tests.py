@@ -29,6 +29,7 @@ from myteacher.models import (
     Testimonial,
 )
 from myteacher.views import (
+    _get_annual_result_positions,
     _result_card_verification_url,
     get_student_result_summary,
     mark_entry_view,
@@ -342,9 +343,9 @@ class JSCCertificateTests(TestCase):
         self.assertContains(response, 'G. P. A.')
         self.assertContains(response, 'class="jsc-gpa"')
         self.assertContains(response, '.jsc-para { font-size: 20.5px; font-style: italic; line-height: 1.95; margin-top: 4px; text-align: justify; }')
-        self.assertContains(response, 'class="en">Khondoker Naser Uddin High School</div>')
+        self.assertContains(response, 'class="en">Khondokar Naser Uddin High School</div>')
         self.assertContains(response, 'class="jsc-class">Class <span class="jsc-script-name">Eight</span></div>')
-        self.assertContains(response, 'class="fl jsc-script-name">Khondoker Naser Uddin High School</span>')
+        self.assertContains(response, 'class="fl jsc-script-name">Khondokar Naser Uddin High School</span>')
         self.assertContains(response, 'class="lb">bearing Roll</span>')
         self.assertContains(response, 'class="lb">No.</span>')
         self.assertContains(response, 'class="fl sm jsc-script-name"')
@@ -772,6 +773,10 @@ class StudentResultSummaryPDFTests(TestCase):
         })
 
         self.assertIn('@page { size: A4 landscape; margin: 8mm 8mm 22mm; }', html)
+        self.assertIn("font-family: 'Times New Roman', Times, 'Kalpurush', serif;", html)
+        self.assertIn(".bangla-text { font-family: 'Kalpurush', serif; }", html)
+        self.assertIn(".english-text { font-family: 'Times New Roman', Times, serif; }", html)
+        self.assertIn('Khondokar Naser Uddin High School', html)
         self.assertIn(
             '.result-table thead th { background: #e8efea; color: #124734;',
             html,
@@ -794,6 +799,25 @@ class StudentResultSummaryPDFTests(TestCase):
         self.assertIn('Developed by Md. Imtiaz Sarder', html)
         self.assertIn('https://knuhighschool.pythonanywhere.com/', html)
         self.assertIn('onclick="window.print()"', html)
+
+    def test_summary_pdf_uses_requested_bilingual_fonts_and_school_name(self):
+        html = render_to_string('myteacher/student_results_summary_pdf.html', {
+            'result_groups': [{
+                'class_level': '9',
+                'results': [],
+                'subjects': [],
+                'column_count': 10,
+                'column_widths': [],
+            }],
+            'selected_exam': 'Annual',
+            'selected_year': 2026,
+        })
+
+        self.assertIn("font-family: 'Times New Roman', Times, 'Kalpurush', serif;", html)
+        self.assertIn(".bangla-text { font-family: 'Kalpurush', serif; }", html)
+        self.assertIn(".english-text { font-family: 'Times New Roman', Times, serif; }", html)
+        self.assertIn('Khondokar Naser Uddin High School', html)
+        self.assertNotIn('Khondokar Naser Uddin Secondary School', html)
 
     def test_failed_subject_and_overall_grade_are_marked_red(self):
         result = {
@@ -907,7 +931,7 @@ class StudentResultSummaryPDFTests(TestCase):
             'all_classes': True,
             'school_info': SimpleNamespace(
                 school_name_bangla='খন্দকার নাসের উদ্দিন মাধ্যমিক বিদ্যালয়',
-                school_name_english='Khondakar Naser Uddin Secondary School',
+                school_name_english='Khondokar Naser Uddin High School',
                 address='বয়রা, খুলনা, বাংলাদেশ',
                 phone_main='+৮৮০',
                 phone_alt='',
@@ -922,7 +946,7 @@ class StudentResultSummaryPDFTests(TestCase):
             self.assertIn(student.full_name, html)
         self.assertIn('.result-table thead { display: table-header-group; }', html)
         self.assertIn('.report-footer {\n            position: fixed;', html)
-        self.assertIn('Khondakar Naser Uddin Secondary School', html)
+        self.assertIn('Khondokar Naser Uddin High School', html)
         self.assertIn('Religion: Islam', html)
         self.assertIn('Group: None', html)
         self.assertNotIn('+৮৮০', html)
@@ -1556,7 +1580,7 @@ class IDCardTests(TestCase):
         self.assertContains(response, 'height: 332px; min-height: 332px; max-height: 332px;')
         self.assertContains(response, 'white-space: nowrap;')
         self.assertContains(response, '<span class="name-text">Card Test Student</span>')
-        self.assertContains(response, 'Khondoker Naser Uddin<br>High School')
+        self.assertContains(response, 'Khondokar Naser Uddin<br>High School')
         self.assertContains(response, 'height: 54px; box-sizing: border-box; display: flex; align-items: center; gap: 4px;')
         self.assertContains(response, 'font-size: 10.5px; font-weight: 900; line-height: 1.05;')
         self.assertContains(response, 'font-size: 10pt; font-weight: 900; line-height: 1.08;')
@@ -1606,7 +1630,7 @@ class IDCardTests(TestCase):
         qr_content_start = card_html.index('const qrContent = [')
         qr_content_end = card_html.index('].join', qr_content_start)
         qr_content = card_html[qr_content_start:qr_content_end]
-        self.assertLess(qr_content.index('School: Khondoker Naser Uddin High School'), qr_content.index('Student:'))
+        self.assertLess(qr_content.index('School: Khondokar Naser Uddin High School'), qr_content.index('Student:'))
         self.assertLess(qr_content.index('Student:'), qr_content.index('Father:'))
         self.assertLess(qr_content.index('Father:'), qr_content.index('Mother:'))
         self.assertLess(qr_content.index('Mother:'), qr_content.index('Class:'))
@@ -1785,11 +1809,6 @@ class StudentPromotionTests(TestCase):
             'A900003': 3,
             'S900001': 1,
         })
-        for student in (arts_rank_two, arts_rank_three, arts_rank_one_not_selected, science_rank_one):
-            self.assertEqual(
-                positions[student.student_id],
-                get_student_result_summary(student, 'Annual', 2026)['position'],
-            )
 
         response = self.client.post(
             reverse('myteacher:student_promotion'),
@@ -2108,7 +2127,7 @@ class ManualASRTests(TestCase):
         self.assertContains(response, ': 2025')
         self.assertContains(response, 'SL: 001')
         self.assertContains(response, 'Headmaster')
-        self.assertContains(response, 'Khondoker Naser Uddin High School')
+        self.assertContains(response, 'Khondokar Naser Uddin High School')
         self.assertContains(response, 'Hazi Foyez Uddin Cross Road, Boyra, GPO-9000, Khulna')
         self.assertContains(response, 'class="watermark"')
         self.assertContains(response, 'student-photo-placeholder')
@@ -2206,7 +2225,7 @@ class ManualASRTests(TestCase):
         self.assertContains(response, f': {self.year}')
         self.assertContains(response, 'SL: 001')
         self.assertContains(response, 'Headmaster')
-        self.assertContains(response, 'Khondoker Naser Uddin High School')
+        self.assertContains(response, 'Khondokar Naser Uddin High School')
         self.assertContains(response, 'Hazi Foyez Uddin Cross Road, Boyra, GPO-9000, Khulna')
         self.assertEqual(response.content.count(b'class="watermark"'), 9)
         self.assertEqual(response.content.count(b'class="student-photo"'), 9)
@@ -2305,7 +2324,11 @@ class ManualASRTests(TestCase):
             full_name='Prior Manual ASR Student',
             student_id='7000002',
             roll_no='2',
-            result_snapshot={'total_marks': '80.00'},
+            result_snapshot={
+                'total_marks': '80.00',
+                'result_status': 'Pass',
+                'overall_gpa': '4.00',
+            },
         )
 
         response = self.client.post(reverse('myteacher:manual_asr'), {
@@ -2448,6 +2471,79 @@ class ManualASRTests(TestCase):
             result_cards.context['result_data']['highest_total_mark_in_class'],
             Decimal('80.00'),
         )
+
+    def test_manual_asr_and_existing_student_rank_by_gpa_before_total_marks(self):
+        half_mark_subject = Subject.objects.create(
+            subject_name='Ranking Subject One',
+            subject_code='R701',
+            subject_type='0',
+            religion='None',
+            class_level='7',
+            has_practical=False,
+            full_mark=Decimal('50.00'),
+        )
+        full_mark_subject = Subject.objects.create(
+            subject_name='Ranking Subject Two',
+            subject_code='R702',
+            subject_type='0',
+            religion='None',
+            class_level='7',
+            has_practical=False,
+            full_mark=Decimal('100.00'),
+        )
+        existing_student = Student.objects.create(
+            photo='',
+            full_name='Higher GPA Existing Student',
+            father_name='Father',
+            mother_name='Mother',
+            student_id='7000992',
+            gender='Male',
+            current_class='7',
+            class_roll=1,
+            shift='Day',
+            mobile_num='01700000992',
+            religion='Islam',
+        )
+        Mark.objects.create(
+            student=existing_student,
+            subject=half_mark_subject,
+            exam_type='Annual',
+            exam_year=self.year,
+            subjective_mark=Decimal('40.00'),
+        )
+        Mark.objects.create(
+            student=existing_student,
+            subject=full_mark_subject,
+            exam_type='Annual',
+            exam_year=self.year,
+            subjective_mark=Decimal('35.00'),
+        )
+
+        manual_response = self.client.post(reverse('myteacher:manual_asr'), {
+            'action': 'result',
+            'result_mode': 'all_at_once',
+            'class_level': '7',
+            'exam_type': 'Annual Exam',
+            'exam_year': str(self.year),
+            'full_name': ['Higher Total Manual Student'],
+            'student_id': ['MANUAL-593'],
+            'class_roll': ['2'],
+            f'mark_0_{half_mark_subject.pk}_subjective': '17',
+            f'mark_0_{half_mark_subject.pk}_objective': '',
+            f'mark_0_{half_mark_subject.pk}_practical': '',
+            f'mark_0_{half_mark_subject.pk}_class_test': '',
+            f'mark_0_{full_mark_subject.pk}_subjective': '60',
+            f'mark_0_{full_mark_subject.pk}_objective': '',
+            f'mark_0_{full_mark_subject.pk}_practical': '',
+            f'mark_0_{full_mark_subject.pk}_class_test': '',
+        })
+
+        self.assertEqual(manual_response.status_code, 200)
+        self.assertEqual(manual_response.context['results'][0]['total_marks'], Decimal('77.00'))
+        self.assertEqual(manual_response.context['results'][0]['position_display'], '2nd')
+        existing_result = get_student_result_summary(existing_student, 'Annual', self.year)
+        self.assertEqual(existing_result['total_marks'], Decimal('75.00'))
+        self.assertEqual(existing_result['position_display'], '1st')
 
     def test_saved_manual_result_can_be_edited_and_saved_to_result_cards(self):
         subject = Subject.objects.create(
@@ -3344,32 +3440,68 @@ class ResultSummarySubjectCodeTests(TestCase):
             group=None,
             religion='Islam',
         )
+        lower_total_same_gpa_student = Student.objects.create(
+            photo='',
+            full_name='Lower Total Same GPA Student',
+            father_name='Father',
+            mother_name='Mother',
+            student_id='1000004',
+            gender='Male',
+            date_of_birth='2008-01-01',
+            current_class='6',
+            class_roll=4,
+            shift='Day',
+            mobile_num='01700000004',
+            group=None,
+            religion='Islam',
+        )
 
-        for student, total_mark in [(first_student, Decimal('70.00')), (tied_student, Decimal('70.00')), (third_student, Decimal('60.00'))]:
+        for student, total_mark in [
+            (first_student, Decimal('90.00')),
+            (tied_student, Decimal('90.00')),
+            (lower_total_same_gpa_student, Decimal('80.00')),
+            (third_student, Decimal('60.00')),
+        ]:
             Mark.objects.create(
                 student=student,
                 subject=subject,
                 exam_type='Half Yearly',
                 exam_year=2026,
-                objective_mark=Decimal('20.00'),
+                objective_mark=Decimal('0.00'),
                 subjective_mark=total_mark,
                 class_test_mark=Decimal('0.00'),
                 practical_mark=Decimal('0.00'),
             )
 
         tied_summary = get_student_result_summary(tied_student, 'Half Yearly', '2026')
+        lower_total_summary = get_student_result_summary(
+            lower_total_same_gpa_student,
+            'Half Yearly',
+            '2026',
+        )
         third_summary = get_student_result_summary(third_student, 'Half Yearly', '2026')
 
         self.assertEqual(tied_summary['position'], 1)
         self.assertEqual(tied_summary['position_display'], '1st')
-        self.assertEqual(third_summary['position'], 2)
-        self.assertEqual(third_summary['position_display'], '2nd')
+        self.assertEqual(lower_total_summary['position'], 2)
+        self.assertEqual(lower_total_summary['position_display'], '2nd')
+        self.assertEqual(third_summary['position'], 3)
+        self.assertEqual(third_summary['position_display'], '3rd')
 
     def test_failed_students_receive_positions_after_passed_students(self):
         subject = Subject.objects.create(
             subject_name='Bangla 1st',
             subject_code='B101',
             subject_type='1',
+            religion='None',
+            class_level='6',
+            has_practical=False,
+            full_mark=Decimal('100.00'),
+        )
+        second_subject = Subject.objects.create(
+            subject_name='Mathematics',
+            subject_code='M101',
+            subject_type='0',
             religion='None',
             class_level='6',
             has_practical=False,
@@ -3412,8 +3544,8 @@ class ResultSummarySubjectCodeTests(TestCase):
             subject=subject,
             exam_type='Half Yearly',
             exam_year=2026,
-            objective_mark=Decimal('20.00'),
-            subjective_mark=Decimal('70.00'),
+            objective_mark=Decimal('0.00'),
+            subjective_mark=Decimal('34.00'),
             class_test_mark=Decimal('0.00'),
             practical_mark=Decimal('0.00'),
         )
@@ -3423,7 +3555,27 @@ class ResultSummarySubjectCodeTests(TestCase):
             exam_type='Half Yearly',
             exam_year=2026,
             objective_mark=Decimal('0.00'),
-            subjective_mark=Decimal('0.00'),
+            subjective_mark=Decimal('32.00'),
+            class_test_mark=Decimal('0.00'),
+            practical_mark=Decimal('0.00'),
+        )
+        Mark.objects.create(
+            student=passed_student,
+            subject=second_subject,
+            exam_type='Half Yearly',
+            exam_year=2026,
+            objective_mark=Decimal('0.00'),
+            subjective_mark=Decimal('34.00'),
+            class_test_mark=Decimal('0.00'),
+            practical_mark=Decimal('0.00'),
+        )
+        Mark.objects.create(
+            student=failed_student,
+            subject=second_subject,
+            exam_type='Half Yearly',
+            exam_year=2026,
+            objective_mark=Decimal('0.00'),
+            subjective_mark=Decimal('100.00'),
             class_test_mark=Decimal('0.00'),
             practical_mark=Decimal('0.00'),
         )
@@ -3434,6 +3586,96 @@ class ResultSummarySubjectCodeTests(TestCase):
         self.assertEqual(passed_summary['position'], 1)
         self.assertEqual(failed_summary['position'], 2)
         self.assertEqual(failed_summary['position_display'], '2nd')
+        self.assertGreater(failed_summary['total_marks'], passed_summary['total_marks'])
+
+    def test_grade_nine_fourth_subject_bonus_precedes_total_marks_for_cards_and_promotion(self):
+        higher_gpa = Student.objects.create(
+            photo='',
+            full_name='Higher GPA Student',
+            father_name='Father',
+            mother_name='Mother',
+            student_id='9000001',
+            gender='Male',
+            current_class='9',
+            class_roll=1,
+            shift='Day',
+            mobile_num='01700000001',
+            group='Science',
+            religion='Islam',
+        )
+        higher_total = Student.objects.create(
+            photo='',
+            full_name='Higher Total Student',
+            father_name='Father',
+            mother_name='Mother',
+            student_id='9000002',
+            gender='Male',
+            current_class='9',
+            class_roll=2,
+            shift='Day',
+            mobile_num='01700000002',
+            group='Science',
+            religion='Islam',
+        )
+        compulsory_subjects = [
+            Subject.objects.create(
+                subject_name=f'Core Subject {index}',
+                subject_code=f'C9{index}',
+                subject_type='0',
+                religion='None',
+                class_level='9',
+                has_practical=False,
+                full_mark=Decimal('100.00'),
+            )
+            for index in range(1, 7)
+        ]
+        optional_subject = Subject.objects.create(
+            subject_name='Fourth Subject',
+            subject_code='O904',
+            subject_type='4',
+            religion='None',
+            class_level='9',
+            has_practical=False,
+            full_mark=Decimal('100.00'),
+        )
+
+        for index, subject in enumerate(compulsory_subjects):
+            Mark.objects.create(
+                student=higher_gpa,
+                subject=subject,
+                exam_type='Annual',
+                exam_year=2026,
+                subjective_mark=Decimal('70.00'),
+            )
+            Mark.objects.create(
+                student=higher_total,
+                subject=subject,
+                exam_type='Annual',
+                exam_year=2026,
+                subjective_mark=(
+                    Decimal('35.00') if index == 5 else Decimal('100.00')
+                ),
+            )
+        Mark.objects.create(
+            student=higher_gpa,
+            subject=optional_subject,
+            exam_type='Annual',
+            exam_year=2026,
+            subjective_mark=Decimal('100.00'),
+        )
+
+        higher_gpa_summary = get_student_result_summary(higher_gpa, 'Annual', 2026)
+        higher_total_summary = get_student_result_summary(higher_total, 'Annual', 2026)
+        annual_positions = _get_annual_result_positions('9', 2026)
+
+        self.assertEqual(higher_gpa_summary['overall_gpa'], Decimal('4.50'))
+        self.assertEqual(higher_total_summary['overall_gpa'], Decimal('4.33'))
+        self.assertEqual(higher_gpa_summary['total_marks'], Decimal('520.00'))
+        self.assertEqual(higher_total_summary['total_marks'], Decimal('535.00'))
+        self.assertEqual(higher_gpa_summary['position'], 1)
+        self.assertEqual(higher_total_summary['position'], 2)
+        self.assertEqual(annual_positions[higher_gpa.pk], 1)
+        self.assertEqual(annual_positions[higher_total.pk], 2)
 
     def test_position_and_highest_total_consistency_with_optional_subjects(self):
         # Create two students where one has an extra optional subject
