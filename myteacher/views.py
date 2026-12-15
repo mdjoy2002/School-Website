@@ -2339,8 +2339,60 @@ def _rank_manual_asr_results(
     exam_type,
     exam_year,
     excluded_student_ids=None,
+    current_batch_id=None,
 ):
-    manual_students = [result['student'] for result in results]
+    def student_identity_keys(student):
+        keys = set()
+        student_id = str(getattr(student, 'student_id', '') or '').strip().casefold()
+        if student_id:
+            keys.add(('student_id', student_id))
+        roll = str(getattr(student, 'class_roll', '') or '').strip()
+        name = str(getattr(student, 'full_name', '') or '').strip().casefold()
+        if roll and name:
+            keys.add(('roll_name', roll, name))
+        return keys
+
+    manual_identity_keys = set()
+    for result in results:
+        manual_identity_keys.update(student_identity_keys(result['student']))
+
+    manual_exam_labels = [
+        label for label, mapped_exam in (
+            ('Half Yearly', 'Half Yearly'),
+            ('Annual Exam', 'Annual'),
+            ('Pre Test Exam', 'Pretest'),
+            ('Test Exam', 'Test'),
+        )
+        if mapped_exam == exam_type
+    ]
+    historical_entries = ManualASRStudent.objects.filter(
+        batch__action='result',
+        batch__class_level=class_level,
+        batch__exam_year=exam_year,
+        batch__exam_type__in=manual_exam_labels,
+    ).select_related('batch').order_by('-batch__created_at', '-pk')
+    if current_batch_id is not None:
+        historical_entries = historical_entries.exclude(batch_id=current_batch_id)
+
+    historical_results = []
+    for entry in historical_entries:
+        if not entry.result_snapshot:
+            continue
+        student = SimpleNamespace(
+            full_name=entry.full_name,
+            student_id=entry.student_id,
+            class_roll=entry.roll_no,
+        )
+        identity_keys = student_identity_keys(student)
+        if identity_keys and identity_keys.intersection(manual_identity_keys):
+            continue
+        manual_identity_keys.update(identity_keys)
+        historical_results.append({
+            'student': student,
+            'total_marks': Decimal(str(entry.result_snapshot.get('total_marks') or '0')),
+            'manual_result': None,
+        })
+
     existing_results = {}
     existing_marks = Mark.objects.filter(
         student__current_class=class_level,
@@ -2354,23 +2406,7 @@ def _rank_manual_asr_results(
         if not mark.subject.is_available_for_student(student):
             continue
 
-        same_manual_student = any(
-            (
-                manual_student.student_id
-                and student.student_id
-                and manual_student.student_id.strip().casefold()
-                == student.student_id.strip().casefold()
-            )
-            or (
-                manual_student.class_roll
-                and str(manual_student.class_roll).strip()
-                == str(student.class_roll).strip()
-                and manual_student.full_name.strip().casefold()
-                == student.full_name.strip().casefold()
-            )
-            for manual_student in manual_students
-        )
-        if same_manual_student:
+        if student_identity_keys(student).intersection(manual_identity_keys):
             continue
 
         candidate = existing_results.setdefault(student.pk, {
@@ -2380,7 +2416,7 @@ def _rank_manual_asr_results(
         })
         candidate['total_marks'] += mark.total_mark
 
-    ranked_results = list(existing_results.values())
+    ranked_results = list(existing_results.values()) + historical_results
     ranked_results.extend({
         'student': result['student'],
         'total_marks': Decimal(str(result.get('total_marks') or '0')),
@@ -2758,6 +2794,7 @@ def student_results_view(request):
                         batch.class_level,
                         selected_exam,
                         int(selected_year),
+                        current_batch_id=batch.pk,
                     )
                     for entry, result_data in zip(entries, results):
                         if search_query and not (
@@ -3499,11 +3536,24 @@ def manual_asr_view(request):
                 result_exam_type,
                 batch.exam_year,
                 excluded_student_ids=[student.pk for student in temporary_students],
+                current_batch_id=batch.pk,
             )
-            for entry, result_data in zip(saved_students, results):
+            for entry, result_data, student_marks in zip(saved_students, results, mark_values):
                 entry.result_snapshot = {
                     key: value for key, value in result_data.items()
                     if key != 'student'
+                }
+                entry.result_snapshot['manual_marks'] = {
+                    str(subject_id): {
+                        field: str(mark_values_for_subject[field])
+                        for field in (
+                            'subjective_mark',
+                            'objective_mark',
+                            'practical_mark',
+                            'class_test_mark',
+                        )
+                    }
+                    for subject_id, mark_values_for_subject in student_marks.items()
                 }
                 entry.save(update_fields=['result_snapshot'])
 
@@ -3539,6 +3589,228 @@ def manual_asr_saved_view(request):
     return render(request, 'myteacher/manual_asr_saved.html', {'batches': batches})
 
 
+def _manual_asr_saved_edit_context(batch, entries, post_data=None):
+    subjects = list(Subject.objects.filter(
+        class_level=batch.class_level,
+        is_routine_only=False,
+    ).order_by('subject_name'))
+    subject_by_id = {str(subject.pk): subject for subject in subjects}
+    entry_marks = []
+
+    for entry in entries:
+        saved_marks = entry.result_snapshot.get('manual_marks') or {}
+        marks_by_subject = {
+            subject_by_id[subject_id].pk: values
+            for subject_id, values in saved_marks.items()
+            if subject_id in subject_by_id
+        }
+
+        if not marks_by_subject:
+            used_subject_ids = set()
+            for saved_mark in entry.result_snapshot.get('marks', []):
+                saved_name = str(saved_mark.get('subject_name', '')).casefold()
+                saved_code = str(saved_mark.get('subject_code', '')).strip()
+                candidates = [
+                    subject for subject in subjects
+                    if subject.pk not in used_subject_ids
+                    and saved_code
+                    and subject.subject_code == saved_code
+                ]
+                if '1st' in saved_name:
+                    typed_candidates = [subject for subject in candidates if subject.subject_type == '1']
+                    candidates = typed_candidates or candidates
+                elif '2nd' in saved_name:
+                    typed_candidates = [subject for subject in candidates if subject.subject_type == '2']
+                    candidates = typed_candidates or candidates
+                if not candidates:
+                    normalized_name = saved_name.replace('(4th subject)', '').strip()
+                    for suffix in (' 1st', ' 2nd'):
+                        if normalized_name.endswith(suffix):
+                            normalized_name = normalized_name[:-len(suffix)].strip()
+                    candidates = [
+                        subject for subject in subjects
+                        if subject.pk not in used_subject_ids
+                        and subject.subject_name.casefold() == normalized_name
+                    ]
+                if candidates:
+                    subject = candidates[0]
+                    used_subject_ids.add(subject.pk)
+                    marks_by_subject[subject.pk] = saved_mark
+
+        entry_marks.append(marks_by_subject)
+
+    subject_ids = {
+        subject_id
+        for marks_by_subject in entry_marks
+        for subject_id in marks_by_subject
+    }
+    editable_subjects = [subject for subject in subjects if subject.pk in subject_ids]
+    edit_entries = []
+    for index, (entry, marks_by_subject) in enumerate(zip(entries, entry_marks)):
+        mark_rows = []
+        for subject in editable_subjects:
+            values = marks_by_subject.get(subject.pk, {})
+            mark_rows.append({
+                'subject': subject,
+                'subjective_mark': values.get('subjective_mark', '0'),
+                'objective_mark': values.get('objective_mark', '0'),
+                'practical_mark': values.get('practical_mark', '0'),
+                'class_test_mark': values.get('class_test_mark', '0'),
+            })
+        edit_entry = {
+            'entry': entry,
+            'index': index,
+            'full_name': entry.full_name,
+            'student_id': entry.student_id,
+            'roll_no': entry.roll_no,
+            'mark_rows': mark_rows,
+        }
+        if post_data is not None:
+            for field, form_field in (
+                ('full_name', 'full_name'),
+                ('student_id', 'student_id'),
+                ('roll_no', 'class_roll'),
+            ):
+                values = post_data.getlist(form_field)
+                if index < len(values):
+                    edit_entry[field] = values[index]
+            for row in mark_rows:
+                for field in (
+                    'subjective_mark',
+                    'objective_mark',
+                    'practical_mark',
+                    'class_test_mark',
+                ):
+                    row[field] = post_data.get(
+                        f"mark_{index}_{row['subject'].pk}_{field[:-5]}",
+                        row[field],
+                    )
+        edit_entries.append(edit_entry)
+
+    return {
+        'batch': batch,
+        'edit_entries': edit_entries,
+        'subjects': editable_subjects,
+    }
+
+
+@login_required
+def manual_asr_saved_edit_view(request, batch_id):
+    if not _manual_asr_allowed(request):
+        return HttpResponseForbidden("Only headmaster or assistant headmaster can edit saved Manual ASR results.")
+    batch = get_object_or_404(ManualASRBatch, pk=batch_id, action='result')
+    entries = list(batch.students.all())
+    context = _manual_asr_saved_edit_context(
+        batch,
+        entries,
+        request.POST if request.method == 'POST' else None,
+    )
+
+    if request.method == 'POST':
+        names = request.POST.getlist('full_name')
+        student_ids = request.POST.getlist('student_id')
+        roll_numbers = request.POST.getlist('class_roll')
+        if not (
+            len(names) == len(entries)
+            and len(student_ids) == len(entries)
+            and len(roll_numbers) == len(entries)
+        ):
+            context['error'] = 'শিক্ষার্থীর তথ্য অসম্পূর্ণ। পৃষ্ঠাটি refresh করে আবার চেষ্টা করুন।'
+            return render(request, 'myteacher/manual_asr_saved_edit.html', context)
+
+        try:
+            if not context['subjects']:
+                raise ValueError('এই saved result-এ edit করার subject marks পাওয়া যায়নি।')
+            for name, student_id, roll_number in zip(names, student_ids, roll_numbers):
+                if not name.strip():
+                    raise ValueError('প্রতিটি শিক্ষার্থীর নাম লিখুন।')
+                if len(name) > 150 or len(student_id) > 50 or len(roll_number) > 30:
+                    raise ValueError('নাম, Student ID অথবা Roll-এর দৈর্ঘ্য সীমার মধ্যে রাখুন।')
+            mark_values = [
+                _manual_asr_mark_values(request, context['subjects'], index)
+                for index in range(len(entries))
+            ]
+        except ValueError as error:
+            context['error'] = str(error)
+            return render(request, 'myteacher/manual_asr_saved_edit.html', context)
+
+        result_exam_type = _manual_asr_mark_exam_type(batch.exam_type) or batch.exam_type
+        with transaction.atomic():
+            temporary_students = []
+            for index, (entry, student_marks) in enumerate(zip(entries, mark_values)):
+                entry.full_name = names[index].strip()
+                entry.student_id = student_ids[index].strip()
+                entry.roll_no = roll_numbers[index].strip()
+                temporary_student = _manual_asr_temporary_student(entry, batch)
+                temporary_students.append(temporary_student)
+                Mark.objects.bulk_create([
+                    Mark(
+                        student=temporary_student,
+                        subject=mark_values_for_subject['subject'],
+                        exam_type=result_exam_type,
+                        exam_year=batch.exam_year,
+                        objective_mark=mark_values_for_subject['objective_mark'],
+                        subjective_mark=mark_values_for_subject['subjective_mark'],
+                        practical_mark=mark_values_for_subject['practical_mark'],
+                        class_test_mark=mark_values_for_subject['class_test_mark'],
+                    )
+                    for mark_values_for_subject in student_marks.values()
+                ])
+
+            results = []
+            for entry, temporary_student in zip(entries, temporary_students):
+                result_data = get_student_result_summary(
+                    temporary_student,
+                    result_exam_type,
+                    batch.exam_year,
+                )
+                result_data['student'].student_id = entry.student_id
+                result_data['student'].class_roll = entry.roll_no
+                results.append(result_data)
+
+            _rank_manual_asr_results(
+                results,
+                batch.class_level,
+                result_exam_type,
+                batch.exam_year,
+                excluded_student_ids=[student.pk for student in temporary_students],
+                current_batch_id=batch.pk,
+            )
+            for entry, result_data, student_marks in zip(entries, results, mark_values):
+                entry.result_snapshot = {
+                    key: value for key, value in result_data.items()
+                    if key != 'student'
+                }
+                entry.result_snapshot['manual_marks'] = {
+                    str(subject_id): {
+                        field: str(mark_values_for_subject[field])
+                        for field in (
+                            'subjective_mark',
+                            'objective_mark',
+                            'practical_mark',
+                            'class_test_mark',
+                        )
+                    }
+                    for subject_id, mark_values_for_subject in student_marks.items()
+                }
+                entry.save(update_fields=[
+                    'full_name',
+                    'student_id',
+                    'roll_no',
+                    'result_snapshot',
+                ])
+
+            Student.objects.filter(pk__in=[student.pk for student in temporary_students]).delete()
+
+        messages.success(request, 'Manual ASR result edit করে আবার save করা হয়েছে।')
+        return redirect(
+            f"{reverse('myteacher:student_results')}?class_level={batch.class_level}"
+            f"&exam_type={result_exam_type}&exam_year={batch.exam_year}"
+        )
+
+    return render(request, 'myteacher/manual_asr_saved_edit.html', context)
+
+
 @login_required
 def manual_asr_saved_print_view(request, batch_id, student_id=None):
     if not _manual_asr_allowed(request):
@@ -3572,6 +3844,7 @@ def manual_asr_saved_print_view(request, batch_id, student_id=None):
             batch.class_level,
             _manual_asr_mark_exam_type(batch.exam_type) or batch.exam_type,
             batch.exam_year,
+            current_batch_id=batch.pk,
         )
         selected_entry_ids = {entry.pk for entry in entries}
         results = [

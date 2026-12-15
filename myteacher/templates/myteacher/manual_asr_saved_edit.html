@@ -1,0 +1,66 @@
+{% extends 'myteacher/base.html' %}
+
+{% block content %}
+<div class="mx-auto max-w-6xl px-4 pb-10">
+    <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div>
+            <h1 class="text-3xl font-bold text-slate-900">Edit Saved Manual ASR Result</h1>
+            <p class="mt-2 text-slate-600">Class {{ batch.class_level }} · {{ batch.exam_name|default:batch.exam_type }} {{ batch.exam_year }}</p>
+        </div>
+        <a href="{% url 'myteacher:manual_asr_saved' %}" class="rounded-lg bg-slate-700 px-5 py-3 font-semibold text-white">Back to Saved Documents</a>
+    </div>
+
+    {% if error %}
+        <div class="mb-5 rounded-lg border border-red-200 bg-red-50 p-4 text-red-700">{{ error }}</div>
+    {% endif %}
+
+    <form method="post" class="space-y-5">
+        {% csrf_token %}
+        {% for edit_entry in edit_entries %}
+            <section class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+                <h2 class="mb-4 text-xl font-bold text-slate-800">Student #{{ forloop.counter }}</h2>
+                <div class="grid gap-4 md:grid-cols-3">
+                    <label class="text-sm font-semibold text-slate-700">Name
+                        <input name="full_name" value="{{ edit_entry.full_name }}" required maxlength="150" class="mt-1 w-full rounded-lg border p-3">
+                    </label>
+                    <label class="text-sm font-semibold text-slate-700">Student ID
+                        <input name="student_id" value="{{ edit_entry.student_id }}" maxlength="50" class="mt-1 w-full rounded-lg border p-3">
+                    </label>
+                    <label class="text-sm font-semibold text-slate-700">Roll
+                        <input name="class_roll" value="{{ edit_entry.roll_no }}" maxlength="30" class="mt-1 w-full rounded-lg border p-3">
+                    </label>
+                </div>
+
+                {% if edit_entry.mark_rows %}
+                    <h3 class="mt-6 mb-3 font-bold text-slate-800">Subject marks</h3>
+                    <div class="space-y-4">
+                        {% for row in edit_entry.mark_rows %}
+                            <fieldset class="rounded-xl border border-slate-200 p-4">
+                                <legend class="px-2 font-semibold text-slate-700">{{ row.subject.subject_name }}{% if row.subject.subject_code %} ({{ row.subject.subject_code }}){% endif %} — Full mark: {{ row.subject.full_mark_value|floatformat:0 }}</legend>
+                                <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
+                                    <label class="text-xs font-semibold">CQ
+                                        <input type="number" min="0" step="0.01" name="mark_{{ edit_entry.index }}_{{ row.subject.pk }}_subjective" value="{{ row.subjective_mark }}" class="mt-1 w-full rounded border p-2">
+                                    </label>
+                                    <label class="text-xs font-semibold">MCQ
+                                        <input type="number" min="0" step="0.01" name="mark_{{ edit_entry.index }}_{{ row.subject.pk }}_objective" value="{{ row.objective_mark }}" class="mt-1 w-full rounded border p-2">
+                                    </label>
+                                    <label class="text-xs font-semibold">Practical
+                                        <input type="number" min="0" step="0.01" name="mark_{{ edit_entry.index }}_{{ row.subject.pk }}_practical" value="{{ row.practical_mark }}" class="mt-1 w-full rounded border p-2">
+                                    </label>
+                                    <label class="text-xs font-semibold">Class Test
+                                        <input type="number" min="0" step="0.01" name="mark_{{ edit_entry.index }}_{{ row.subject.pk }}_class_test" value="{{ row.class_test_mark }}" class="mt-1 w-full rounded border p-2">
+                                    </label>
+                                </div>
+                            </fieldset>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <p class="mt-5 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">এই saved result-এ edit করার subject marks পাওয়া যায়নি।</p>
+                {% endif %}
+            </section>
+        {% endfor %}
+
+        <button type="submit" class="rounded-lg bg-indigo-700 px-6 py-3 font-bold text-white hover:bg-indigo-800">Save result again</button>
+    </form>
+</div>
+{% endblock %}

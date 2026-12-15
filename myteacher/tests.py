@@ -2292,6 +2292,21 @@ class ManualASRTests(TestCase):
             exam_year=self.year,
             subjective_mark=85,
         )
+        previous_manual_batch = ManualASRBatch.objects.create(
+            created_by=get_user_model().objects.get(username='headmaster-manual-asr'),
+            action='result',
+            class_level='7',
+            exam_type='Annual Exam',
+            exam_name='Annual Exam',
+            exam_year=self.year,
+        )
+        previous_manual_batch.students.create(
+            position=1,
+            full_name='Prior Manual ASR Student',
+            student_id='7000002',
+            roll_no='2',
+            result_snapshot={'total_marks': '80.00'},
+        )
 
         response = self.client.post(reverse('myteacher:manual_asr'), {
             'action': 'result',
@@ -2318,11 +2333,11 @@ class ManualASRTests(TestCase):
         self.assertEqual(response.content.count(b'class="manual-result-page"'), 2)
         self.assertEqual(Student.objects.count(), 1)
         self.assertEqual(Mark.objects.count(), 1)
-        batch = ManualASRBatch.objects.get(action='result')
+        batch = ManualASRBatch.objects.exclude(pk=previous_manual_batch.pk).get(action='result')
         saved_entries = list(batch.students.order_by('position'))
         self.assertEqual(
             [entry.result_snapshot['position_display'] for entry in saved_entries],
-            ['2nd', '3rd'],
+            ['3rd', '4th'],
         )
         self.assertEqual(saved_entries[0].result_snapshot['highest_total_mark_in_class'], '85.00')
         self.assertEqual(saved_entries[0].result_snapshot['highest_scorers'][0]['class_roll'], 1)
@@ -2333,10 +2348,12 @@ class ManualASRTests(TestCase):
         })
         self.assertEqual(result_cards_response.status_code, 200)
         self.assertContains(result_cards_response, 'Manual ASR Result Cards')
+        self.assertContains(result_cards_response, 'Prior Manual ASR Student')
         self.assertContains(result_cards_response, 'Manual Result Student')
         self.assertContains(result_cards_response, 'Second Manual Result Student')
         self.assertContains(result_cards_response, 'Position: 2nd')
         self.assertContains(result_cards_response, 'Position: 3rd')
+        self.assertContains(result_cards_response, 'Position: 4th')
         saved_response = self.client.get(reverse(
             'myteacher:manual_asr_saved_print',
             args=[batch.pk],
@@ -2350,7 +2367,85 @@ class ManualASRTests(TestCase):
         ))
         self.assertEqual(saved_single.status_code, 200)
         self.assertEqual(saved_single.content.count(b'class="manual-result-page"'), 1)
-        self.assertContains(saved_single, '2nd')
+        self.assertContains(saved_single, '3rd')
+
+    def test_saved_manual_result_can_be_edited_and_saved_to_result_cards(self):
+        subject = Subject.objects.create(
+            subject_name='Saved Result Mathematics',
+            subject_code='SRM7',
+            subject_type='1',
+            religion='None',
+            class_level='7',
+            has_practical=False,
+            full_mark=Decimal('100.00'),
+        )
+        response = self.client.post(reverse('myteacher:manual_asr'), {
+            'action': 'result',
+            'result_mode': 'all_at_once',
+            'class_level': '7',
+            'exam_type': 'Annual Exam',
+            'exam_year': str(self.year),
+            'full_name': ['Saved Result Student'],
+            'student_id': ['SAVED-1'],
+            'class_roll': ['1'],
+            f'mark_0_{subject.pk}_subjective': '40',
+            f'mark_0_{subject.pk}_objective': '0',
+            f'mark_0_{subject.pk}_practical': '0',
+            f'mark_0_{subject.pk}_class_test': '0',
+        })
+        self.assertEqual(response.status_code, 200)
+        batch = ManualASRBatch.objects.get(action='result')
+        entry = batch.students.get()
+        entry.result_snapshot.pop('manual_marks')
+        entry.save(update_fields=['result_snapshot'])
+        saved_page = self.client.get(reverse('myteacher:manual_asr_saved'))
+        self.assertEqual(saved_page.status_code, 200)
+        self.assertContains(saved_page, 'Edit / Save again')
+
+        edit_page = self.client.get(reverse(
+            'myteacher:manual_asr_saved_edit',
+            args=[batch.pk],
+        ))
+        self.assertEqual(edit_page.status_code, 200)
+        self.assertContains(edit_page, 'Save result again')
+        self.assertContains(edit_page, 'value="40.00"')
+
+        save_response = self.client.post(reverse(
+            'myteacher:manual_asr_saved_edit',
+            args=[batch.pk],
+        ), {
+            'full_name': ['Edited Saved Result Student'],
+            'student_id': ['SAVED-2'],
+            'class_roll': ['2'],
+            f'mark_0_{subject.pk}_subjective': '88',
+            f'mark_0_{subject.pk}_objective': '0',
+            f'mark_0_{subject.pk}_practical': '0',
+            f'mark_0_{subject.pk}_class_test': '0',
+        })
+
+        self.assertRedirects(
+            save_response,
+            f"{reverse('myteacher:student_results')}?class_level=7"
+            f"&exam_type=Annual&exam_year={self.year}",
+            fetch_redirect_response=False,
+        )
+        entry.refresh_from_db()
+        self.assertEqual(entry.full_name, 'Edited Saved Result Student')
+        self.assertEqual(entry.student_id, 'SAVED-2')
+        self.assertEqual(entry.roll_no, '2')
+        self.assertEqual(entry.result_snapshot['total_marks'], '88.00')
+        self.assertEqual(
+            entry.result_snapshot['manual_marks'][str(subject.pk)]['subjective_mark'],
+            '88',
+        )
+        result_cards = self.client.get(reverse('myteacher:student_results'), {
+            'class_level': '7',
+            'exam_type': 'Annual',
+            'exam_year': str(self.year),
+        })
+        self.assertEqual(result_cards.status_code, 200)
+        self.assertContains(result_cards, 'Edited Saved Result Student')
+        self.assertContains(result_cards, 'Position: 1st')
 
     def test_non_head_teacher_cannot_open_manual_asr(self):
         user = get_user_model().objects.create_user(

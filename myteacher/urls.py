@@ -24,6 +24,7 @@ urlpatterns = [
     path('seat-plan/generate/', views.generate_seat_plan, name='generate_seat_plan'),
     path('manual-asr/', views.manual_asr_view, name='manual_asr'),
     path('manual-asr/saved/', views.manual_asr_saved_view, name='manual_asr_saved'),
+    path('manual-asr/saved/<int:batch_id>/edit/', views.manual_asr_saved_edit_view, name='manual_asr_saved_edit'),
     path('manual-asr/saved/<int:batch_id>/print/', views.manual_asr_saved_print_view, name='manual_asr_saved_print'),
     path('manual-asr/saved/<int:batch_id>/print/<int:student_id>/', views.manual_asr_saved_print_view, name='manual_asr_saved_student_print'),
     path('student-results/', views.student_results_view, name='student_results'),

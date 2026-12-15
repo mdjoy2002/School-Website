@@ -19,7 +19,12 @@
                         <p class="mt-1 text-slate-600">{{ batch.exam_name|default:batch.exam_type|default:"Examination" }} {{ batch.exam_year }} · {{ batch.students.count }} student(s)</p>
                         <p class="mt-1 text-sm text-slate-500">Saved {{ batch.created_at|date:"d M Y, h:i A" }}</p>
                     </div>
-                    <a href="{% url 'myteacher:manual_asr_saved_print' batch.id %}" class="rounded-lg bg-emerald-700 px-4 py-2 font-semibold text-white">Print / Download batch</a>
+                    <div class="flex flex-wrap gap-2">
+                        {% if batch.action == 'result' %}
+                            <a href="{% url 'myteacher:manual_asr_saved_edit' batch.id %}" class="rounded-lg bg-indigo-700 px-4 py-2 font-semibold text-white">Edit / Save again</a>
+                        {% endif %}
+                        <a href="{% url 'myteacher:manual_asr_saved_print' batch.id %}" class="rounded-lg bg-emerald-700 px-4 py-2 font-semibold text-white">Print / Download batch</a>
+                    </div>
                 </div>
 
                 <div class="mt-4 divide-y rounded-lg border">
