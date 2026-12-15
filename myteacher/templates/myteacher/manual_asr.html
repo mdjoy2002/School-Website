@@ -4,7 +4,7 @@
 <div class="max-w-6xl mx-auto px-4 pb-10">
     <div class="mb-6">
         <h1 class="text-3xl font-bold text-slate-900">Manual ASR</h1>
-        <p class="mt-2 text-slate-600">ডাটাবেজে শিক্ষার্থী না থাকলেও Seat Plan, Admit Card অথবা Result Card তৈরি করুন।</p>
+        <p class="mt-2 text-slate-600">Seat Plan, Admit Card বা Result Card তৈরি করুন। প্রয়োজনে নতুন শিক্ষার্থীদের শিক্ষক Mark Entry-তেও যোগ করুন।</p>
         <a href="{% url 'myteacher:manual_asr_saved' %}" class="mt-3 inline-block rounded-lg bg-slate-700 px-4 py-2 font-semibold text-white">Saved documents</a>
     </div>
 
@@ -21,6 +21,17 @@
             </h2>
             <form method="get" class="grid gap-4 md:grid-cols-3">
                 <input type="hidden" name="action" value="{{ action }}">
+                <label class="text-sm font-semibold text-slate-700">Choose one option
+                    <select name="result_mode" required class="mt-1 w-full rounded-lg border p-3">
+                        <option value="" {% if not result_mode %}selected{% endif %}>Select an option</option>
+                        {% if action == 'result' %}
+                        <option value="all_at_once" {% if result_mode == 'all_at_once' %}selected{% endif %}>Enter all marks now and make result cards</option>
+                        {% else %}
+                        <option value="all_at_once" {% if result_mode == 'all_at_once' %}selected{% endif %}>Generate this {% if action == 'seat' %}Seat Plan{% else %}Admit Card{% endif %} manually</option>
+                        {% endif %}
+                        <option value="teacher_entry" {% if result_mode == 'teacher_entry' %}selected{% endif %}>Enter names and rolls; teachers add marks</option>
+                    </select>
+                </label>
                 <label class="text-sm font-semibold text-slate-700">Class
                     <select name="class_level" required class="mt-1 w-full rounded-lg border p-3">
                         <option value="">Select class</option>
@@ -65,7 +76,7 @@
 
         {% if error %}<div class="mb-5 rounded-lg border border-red-200 bg-red-50 p-4 text-red-700">{{ error }}</div>{% endif %}
 
-        {% if loaded %}
+        {% if loaded and result_mode %}
             <section class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200 mb-6">
                 <h3 class="font-bold text-slate-800 mb-3">Class {{ selected_class }} — {{ selected_exam|default:"Examination" }} {{ selected_year }} Routine</h3>
                 {% if routines %}
@@ -92,8 +103,17 @@
                 <input type="hidden" name="exam_year" value="{{ selected_year }}">
                 <input type="hidden" name="routine_group" value="{{ selected_group }}">
                 <input type="hidden" name="routine_religion" value="{{ selected_religion }}">
+                <input type="hidden" name="result_mode" value="{{ result_mode }}">
 
-                <h3 class="text-lg font-bold text-slate-800 mb-4">Student information <span class="text-sm font-normal text-slate-500">(সব তথ্য ও ছবি ঐচ্ছিক)</span></h3>
+                {% if result_mode == 'teacher_entry' %}
+                <div class="mb-4 rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900">
+                    নাম ও class roll দিয়ে শিক্ষার্থী যোগ করুন। Class 9/10-এর ক্ষেত্রে সঠিক group নির্বাচন করুন; religion না বদলালে Islam ধরা হবে। এরপর সংশ্লিষ্ট class/subject-এ assigned শিক্ষকরা Mark Entry থেকে নম্বর দিতে পারবেন। নতুন রেকর্ডে student login বন্ধ থাকবে।
+                </div>
+                {% endif %}
+
+                <h3 class="text-lg font-bold text-slate-800 mb-4">
+                    {% if result_mode == 'teacher_entry' %}Student name and roll{% else %}Student information <span class="text-sm font-normal text-slate-500">(সব তথ্য ও ছবি ঐচ্ছিক)</span>{% endif %}
+                </h3>
                 <div id="student-entries" class="space-y-5">
                     <fieldset data-student-entry class="rounded-xl border border-slate-200 p-4">
                         <div class="mb-4 flex items-center justify-between">
@@ -102,8 +122,34 @@
                         </div>
                         <div class="grid gap-4 md:grid-cols-2">
                             <label class="text-sm font-semibold text-slate-700">Name
-                                <input name="full_name" class="mt-1 w-full rounded-lg border p-3" placeholder="Student name">
+                                <input name="full_name" {% if result_mode == 'teacher_entry' %}required{% endif %} class="mt-1 w-full rounded-lg border p-3" placeholder="Student name">
                             </label>
+                            {% if result_mode == 'teacher_entry' %}
+                                <label class="text-sm font-semibold text-slate-700">Roll No
+                                    <input type="number" min="1" step="1" required name="class_roll" class="mt-1 w-full rounded-lg border p-3" placeholder="Class roll number">
+                                </label>
+                                <label class="text-sm font-semibold text-slate-700">Religion
+                                    <select name="student_religion" class="mt-1 w-full rounded-lg border p-3">
+                                        <option value="">Default (Islam)</option>
+                                        {% for value, label in religion_choices %}
+                                            <option value="{{ value }}" {% if selected_religion == value %}selected{% endif %}>{{ label }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </label>
+                                {% if selected_class == '9' or selected_class == '10' %}
+                                <label class="text-sm font-semibold text-slate-700">Group
+                                    <select name="student_group" required class="mt-1 w-full rounded-lg border p-3">
+                                        <option value="" disabled {% if not selected_group %}selected{% endif %}>Select group</option>
+                                        {% for value, label in group_choices %}
+                                            {% if value %}<option value="{{ value }}" {% if selected_group == value %}selected{% endif %}>{{ label }}</option>{% endif %}
+                                        {% endfor %}
+                                    </select>
+                                </label>
+                                {% endif %}
+                                <label class="text-sm font-semibold text-slate-700">Class
+                                    <input value="Class {{ selected_class }}" disabled class="mt-1 w-full rounded-lg border bg-slate-100 p-3">
+                                </label>
+                            {% else %}
                             <label class="text-sm font-semibold text-slate-700">Student ID
                                 <input name="student_id" class="mt-1 w-full rounded-lg border p-3" placeholder="Student ID">
                             </label>
@@ -157,9 +203,10 @@
                             <label class="text-sm font-semibold text-slate-700">Photo (optional, JPG/PNG/WEBP; max 5 MB)
                                 <input type="file" name="photo_0" accept="image/jpeg,image/png,image/webp" class="mt-1 w-full rounded-lg border p-3">
                             </label>
+                            {% endif %}
                         </div>
 
-                        {% if action == 'result' %}
+                        {% if action == 'result' and result_mode == 'all_at_once' %}
                             <h4 class="text-md font-bold text-slate-800 mt-7 mb-3">Subject marks</h4>
                             {% if subjects %}
                                 <div class="space-y-4">
@@ -184,15 +231,20 @@
 
                 <div class="mt-4 flex flex-wrap items-center gap-3">
                     <button id="add-student-entry" type="button" class="rounded-lg border border-indigo-300 px-5 py-3 font-bold text-indigo-700 hover:bg-indigo-50">+ Add another student</button>
+                    {% if result_mode == 'all_at_once' %}
                     <label class="text-sm font-semibold text-slate-700">Exam name (optional)
                         <input name="exam_name" value="{{ selected_exam }}" class="mt-1 rounded-lg border p-3" placeholder="Examination">
                     </label>
+                    {% endif %}
                 </div>
 
                 <button type="submit" class="mt-6 rounded-lg bg-indigo-700 px-6 py-3 font-bold text-white hover:bg-indigo-800">
-                    Generate {% if action == 'seat' %}Seat Plan{% elif action == 'admit' %}Admit Card{% else %}Result Card{% endif %}
+                    {% if result_mode == 'teacher_entry' %}Add Students to Teacher Mark Entry{% else %}Generate {% if action == 'seat' %}Seat Plan{% elif action == 'admit' %}Admit Card{% else %}Result Card{% endif %}{% endif %}
                 </button>
             </form>
+        {% endif %}
+        {% if loaded and not result_mode %}
+            <div class="mb-5 rounded-lg border border-blue-200 bg-blue-50 p-4 text-blue-800">উপরে একটি option নির্বাচন করে class routine ও student form load করুন।</div>
         {% endif %}
     {% endif %}
 </div>

@@ -196,7 +196,7 @@ def dashboard_view(request):
     if selected_student_class != 'all' and selected_student_class not in valid_student_classes:
         selected_student_class = 'all'
 
-    if is_head_teacher:
+    if _manual_asr_allowed(request):
         class_students = Student.objects.filter(old_student_year__isnull=True)
         if selected_student_class != 'all':
             class_students = class_students.filter(current_class=selected_student_class)
@@ -2324,6 +2324,105 @@ def _result_card_verification_url(request, student, exam_type, exam_year):
     ))
 
 
+def _manual_asr_mark_exam_type(exam_type):
+    return {
+        'Half Yearly': 'Half Yearly',
+        'Annual Exam': 'Annual',
+        'Pre Test Exam': 'Pretest',
+        'Test Exam': 'Test',
+    }.get(exam_type)
+
+
+def _rank_manual_asr_results(
+    results,
+    class_level,
+    exam_type,
+    exam_year,
+    excluded_student_ids=None,
+):
+    manual_students = [result['student'] for result in results]
+    existing_results = {}
+    existing_marks = Mark.objects.filter(
+        student__current_class=class_level,
+        exam_type=exam_type,
+        exam_year=exam_year,
+    ).exclude(student_id__in=excluded_student_ids or []).select_related('student', 'subject')
+    for mark in existing_marks:
+        student = mark.student
+        if mark.subject.is_religion_based and mark.subject.effective_religion != student.religion:
+            continue
+        if not mark.subject.is_available_for_student(student):
+            continue
+
+        same_manual_student = any(
+            (
+                manual_student.student_id
+                and student.student_id
+                and manual_student.student_id.strip().casefold()
+                == student.student_id.strip().casefold()
+            )
+            or (
+                manual_student.class_roll
+                and str(manual_student.class_roll).strip()
+                == str(student.class_roll).strip()
+                and manual_student.full_name.strip().casefold()
+                == student.full_name.strip().casefold()
+            )
+            for manual_student in manual_students
+        )
+        if same_manual_student:
+            continue
+
+        candidate = existing_results.setdefault(student.pk, {
+            'student': student,
+            'total_marks': Decimal('0.00'),
+            'manual_result': None,
+        })
+        candidate['total_marks'] += mark.total_mark
+
+    ranked_results = list(existing_results.values())
+    ranked_results.extend({
+        'student': result['student'],
+        'total_marks': Decimal(str(result.get('total_marks') or '0')),
+        'manual_result': result,
+    } for result in results)
+    ranked_results.sort(key=lambda result: result['total_marks'], reverse=True)
+
+    highest_total = ranked_results[0]['total_marks'] if ranked_results else Decimal('0.00')
+    highest_scorers = [
+        {
+            'full_name': result['student'].full_name,
+            'class_roll': result['student'].class_roll,
+        }
+        for result in ranked_results
+        if result['total_marks'] == highest_total
+    ]
+    previous_total = None
+    previous_position = 0
+    for result in ranked_results:
+        total_marks = result['total_marks']
+        if previous_total is None or total_marks != previous_total:
+            position = previous_position + 1
+            previous_total = total_marks
+            previous_position = position
+        else:
+            position = previous_position
+
+        if 10 <= position % 100 <= 20:
+            suffix = 'th'
+        else:
+            suffix = {1: 'st', 2: 'nd', 3: 'rd'}.get(position % 10, 'th')
+        manual_result = result['manual_result']
+        if manual_result is not None:
+            manual_result.update({
+                'position': position,
+                'position_display': f'{position}{suffix}',
+                'highest_total_mark_in_class': highest_total,
+                'highest_scorers': highest_scorers,
+                'highest_total_scope': f'Class {class_level}',
+            })
+
+
 def _format_result_card_plain_text(result_data, exam_type, exam_year, result_published):
     student = result_data['student']
     lines = [
@@ -2459,10 +2558,15 @@ def student_results_view(request):
     ):
         return HttpResponseForbidden("Result card print permission denied.")
 
+    manual_result_batches = ManualASRBatch.objects.filter(action='result')
     result_classes = list(
         Mark.objects.order_by('student__current_class')
             .values_list('student__current_class', flat=True)
             .distinct()
+    )
+    result_classes = sorted(
+        set(result_classes) | set(manual_result_batches.values_list('class_level', flat=True)),
+        key=int,
     )
     if not is_head_teacher:
         result_classes = [teacher.class_teacher_of] if teacher.class_teacher_of in result_classes else []
@@ -2477,6 +2581,16 @@ def student_results_view(request):
                 .values_list('exam_type', flat=True)
                 .distinct()
         )
+        manual_exam_choices = {
+            _manual_asr_mark_exam_type(exam_type)
+            for exam_type in manual_result_batches.filter(
+                class_level=selected_class,
+            ).values_list('exam_type', flat=True).distinct()
+        }
+        exam_choices.extend(sorted(
+            exam_type for exam_type in manual_exam_choices
+            if exam_type and exam_type not in exam_choices
+        ))
 
     selected_exam = request.GET.get('exam_type') or (exam_choices[0] if exam_choices else None)
     if selected_exam and selected_exam not in exam_choices:
@@ -2492,6 +2606,25 @@ def student_results_view(request):
         exam_years = [str(year) for year in Mark.objects.filter(
             student__current_class=selected_class
         ).order_by('-exam_year').values_list('exam_year', flat=True).distinct()]
+    if selected_class and selected_exam:
+        manual_exam_labels = [
+            label for label, mapped_exam in (
+                ('Half Yearly', 'Half Yearly'),
+                ('Annual Exam', 'Annual'),
+                ('Pre Test Exam', 'Pretest'),
+                ('Test Exam', 'Test'),
+            )
+            if mapped_exam == selected_exam
+        ]
+        manual_years = manual_result_batches.filter(
+            class_level=selected_class,
+            exam_type__in=manual_exam_labels,
+        ).values_list('exam_year', flat=True).distinct()
+        exam_years = sorted(
+            set(exam_years) | {str(year) for year in manual_years},
+            key=int,
+            reverse=True,
+        )
 
     if not exam_years:
         exam_years = [str(datetime.date.today().year)]
@@ -2551,6 +2684,7 @@ def student_results_view(request):
     class_students = Student.objects.none()
     student_summary = None
     class_summary = []
+    manual_result_entries = []
 
     if selected_class and selected_exam and selected_year:
         result_student_ids = list(
@@ -2589,6 +2723,59 @@ def student_results_view(request):
             )
             student_summary['result_published'] = result_published
 
+        if selected_exam:
+            manual_exam_labels = [
+                label for label, mapped_exam in (
+                    ('Half Yearly', 'Half Yearly'),
+                    ('Annual Exam', 'Annual'),
+                    ('Pre Test Exam', 'Pretest'),
+                    ('Test Exam', 'Test'),
+                )
+                if mapped_exam == selected_exam
+            ]
+            if is_head_teacher:
+                batches = manual_result_batches.filter(
+                    class_level=selected_class,
+                    exam_type__in=manual_exam_labels,
+                    exam_year=int(selected_year),
+                ).prefetch_related('students')
+                for batch in batches:
+                    entries = [
+                        entry for entry in batch.students.all()
+                        if entry.result_snapshot
+                    ]
+                    results = []
+                    for entry in entries:
+                        result_data = dict(entry.result_snapshot)
+                        result_data['student'] = _manual_asr_result_student(
+                            entry,
+                            batch,
+                            _manual_asr_restore_routines(entry.routine_snapshot),
+                        )
+                        results.append(result_data)
+                    _rank_manual_asr_results(
+                        results,
+                        batch.class_level,
+                        selected_exam,
+                        int(selected_year),
+                    )
+                    for entry, result_data in zip(entries, results):
+                        if search_query and not (
+                            search_query.casefold() in entry.full_name.casefold()
+                            or search_query.casefold() in entry.student_id.casefold()
+                        ):
+                            continue
+                        manual_result_entries.append({
+                            'batch': batch,
+                            'student': entry,
+                            'result': result_data,
+                        })
+                manual_result_entries.sort(key=lambda item: item['result']['position'])
+                manual_result_entries.sort(
+                    key=lambda item: item['batch'].created_at,
+                    reverse=True,
+                )
+
     can_download = class_teacher_feature_allowed(
         teacher,
         request.user,
@@ -2606,6 +2793,7 @@ def student_results_view(request):
         'selected_year': selected_year,
         'search_query': search_query,
         'class_students': class_students,
+        'manual_result_entries': manual_result_entries,
         'result_data': student_summary,
         'class_summary': class_summary,
         'can_download': can_download,
@@ -2847,6 +3035,9 @@ def _manual_asr_allowed(request):
 
 def _manual_asr_context(request, action):
     get_value = lambda key, default='': request.GET.get(key, request.POST.get(key, default))
+    result_mode = get_value('result_mode')
+    if result_mode not in ('all_at_once', 'teacher_entry'):
+        result_mode = ''
     class_level = get_value('class_level').strip()
     valid_classes = dict(Student.CLASS_CHOICES)
     if class_level not in valid_classes:
@@ -2952,6 +3143,7 @@ def _manual_asr_context(request, action):
 
     return {
         'action': action,
+        'result_mode': result_mode,
         'class_choices': Student.CLASS_CHOICES,
         'exam_choices': ExamRoutine.EXAM_CHOICES,
         'group_choices': Subject._meta.get_field('group_name').choices,
@@ -3113,6 +3305,9 @@ def manual_asr_view(request):
     if request.method == 'POST':
         if not action:
             return HttpResponseBadRequest('Select a Manual ASR document type.')
+        if not context['result_mode']:
+            context['error'] = 'Manual document তৈরি অথবা Teacher Mark Entry-তে student যোগ—একটি option নির্বাচন করুন।'
+            return render(request, 'myteacher/manual_asr.html', context)
         class_level = request.POST.get('class_level', '').strip()
         if class_level not in dict(Student.CLASS_CHOICES):
             context['error'] = 'শ্রেণি নির্বাচন করুন।'
@@ -3131,11 +3326,43 @@ def manual_asr_view(request):
                 _manual_asr_entry_data(request, index, photos[index])
                 for index in range(student_count)
             ]
+            if context['result_mode'] == 'teacher_entry':
+                roll_numbers = []
+                for data in entry_data:
+                    if not data['full_name']:
+                        raise ValueError('শিক্ষার্থীর নাম লিখুন।')
+                    try:
+                        roll_number = int(data['roll_no'])
+                    except (TypeError, ValueError):
+                        raise ValueError('প্রতিটি শিক্ষার্থীর সঠিক roll number লিখুন।')
+                    if roll_number <= 0:
+                        raise ValueError('Roll number অবশ্যই ১ বা তার বেশি হতে হবে।')
+                    data['roll_no'] = str(roll_number)
+                    roll_numbers.append(roll_number)
+                    if class_level in ('9', '10') and data['group'] not in ('Science', 'Commerce', 'Arts'):
+                        raise ValueError('Class 9/10-এর প্রতিটি শিক্ষার্থীর group নির্বাচন করুন।')
+                    if data['religion'] and data['religion'] not in dict(Student.RELIGION_CHOICES):
+                        raise ValueError('শিক্ষার্থীর সঠিক religion নির্বাচন করুন।')
+
+                if len(set(roll_numbers)) != len(roll_numbers):
+                    raise ValueError('একই submission-এ একই roll number একাধিকবার দেওয়া যাবে না।')
+
+                existing_rolls = list(Student.objects.filter(
+                    current_class=class_level,
+                    old_student_year__isnull=True,
+                    class_roll__in=roll_numbers,
+                ).values_list('class_roll', flat=True))
+                if existing_rolls:
+                    rolls = ', '.join(str(roll) for roll in sorted(set(existing_rolls)))
+                    raise ValueError(
+                        f'এই class-এ roll {rolls} আগে থেকেই আছে। Existing student-কে আবার যোগ করবেন না।'
+                    )
+
             subjects = list(context['subjects'])
             mark_values = [
                 _manual_asr_mark_values(request, subjects, index)
                 for index in range(student_count)
-            ] if action == 'result' else []
+            ] if action == 'result' and context['result_mode'] == 'all_at_once' else []
         except ValueError as error:
             context['error'] = str(error)
             return render(request, 'myteacher/manual_asr.html', context)
@@ -3154,6 +3381,32 @@ def manual_asr_view(request):
             for routine in context['routines']
         ]
         with transaction.atomic():
+            if context['result_mode'] == 'teacher_entry':
+                for data in entry_data:
+                    Student.objects.create(
+                        photo='',
+                        full_name=data['full_name'],
+                        father_name='',
+                        mother_name='',
+                        student_id='',
+                        gender='Other',
+                        current_class=class_level,
+                        class_roll=int(data['roll_no']),
+                        shift='Day',
+                        mobile_num='',
+                        group=data['group'] or None,
+                        religion=data['religion'] or 'Islam',
+                        login_enabled=False,
+                    )
+                messages.success(
+                    request,
+                    f'{len(entry_data)} জন শিক্ষার্থী Class {class_level}-এ যোগ হয়েছে। '
+                    'তারা এখন assigned subject-এর Teacher Mark Entry-তে দেখা যাবে।',
+                )
+                return redirect(
+                    f"{reverse('myteacher:mark_entry')}?class_level={class_level}"
+                )
+
             batch = ManualASRBatch.objects.create(
                 created_by=request.user,
                 action=action,
@@ -3238,12 +3491,21 @@ def manual_asr_view(request):
                 )
                 result_data['student'].student_id = entry.student_id
                 result_data['student'].class_roll = entry.roll_no
+                results.append(result_data)
+
+            _rank_manual_asr_results(
+                results,
+                batch.class_level,
+                result_exam_type,
+                batch.exam_year,
+                excluded_student_ids=[student.pk for student in temporary_students],
+            )
+            for entry, result_data in zip(saved_students, results):
                 entry.result_snapshot = {
                     key: value for key, value in result_data.items()
                     if key != 'student'
                 }
                 entry.save(update_fields=['result_snapshot'])
-                results.append(result_data)
 
             Student.objects.filter(pk__in=[student.pk for student in temporary_students]).delete()
             return render(request, 'myteacher/manual_asr_result.html', {
@@ -3293,15 +3555,29 @@ def manual_asr_saved_print_view(request, batch_id, student_id=None):
         return HttpResponse('Saved result data is unavailable for this batch.', status=500)
 
     if batch.action == 'result':
-        results = []
-        for entry in entries:
+        all_entries = list(batch.students.all())
+        if any(not entry.result_snapshot for entry in all_entries):
+            return HttpResponse('Saved result data is unavailable for this batch.', status=500)
+        all_results = []
+        for entry in all_entries:
             result_data = dict(entry.result_snapshot)
             result_data['student'] = _manual_asr_result_student(
                 entry,
                 batch,
                 _manual_asr_restore_routines(entry.routine_snapshot),
             )
-            results.append(result_data)
+            all_results.append(result_data)
+        _rank_manual_asr_results(
+            all_results,
+            batch.class_level,
+            _manual_asr_mark_exam_type(batch.exam_type) or batch.exam_type,
+            batch.exam_year,
+        )
+        selected_entry_ids = {entry.pk for entry in entries}
+        results = [
+            result for entry, result in zip(all_entries, all_results)
+            if entry.pk in selected_entry_ids
+        ]
         return render(request, 'myteacher/manual_asr_result.html', {
             'results': results,
             'selected_exam': batch.exam_name or batch.exam_type or 'Examination',

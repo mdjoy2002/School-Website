@@ -1899,6 +1899,126 @@ class ManualASRTests(TestCase):
         self.client.force_login(user)
         self.year = datetime.date.today().year
 
+    def test_teacher_entry_mode_adds_students_to_assigned_teachers_mark_entry(self):
+        subject = Subject.objects.create(
+            subject_name='Manual Roster Mathematics',
+            subject_code='M707',
+            subject_type='1',
+            religion='None',
+            class_level='7',
+            has_practical=False,
+            full_mark=Decimal('100.00'),
+        )
+        form_response = self.client.get(reverse('myteacher:manual_asr'), {
+            'action': 'result',
+            'result_mode': 'teacher_entry',
+            'class_level': '7',
+            'exam_type': 'Annual Exam',
+            'exam_year': str(self.year),
+        })
+        self.assertEqual(form_response.status_code, 200)
+        self.assertContains(form_response, 'Enter names and rolls; teachers add marks')
+        self.assertContains(form_response, 'Add Students to Teacher Mark Entry')
+        self.assertNotContains(form_response, 'Subject marks')
+
+        response = self.client.post(reverse('myteacher:manual_asr'), {
+            'action': 'result',
+            'result_mode': 'teacher_entry',
+            'class_level': '7',
+            'exam_type': 'Annual Exam',
+            'exam_year': str(self.year),
+            'full_name': ['Teacher Entry Student'],
+            'class_roll': ['23'],
+        })
+
+        self.assertEqual(response.status_code, 302)
+        student = Student.objects.get(current_class='7', class_roll=23)
+        self.assertEqual(student.full_name, 'TEACHER ENTRY STUDENT')
+        self.assertFalse(student.login_enabled)
+        self.assertIsNone(student.user)
+        self.assertEqual(len(student.student_id), 7)
+        self.assertEqual(ManualASRBatch.objects.count(), 0)
+
+        teacher_user = get_user_model().objects.create_user(
+            username='manual-roster-subject-teacher',
+            password='test-password',
+        )
+        teacher = Teacher.objects.create(
+            user=teacher_user,
+            teacher_id='MR-ASR-1',
+            teacher_name='Subject Teacher',
+            designation='Assistant Teacher',
+            mobile='01700000001',
+            email='manual-roster-teacher@example.com',
+            teacher_img='',
+            assigned_class='7',
+        )
+        TeacherSubjectAssignment.objects.create(teacher=teacher, subject=subject)
+        self.client.force_login(teacher_user)
+        mark_entry_response = self.client.get(reverse('myteacher:mark_entry'), {
+            'class_level': '7',
+            'subject_id': subject.pk,
+            'exam_type': 'Annual',
+            'exam_year': str(self.year),
+        })
+
+        self.assertEqual(mark_entry_response.status_code, 200)
+        self.assertContains(mark_entry_response, 'TEACHER ENTRY STUDENT')
+        self.assertIn(student, mark_entry_response.context['students'])
+
+        self.client.force_login(get_user_model().objects.get(username='headmaster-manual-asr'))
+        duplicate_response = self.client.post(reverse('myteacher:manual_asr'), {
+            'action': 'result',
+            'result_mode': 'teacher_entry',
+            'class_level': '7',
+            'exam_type': 'Annual Exam',
+            'exam_year': str(self.year),
+            'full_name': ['Duplicate Roll Student'],
+            'class_roll': ['23'],
+        })
+        self.assertEqual(duplicate_response.status_code, 200)
+        self.assertContains(duplicate_response, 'আগে থেকেই আছে')
+        self.assertEqual(Student.objects.filter(current_class='7', class_roll=23).count(), 1)
+
+    def test_teacher_entry_mode_also_works_for_seat_plan_and_admit_card(self):
+        for action, name, roll in (
+            ('seat', 'Seat Workflow Student', '31'),
+            ('admit', 'Admit Workflow Student', '32'),
+        ):
+            response = self.client.post(reverse('myteacher:manual_asr'), {
+                'action': action,
+                'result_mode': 'teacher_entry',
+                'class_level': '7',
+                'exam_type': 'Annual Exam',
+                'exam_year': str(self.year),
+                'full_name': [name],
+                'class_roll': [roll],
+            })
+            self.assertEqual(response.status_code, 302)
+            self.assertTrue(
+                Student.objects.filter(
+                    current_class='7',
+                    class_roll=int(roll),
+                    full_name=name.upper(),
+                ).exists()
+            )
+
+        self.assertEqual(Student.objects.count(), 2)
+        self.assertEqual(ManualASRBatch.objects.count(), 0)
+
+    def test_manual_asr_requires_a_workflow_option(self):
+        response = self.client.post(reverse('myteacher:manual_asr'), {
+            'action': 'seat',
+            'class_level': '7',
+            'full_name': ['Unselected Workflow Student'],
+            'class_roll': ['41'],
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'একটি option নির্বাচন করুন')
+        self.assertEqual(Student.objects.count(), 0)
+        self.assertEqual(ManualASRBatch.objects.count(), 0)
+
     def test_selected_class_loads_its_routine_without_student_records(self):
         ExamRoutine.objects.create(
             class_name='7',
@@ -1912,6 +2032,7 @@ class ManualASRTests(TestCase):
 
         response = self.client.get(reverse('myteacher:manual_asr'), {
             'action': 'admit',
+            'result_mode': 'all_at_once',
             'class_level': '7',
             'exam_type': 'Annual Exam',
             'exam_year': self.year,
@@ -1940,6 +2061,7 @@ class ManualASRTests(TestCase):
             response = self.client.post(reverse('myteacher:manual_asr'), {
                 **common_data,
                 'action': action,
+                'result_mode': 'all_at_once',
             })
             self.assertEqual(response.status_code, 200)
             self.assertContains(response, expected_text)
@@ -1949,6 +2071,7 @@ class ManualASRTests(TestCase):
     def test_manual_seat_plan_only_shows_requested_fields_and_saves_section_session(self):
         form_response = self.client.get(reverse('myteacher:manual_asr'), {
             'action': 'seat',
+            'result_mode': 'all_at_once',
             'class_level': '7',
             'exam_type': 'Annual Exam',
             'exam_year': self.year,
@@ -1963,6 +2086,7 @@ class ManualASRTests(TestCase):
 
         response = self.client.post(reverse('myteacher:manual_asr'), {
             'action': 'seat',
+            'result_mode': 'all_at_once',
             'class_level': '7',
             'exam_type': 'Annual Exam',
             'exam_year': str(self.year),
@@ -2005,6 +2129,7 @@ class ManualASRTests(TestCase):
     def test_multiple_students_use_existing_seat_and_admit_page_counts(self):
         base_data = {
             'class_level': '7',
+            'result_mode': 'all_at_once',
             'exam_type': 'Annual Exam',
             'exam_year': str(self.year),
             'full_name': [f'Manual Student {number}' for number in range(1, 10)],
@@ -2147,9 +2272,30 @@ class ManualASRTests(TestCase):
             has_practical=False,
             full_mark=Decimal('100.00'),
         )
+        existing_student = Student.objects.create(
+            photo='',
+            full_name='Existing Class Student',
+            father_name='Father',
+            mother_name='Mother',
+            student_id='7000001',
+            gender='Male',
+            current_class='7',
+            class_roll=1,
+            shift='Day',
+            mobile_num='01700000000',
+            religion='Islam',
+        )
+        Mark.objects.create(
+            student=existing_student,
+            subject=subject,
+            exam_type='Annual',
+            exam_year=self.year,
+            subjective_mark=85,
+        )
 
         response = self.client.post(reverse('myteacher:manual_asr'), {
             'action': 'result',
+            'result_mode': 'all_at_once',
             'class_level': '7',
             'exam_type': 'Annual Exam',
             'exam_year': str(self.year),
@@ -2165,14 +2311,32 @@ class ManualASRTests(TestCase):
         })
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'Manual Result Student')
-        self.assertContains(response, 'Second Manual Result Student')
+        self.assertContains(response, 'MANUAL RESULT STUDENT')
+        self.assertContains(response, 'SECOND MANUAL RESULT STUDENT')
         self.assertContains(response, 'Mathematics 1st')
         self.assertContains(response, 'A')
         self.assertEqual(response.content.count(b'class="manual-result-page"'), 2)
-        self.assertEqual(Student.objects.count(), 0)
-        self.assertEqual(Mark.objects.count(), 0)
+        self.assertEqual(Student.objects.count(), 1)
+        self.assertEqual(Mark.objects.count(), 1)
         batch = ManualASRBatch.objects.get(action='result')
+        saved_entries = list(batch.students.order_by('position'))
+        self.assertEqual(
+            [entry.result_snapshot['position_display'] for entry in saved_entries],
+            ['2nd', '3rd'],
+        )
+        self.assertEqual(saved_entries[0].result_snapshot['highest_total_mark_in_class'], '85.00')
+        self.assertEqual(saved_entries[0].result_snapshot['highest_scorers'][0]['class_roll'], 1)
+        result_cards_response = self.client.get(reverse('myteacher:student_results'), {
+            'class_level': '7',
+            'exam_type': 'Annual',
+            'exam_year': str(self.year),
+        })
+        self.assertEqual(result_cards_response.status_code, 200)
+        self.assertContains(result_cards_response, 'Manual ASR Result Cards')
+        self.assertContains(result_cards_response, 'Manual Result Student')
+        self.assertContains(result_cards_response, 'Second Manual Result Student')
+        self.assertContains(result_cards_response, 'Position: 2nd')
+        self.assertContains(result_cards_response, 'Position: 3rd')
         saved_response = self.client.get(reverse(
             'myteacher:manual_asr_saved_print',
             args=[batch.pk],
@@ -2186,6 +2350,7 @@ class ManualASRTests(TestCase):
         ))
         self.assertEqual(saved_single.status_code, 200)
         self.assertEqual(saved_single.content.count(b'class="manual-result-page"'), 1)
+        self.assertContains(saved_single, '2nd')
 
     def test_non_head_teacher_cannot_open_manual_asr(self):
         user = get_user_model().objects.create_user(
