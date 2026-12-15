@@ -3106,7 +3106,7 @@ def student_subject_mark_report_view(request):
     if not is_head_or_admin(teacher, request.user):
         return HttpResponseForbidden('Only headmaster or assistant headmaster can view subject mark reports.')
 
-    class_choices = Student.CLASS_CHOICES
+    class_choices = [('all', 'All Classes')] + list(Student.CLASS_CHOICES)
     exam_choices = Mark.EXAM_CHOICES
     selected_class = request.GET.get('class_level', '').strip()
     selected_exam = request.GET.get('exam_type', '').strip()
@@ -3127,15 +3127,21 @@ def student_subject_mark_report_view(request):
             return HttpResponseBadRequest('Select a valid exam year.')
 
     if selected_class and selected_exam and exam_year is not None:
-        assignments = list(
-            TeacherSubjectAssignment.objects.filter(
-                subject__class_level=selected_class,
-                subject__is_routine_only=False,
-            ).select_related('teacher', 'subject').order_by(
-                'subject__subject_name',
-                'teacher__teacher_name',
-            )
+        assignments_query = TeacherSubjectAssignment.objects.filter(
+            subject__is_routine_only=False,
         )
+        if selected_class != 'all':
+            assignments_query = assignments_query.filter(
+                subject__class_level=selected_class,
+            )
+        assignments = list(assignments_query.select_related(
+            'teacher',
+            'subject',
+        ).order_by(
+            'subject__class_level',
+            'subject__subject_name',
+            'teacher__teacher_name',
+        ))
         subjects_by_id = {}
         teachers_by_subject = {}
         for assignment in assignments:
@@ -3145,31 +3151,42 @@ def student_subject_mark_report_view(request):
                 assignment.teacher.teacher_name
             )
 
-        students = list(Student.objects.filter(
-            current_class=selected_class,
-            old_student_year__isnull=True,
-        ).order_by('class_roll', 'full_name'))
+        students_query = Student.objects.filter(old_student_year__isnull=True)
+        if selected_class != 'all':
+            students_query = students_query.filter(current_class=selected_class)
+        students = list(students_query.order_by(
+            'current_class',
+            'class_roll',
+            'full_name',
+        ))
         subject_ids = list(subjects_by_id)
-        marks = list(Mark.objects.filter(
-            student__current_class=selected_class,
+        marks_query = Mark.objects.filter(
             student__old_student_year__isnull=True,
             subject_id__in=subject_ids,
             exam_type=selected_exam,
             exam_year=exam_year,
-        ).select_related('student', 'subject'))
+        )
+        if selected_class != 'all':
+            marks_query = marks_query.filter(student__current_class=selected_class)
+        marks = list(marks_query.select_related('student', 'subject'))
         marks_by_subject = {}
         for mark in marks:
             marks_by_subject.setdefault(mark.subject_id, []).append(mark)
 
         for subject in sorted(
             subjects_by_id.values(),
-            key=lambda item: (item.subject_name.casefold(), item.subject_code.casefold()),
+            key=lambda item: (
+                int(item.class_level) if item.class_level.isdigit() else 0,
+                item.subject_name.casefold(),
+                item.subject_code.casefold(),
+            ),
         ):
             eligible_student_ids = {
                 student.pk
                 for student in students
                 if (
-                    (not subject.is_religion_based
+                    student.current_class == subject.class_level
+                    and (not subject.is_religion_based
                      or subject.effective_religion == student.religion)
                     and subject.is_available_for_student(student)
                 )
@@ -3203,6 +3220,7 @@ def student_subject_mark_report_view(request):
 
             report_rows.append({
                 'subject': subject,
+                'class_level': subject.class_level,
                 'teachers': ', '.join(sorted(teachers_by_subject[subject.pk])),
                 'eligible_count': eligible_count,
                 'entered_count': entered_count,
@@ -3214,6 +3232,10 @@ def student_subject_mark_report_view(request):
 
     return render(request, 'myteacher/student_subject_mark_report.html', {
         'class_choices': class_choices,
+        'selected_class_label': (
+            'All Classes' if selected_class == 'all'
+            else dict(class_choices).get(selected_class, '')
+        ),
         'exam_choices': exam_choices,
         'selected_class': selected_class,
         'selected_exam': selected_exam,

@@ -45,7 +45,7 @@
     {% if report_loaded %}
         <section class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
             <div class="mb-5 text-center">
-                <h2 class="text-2xl font-bold text-slate-900">Class {{ selected_class }} — {{ selected_exam }} {{ selected_year }}</h2>
+                <h2 class="text-2xl font-bold text-slate-900">{{ selected_class_label }} — {{ selected_exam }} {{ selected_year }}</h2>
                 <p class="mt-1 text-sm text-slate-600">Generated {% now "d M Y, h:i A" %}</p>
             </div>
             <p class="mb-4 text-sm text-slate-600">
@@ -59,6 +59,7 @@
                         <thead>
                             <tr class="bg-slate-800 text-white">
                                 <th class="border border-slate-300 p-3 text-left">#</th>
+                                <th class="border border-slate-300 p-3 text-left">Class</th>
                                 <th class="border border-slate-300 p-3 text-left">Subject</th>
                                 <th class="border border-slate-300 p-3 text-left">Code</th>
                                 <th class="border border-slate-300 p-3 text-left">Assigned teacher(s)</th>
@@ -71,8 +72,9 @@
                         </thead>
                         <tbody>
                             {% for row in report_rows %}
-                                <tr class="{% if row.status == 'No marks entered' or row.status == 'Incomplete' %}bg-rose-50{% elif row.status == 'All marks are 0' %}bg-amber-50{% else %}bg-white{% endif %}">
+                                <tr class="{% if row.status == 'No marks entered' or row.status == 'Incomplete' %}bg-red-200 text-red-950{% elif row.status == 'All marks are 0' %}bg-amber-50{% else %}bg-white{% endif %}">
                                     <td class="border border-slate-300 p-3">{{ forloop.counter }}</td>
+                                    <td class="border border-slate-300 p-3">{{ row.class_level }}</td>
                                     <td class="border border-slate-300 p-3 font-semibold">{{ row.subject.subject_name }}</td>
                                     <td class="border border-slate-300 p-3">{{ row.subject.subject_code|default:"-" }}</td>
                                     <td class="border border-slate-300 p-3">{{ row.teachers|default:"-" }}</td>
@@ -87,7 +89,7 @@
                     </table>
                 </div>
             {% else %}
-                <p class="rounded-lg bg-amber-50 p-4 text-center text-amber-900">এই class-এর কোনো subject teacher-কে assign করা নেই।</p>
+                <p class="rounded-lg bg-amber-50 p-4 text-center text-amber-900">নির্বাচিত class-এ কোনো subject teacher-কে assign করা নেই।</p>
             {% endif %}
         </section>
     {% else %}

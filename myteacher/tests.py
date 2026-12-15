@@ -2739,6 +2739,7 @@ class SubjectMarkCompletionReportTests(TestCase):
         self.assertEqual(rows['HIS7']['entered_count'], 0)
         self.assertEqual(rows['HIS7']['status'], 'No marks entered')
         self.assertContains(response, 'Print / Save as PDF')
+        self.assertContains(response, 'bg-red-200 text-red-950')
         self.assertContains(response, 'Science Teacher')
 
         dashboard = self.client.get(reverse('myteacher:dashboard'))
@@ -2751,6 +2752,91 @@ class SubjectMarkCompletionReportTests(TestCase):
             'exam_year': str(self.year),
         })
         self.assertContains(results_page, reverse('myteacher:student_subject_mark_report'))
+
+    def test_report_supports_all_classes_and_labels_each_subject_class(self):
+        class_seven_teacher = self.create_teacher(
+            'subject-report-all-class-seven',
+            'T-SUBJECT-ALL-7',
+            'Class Seven Teacher',
+        )
+        class_seven_subject = self.create_subject('Mathematics', 'MAT7')
+        TeacherSubjectAssignment.objects.create(
+            teacher=class_seven_teacher,
+            subject=class_seven_subject,
+        )
+        class_seven_student = self.create_student('7001003', 'Class Seven Student', 1)
+        Mark.objects.create(
+            student=class_seven_student,
+            subject=class_seven_subject,
+            exam_type='Annual',
+            exam_year=self.year,
+            subjective_mark=Decimal('75.00'),
+        )
+
+        class_eight_teacher_user = get_user_model().objects.create_user(
+            username='subject-report-all-class-eight',
+            password='test-password',
+        )
+        class_eight_teacher = Teacher.objects.create(
+            user=class_eight_teacher_user,
+            teacher_id='T-SUBJECT-ALL-8',
+            teacher_name='Class Eight Teacher',
+            designation='Assistant Teacher',
+            mobile='01700000105',
+            email='subject-report-all-class-eight@example.com',
+            teacher_img='',
+            assigned_class='8',
+        )
+        class_eight_subject = Subject.objects.create(
+            subject_name='Science',
+            subject_code='SCI8',
+            subject_type='1',
+            religion='None',
+            class_level='8',
+            full_mark=Decimal('100.00'),
+        )
+        TeacherSubjectAssignment.objects.create(
+            teacher=class_eight_teacher,
+            subject=class_eight_subject,
+        )
+        class_eight_student = Student.objects.create(
+            photo='',
+            full_name='Class Eight Student',
+            father_name='Father',
+            mother_name='Mother',
+            student_id='8001001',
+            gender='Male',
+            current_class='8',
+            class_roll=1,
+            shift='Day',
+            mobile_num='01700000106',
+            religion='Islam',
+        )
+        Mark.objects.create(
+            student=class_eight_student,
+            subject=class_eight_subject,
+            exam_type='Annual',
+            exam_year=self.year,
+            subjective_mark=Decimal('80.00'),
+        )
+
+        response = self.client.get(reverse('myteacher:student_subject_mark_report'), {
+            'class_level': 'all',
+            'exam_type': 'Annual',
+            'exam_year': str(self.year),
+        })
+
+        self.assertEqual(response.status_code, 200)
+        rows = {
+            (row['class_level'], row['subject'].subject_code): row
+            for row in response.context['report_rows']
+        }
+        self.assertEqual(set(rows), {('7', 'MAT7'), ('8', 'SCI8')})
+        self.assertEqual(rows[('7', 'MAT7')]['eligible_count'], 1)
+        self.assertEqual(rows[('8', 'SCI8')]['eligible_count'], 1)
+        self.assertContains(response, 'All Classes')
+        self.assertContains(response, 'Class Eight Teacher')
+        self.assertContains(response, 'SCI8')
 
     def test_non_headmaster_cannot_view_subject_mark_report(self):
         user = get_user_model().objects.create_user(
