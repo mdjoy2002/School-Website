@@ -381,6 +381,7 @@
             document.getElementById(`field-${field}`).hidden = !audiences.includes(audienceField.value);
         });
     }
+    audienceField.addEventListener('change', updateAudienceFields);
 
     function scrollToAudienceOptions() {
         const matchingField = Object.entries(audienceFields).find(([, audiences]) =>
@@ -657,7 +658,6 @@
             studentGrid.append(empty);
             currentAudience = audienceField.value;
         }
-        updateAudienceFields();
         updateSelectedStudentCount();
         scrollToAudienceOptions();
         loadStudentsForClass();

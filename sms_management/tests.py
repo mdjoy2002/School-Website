@@ -847,6 +847,13 @@ class SMSManagementTests(TestCase):
             with self.subTest(field_id=field_id):
                 position = html.index(field_id)
                 self.assertGreater(position, message_position)
+        toggle_listener = html.index(
+            "audienceField.addEventListener('change', updateAudienceFields);",
+        )
+        student_picker_setup = html.index('const classesList =')
+        self.assertLess(toggle_listener, student_picker_setup)
+        self.assertIn("test_name: ['test']", html)
+        self.assertIn("test_number: ['test']", html)
 
     def test_student_picker_endpoint_includes_phone_photo_and_roll(self):
         self.client.force_login(self.user)
