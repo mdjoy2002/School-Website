@@ -20,8 +20,8 @@ logger = logging.getLogger(__name__)
 HTTPSMS_SEND_URL = 'https://api.httpsms.com/v1/messages/send'
 GUARDIAN_SCHOOL_NAME = 'খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়'
 TEACHER_SCHOOL_NAME = 'খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়'
-OFFICE_SCHOOL_NAME = 'খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়, খুলনা'
-SMS_SIGNATURE = 'ধন্যবাদান্তে;\nমোঃ সেলিম সরদার\nপ্রধান শিক্ষক\n০১৭১৪৯৩৯১২২'
+OFFICE_SCHOOL_NAME = 'খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়'
+SMS_SIGNATURE = '-মোঃ সেলিম সরদার\nপ্রধান শিক্ষক, 01714939122'
 GSM_7BIT_BASIC = (
     '@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ'
     ' !"#¤%&\'()*+,-./0123456789:;<=>?¡'
@@ -85,8 +85,8 @@ def _render_message(template, name, student_names=()):
         .replace('{student_name}', ', '.join(student_names))
     )
     return (
-        f'{TEACHER_SCHOOL_NAME}\n\n'
-        f'শ্রদ্ধেয় {name}, {personalized_message}\n\n'
+        f'{TEACHER_SCHOOL_NAME}\n'
+        f'শ্রদ্ধেয় {name}, {personalized_message}\n'
         f'{SMS_SIGNATURE}'
     )
 
@@ -95,21 +95,20 @@ def render_personalized_message(recipient_type, custom_message, recipient_name='
     if recipient_type == 'guardian':
         names = ', '.join(student_names) or 'আপনার সন্তান'
         return (
-            f'{GUARDIAN_SCHOOL_NAME}\n\n'
-            f'প্রিয় অভিভাবক, {names}-এর জন্য বিশেষ বিজ্ঞপ্তি: {custom_message}\n\n'
+            f'{GUARDIAN_SCHOOL_NAME}\n'
+            f'প্রিয় অভিভাবক, {names}-এর জন্য: {custom_message}\n'
             f'{SMS_SIGNATURE}'
         )
     if recipient_type == 'teacher':
         return (
-            f'{TEACHER_SCHOOL_NAME}\n\n'
-            f'শ্রদ্ধেয় {recipient_name}, {custom_message}\n\n'
+            f'{TEACHER_SCHOOL_NAME}\n'
+            f'শ্রদ্ধেয় {recipient_name}, {custom_message}\n'
             f'{SMS_SIGNATURE}'
         )
     if recipient_type == 'office_staff':
         return (
-            f'{OFFICE_SCHOOL_NAME}\n\n'
-            f'প্রিয় {recipient_name},\n\n'
-            f'{custom_message}\n\n'
+            f'{OFFICE_SCHOOL_NAME}\n'
+            f'প্রিয় {recipient_name}, {custom_message}\n'
             f'{SMS_SIGNATURE}'
         )
     if recipient_type == 'test':

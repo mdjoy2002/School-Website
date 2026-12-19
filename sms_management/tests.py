@@ -473,11 +473,25 @@ class SMSManagementTests(TestCase):
             recipient_name='কর্মচারী',
         )
 
-        self.assertIn('রহিম, করিম-এর জন্য বিশেষ বিজ্ঞপ্তি: আগামীকাল ছুটি।', guardian_message)
-        self.assertIn('শ্রদ্ধেয় শিক্ষক, আগামীকাল সভা।', teacher_message)
+        self.assertEqual(
+            guardian_message,
+            f'{TEACHER_SCHOOL_NAME}\n'
+            'প্রিয় অভিভাবক, রহিম, করিম-এর জন্য: আগামীকাল ছুটি।\n'
+            f'{SMS_SIGNATURE}',
+        )
+        self.assertEqual(
+            teacher_message,
+            f'{TEACHER_SCHOOL_NAME}\n'
+            'শ্রদ্ধেয় শিক্ষক, আগামীকাল সভা।\n'
+            f'{SMS_SIGNATURE}',
+        )
         self.assertNotIn('স্যার/ম্যাডাম', teacher_message)
-        self.assertIn('প্রিয় কর্মচারী,', staff_message)
-        self.assertIn('মোঃ সেলিম সরদার', staff_message)
+        self.assertEqual(
+            staff_message,
+            f'{TEACHER_SCHOOL_NAME}\n'
+            'প্রিয় কর্মচারী, আগামীকাল সভা।\n'
+            f'{SMS_SIGNATURE}',
+        )
 
     def test_everyone_deduplicates_by_guardian_teacher_staff_priority(self):
         second_student = Student.objects.create(
@@ -770,8 +784,8 @@ class SMSManagementTests(TestCase):
 
         self.assertEqual(
             message,
-            f'{TEACHER_SCHOOL_NAME}\n\n'
-            'শ্রদ্ধেয় করিম, আগামীকাল ছুটি।\n\n'
+            f'{TEACHER_SCHOOL_NAME}\n'
+            'শ্রদ্ধেয় করিম, আগামীকাল ছুটি।\n'
             f'{SMS_SIGNATURE}',
         )
 
