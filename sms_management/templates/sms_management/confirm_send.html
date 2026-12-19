@@ -64,13 +64,12 @@
         <p><strong>SMS Gateway:</strong> {{ campaign.get_gateway_display }}</p>
         <p><strong>কারা পাবেন:</strong> {{ campaign.get_audience_display }}</p>
         {% if campaign.scheduled_at %}<p><strong>পাঠানোর নির্ধারিত সময়:</strong> {{ campaign.scheduled_at|date:"d M Y, h:i A" }}</p>{% endif %}
-        {% if campaign.gateway == 'sms_net_bd' and recipients|length > 1 and not bulk_content_id_ready %}
-            <div class="warning"><strong>Bulk SMS এখনো প্রস্তুত নয়</strong><code>SMS_GATEWAY_CONTENT_ID</code>-তে SMS.NET.BD-এর approved Content ID কনফিগার না করা পর্যন্ত পাঠানো যাবে না।</div>
-        {% endif %}
         {% if campaign.gateway == 'sms_net_bd' %}
-            {% if balance %}<p><strong>সর্বশেষ জানা ব্যালেন্স:</strong> {{ balance.amount }} ({{ balance.checked_at }})</p>{% else %}<p class="intro">এই পৃষ্ঠায় live balance দেখানো হয়নি। পাঠানোর আগে ড্যাশবোর্ড থেকে balance পরীক্ষা করুন।</p>{% endif %}
-        {% else %}
+            <div class="warning"><strong>পুরোনো SMS gateway বন্ধ</strong>এই campaign-টি SMS.NET.BD-এর জন্য তৈরি; এটি আর পাঠানো যাবে না। BulkSMSBD বা httpSMS দিয়ে নতুন campaign তৈরি করুন।</div>
+        {% elif campaign.gateway == 'httpsms' %}
             <p class="intro">httpSMS আপনার সংযুক্ত Android ফোনের SIM ব্যবহার করবে। ফোনটি online ও httpSMS app connected থাকতে হবে।</p>
+        {% else %}
+            <p class="intro">BulkSMSBD-তে SMS request জমা হবে। Provider request গ্রহণ করলেই SMS delivered হয়েছে—এমন নয়।</p>
         {% endif %}
         <label for="message-preview">বার্তার নমুনা</label>
         <textarea id="message-preview" readonly>{% if recipients %}{{ recipients.0.message }}{% else %}{{ campaign.content }}{% endif %}</textarea>
@@ -79,8 +78,19 @@
             <table>
                 <thead><tr><th>প্রাপক</th><th>ধরন</th><th>মোবাইল নম্বর</th><th>ব্যক্তিগত বার্তা</th></tr></thead>
                 <tbody>
-                {% for recipient in recipients %}
-                    <tr><td>{{ recipient.recipient_name }}</td><td>{{ recipient.get_recipient_type_display }}</td><td>{{ recipient.phone_number }}</td><td><small>{{ recipient.message|length }} characters</small><br>{{ recipient.message }}</td></tr>
+                {% for preview in recipient_previews %}
+                    {% with recipient=preview.recipient %}
+                    <tr>
+                        <td>{{ recipient.recipient_name }}</td>
+                        <td>{{ recipient.get_recipient_type_display }}</td>
+                        <td>{{ recipient.phone_number }}</td>
+                        <td>
+                            <small>{{ preview.encoding }} · {{ preview.units }} units · আনুমানিক {{ preview.segments }} SMS segment</small>
+                            {% if preview.segments > 1 %}<br><small>এটি একাধিক SMS অংশে যেতে পারে; লেখা স্বয়ংক্রিয়ভাবে কাটা হবে না।</small>{% endif %}
+                            <br>{{ recipient.message }}
+                        </td>
+                    </tr>
+                    {% endwith %}
                 {% endfor %}
                 </tbody>
             </table>
@@ -88,9 +98,9 @@
         <form method="post" action="{% url 'sms_management:confirm_send' campaign.pk %}">
             {% csrf_token %}
             <input type="hidden" name="confirmation_token" value="{{ campaign.confirmation_token }}">
-            <label><input type="checkbox" name="confirm_send" value="yes" required {% if campaign.gateway == 'sms_net_bd' and recipients|length > 1 and not bulk_content_id_ready %}disabled{% endif %}> আমি প্রাপকসংখ্যা, নম্বর ও বার্তা যাচাই করেছি এবং পাঠানোর অনুমতি দিচ্ছি।</label>
+            <label><input type="checkbox" name="confirm_send" value="yes" required {% if campaign.gateway == 'sms_net_bd' %}disabled{% endif %}> আমি প্রাপকসংখ্যা, নম্বর ও বার্তা যাচাই করেছি এবং পাঠানোর অনুমতি দিচ্ছি।</label>
             <div class="actions">
-                <button type="submit" {% if campaign.gateway == 'sms_net_bd' and recipients|length > 1 and not bulk_content_id_ready %}disabled{% endif %}>✓ নিশ্চিত করে SMS request পাঠান</button>
+                <button type="submit" {% if campaign.gateway == 'sms_net_bd' %}disabled{% endif %}>✓ নিশ্চিত করে SMS request পাঠান</button>
                 <a class="cancel" href="{% url 'sms_management:dashboard' %}">এখনই নয়</a>
             </div>
         </form>

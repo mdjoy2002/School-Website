@@ -1,6 +1,19 @@
+import re
+
+import secrets
+import string
+
 from django.contrib import admin
 from django import forms
+from django.contrib.auth import get_user_model
 from django.db import transaction
+from django.shortcuts import render
+from django.urls import reverse
+from main_app.models import (
+    BLOOD_GROUP_CHOICES,
+    STAFF_DESIGNATION_CHOICES,
+    Staff as SchoolStaff,
+)
 from .models import (
     Subject,
     Mark,
@@ -10,7 +23,266 @@ from .models import (
     ExamRoutine,
     Testimonial,
     ClassTeacherAccess,
+    StaffAccount,
 )
+
+
+def generate_profile_username(name, user=None):
+    user_model = get_user_model()
+    first_word = (name or '').strip().split()
+    prefix = re.sub(r'[^a-z0-9]', '', first_word[0].lower())[:3] if first_word else ''
+    base_username = f'{prefix or "usr"}117407'
+    username_field = user_model.USERNAME_FIELD
+
+    suffix = 1
+    while True:
+        username = base_username if suffix == 1 else f'{base_username}{suffix}'
+        existing_users = user_model._default_manager.filter(
+            **{username_field: username},
+        )
+        if user is not None:
+            existing_users = existing_users.exclude(pk=user.pk)
+        if not existing_users.exists():
+            return username
+        suffix += 1
+
+
+def generate_temporary_password(length=16):
+    alphabet = string.ascii_letters + string.digits
+    return ''.join(secrets.choice(alphabet) for _ in range(length))
+
+
+def render_created_credentials(request, model_admin):
+    credentials = getattr(request, '_created_login_credentials', None)
+    if credentials is None:
+        return None
+
+    changelist_url = reverse(
+        f'admin:{model_admin.model._meta.app_label}_{model_admin.model._meta.model_name}_changelist',
+    )
+    response = render(request, 'admin/myteacher/created_login_credentials.html', {
+        'credentials': credentials,
+        'changelist_url': changelist_url,
+        'title': 'New login credentials',
+    })
+    response['Cache-Control'] = 'private, no-store, no-cache, must-revalidate, max-age=0'
+    response['Referrer-Policy'] = 'no-referrer'
+    response['X-Robots-Tag'] = 'noindex, nofollow'
+    return response
+
+
+class StaffAccountAdminForm(forms.ModelForm):
+    name = forms.CharField(max_length=100, label='কর্মচারীর নাম')
+    designation = forms.ChoiceField(
+        choices=STAFF_DESIGNATION_CHOICES,
+        label='পদবি',
+    )
+    image = forms.ImageField(label='ছবি', help_text='কর্মচারীর ছবি দিন।')
+    phone = forms.CharField(max_length=15, required=False, label='মোবাইল নম্বর')
+    email = forms.EmailField(required=False, label='ইমেইল')
+    permanent_address = forms.CharField(
+        required=False,
+        widget=forms.Textarea(attrs={'rows': 3}),
+        label='Permanent Address',
+    )
+    current_address = forms.CharField(
+        required=False,
+        widget=forms.Textarea(attrs={'rows': 3}),
+        label='Present Address',
+    )
+    blood_group = forms.ChoiceField(
+        choices=[('', '---------'), *BLOOD_GROUP_CHOICES],
+        required=False,
+        label='Blood Group',
+    )
+    date_of_birth = forms.DateField(
+        required=False,
+        widget=forms.DateInput(attrs={'type': 'date'}),
+        label='Date of Birth',
+    )
+    father_name_bangla = forms.CharField(
+        max_length=100,
+        required=False,
+        label="Father's Name (Bangla)",
+    )
+    father_name_english = forms.CharField(
+        max_length=100,
+        required=False,
+        label="Father's Name (English)",
+    )
+    mother_name_bangla = forms.CharField(
+        max_length=100,
+        required=False,
+        label="Mother's Name (Bangla)",
+    )
+    mother_name_english = forms.CharField(
+        max_length=100,
+        required=False,
+        label="Mother's Name (English)",
+    )
+    order = forms.IntegerField(min_value=0, required=False, initial=0, label='ক্রম')
+
+    class Meta:
+        model = StaffAccount
+        fields = ('user',)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        user_model = get_user_model()
+        self.fields['user'].label = 'আগে তৈরি করা Django User'
+        self.fields['user'].required = not bool(self.instance.pk)
+        self.fields['user'].help_text = (
+            'আগে Django Admin → Users থেকে user তৈরি করে এখানে নির্বাচন করুন। Save করলে '
+            'নাম থেকে username এবং নতুন temporary password তৈরি হবে; user-এর আগের password বদলে যাবে।'
+        )
+
+        if self.instance.pk:
+            staff = self.instance.staff
+            self.fields['user'].queryset = user_model.objects.filter(
+                pk=self.instance.user_id,
+            )
+            self.fields['user'].disabled = True
+            self.fields['image'].required = False
+            self.initial.update({
+                'name': staff.name,
+                'designation': staff.designation,
+                'image': staff.image,
+                'phone': staff.phone or '',
+                'email': staff.email or '',
+                'permanent_address': staff.permanent_address,
+                'current_address': staff.current_address,
+                'blood_group': staff.blood_group,
+                'date_of_birth': staff.date_of_birth,
+                'father_name_bangla': staff.father_name_bangla,
+                'father_name_english': staff.father_name_english,
+                'mother_name_bangla': staff.mother_name_bangla,
+                'mother_name_english': staff.mother_name_english,
+                'order': staff.order,
+            })
+        else:
+            self.fields['user'].queryset = user_model.objects.filter(
+                is_active=True,
+                is_staff=False,
+                is_superuser=False,
+            ).exclude(
+                teacher__isnull=False,
+            ).exclude(
+                school_staff_account__isnull=False,
+            ).order_by('username')
+
+
+@admin.register(StaffAccount)
+class StaffAccountAdmin(admin.ModelAdmin):
+    form = StaffAccountAdminForm
+    fields = (
+        'user',
+        'name',
+        'designation',
+        'image',
+        'phone',
+        'email',
+        'permanent_address',
+        'current_address',
+        'blood_group',
+        'date_of_birth',
+        'father_name_bangla',
+        'father_name_english',
+        'mother_name_bangla',
+        'mother_name_english',
+        'order',
+    )
+    list_display = ('staff', 'designation', 'username', 'is_active')
+    search_fields = ('staff__name', 'staff__phone', 'user__username')
+    list_filter = ('staff__designation',)
+
+    @admin.display(description='Username')
+    def username(self, obj):
+        return obj.user.get_username() if obj.user else 'লগইন নেই'
+
+    @admin.display(boolean=True, description='Active')
+    def is_active(self, obj):
+        return bool(obj.user and obj.user.is_active)
+
+    @admin.display(description='পদবি')
+    def designation(self, obj):
+        return obj.staff.get_designation_display()
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related('staff', 'user')
+
+    def save_model(self, request, obj, form, change):
+        with transaction.atomic():
+            if change:
+                staff = obj.staff
+                for field_name in (
+                    'name',
+                    'designation',
+                    'phone',
+                    'email',
+                    'permanent_address',
+                    'current_address',
+                    'blood_group',
+                    'date_of_birth',
+                    'father_name_bangla',
+                    'father_name_english',
+                    'mother_name_bangla',
+                    'mother_name_english',
+                    'order',
+                ):
+                    value = form.cleaned_data[field_name]
+                    if field_name in {'phone', 'email'}:
+                        value = value or None
+                    setattr(staff, field_name, value)
+                if form.cleaned_data.get('image'):
+                    staff.image = form.cleaned_data['image']
+                staff.teacher_type = 'STAFF'
+                staff.save()
+            else:
+                obj.staff = SchoolStaff.objects.create(
+                    teacher_type='STAFF',
+                    name=form.cleaned_data['name'],
+                    designation=form.cleaned_data['designation'],
+                    image=form.cleaned_data['image'],
+                    phone=form.cleaned_data['phone'] or None,
+                    email=form.cleaned_data['email'] or None,
+                    permanent_address=form.cleaned_data['permanent_address'],
+                    current_address=form.cleaned_data['current_address'],
+                    blood_group=form.cleaned_data['blood_group'],
+                    date_of_birth=form.cleaned_data['date_of_birth'],
+                    father_name_bangla=form.cleaned_data['father_name_bangla'],
+                    father_name_english=form.cleaned_data['father_name_english'],
+                    mother_name_bangla=form.cleaned_data['mother_name_bangla'],
+                    mother_name_english=form.cleaned_data['mother_name_english'],
+                    order=form.cleaned_data['order'] or 0,
+                )
+            if not change and obj.user:
+                username_field = obj.user.USERNAME_FIELD
+                setattr(
+                    obj.user,
+                    username_field,
+                    generate_profile_username(obj.staff.name, obj.user),
+                )
+                temporary_password = generate_temporary_password()
+                obj.user.set_password(temporary_password)
+                obj.user.save(update_fields=[username_field, 'password'])
+            super().save_model(request, obj, form, change)
+            if not change and obj.user:
+                request._created_login_credentials = {
+                    'name': obj.staff.name,
+                    'designation': obj.staff.get_designation_display(),
+                    'photo_url': obj.staff.image.url if obj.staff.image else '',
+                    'username': obj.user.get_username(),
+                    'password': temporary_password,
+                }
+
+    def response_add(self, request, obj, post_url_continue=None):
+        response = render_created_credentials(request, self)
+        if response is not None:
+            return response
+        return super().response_add(request, obj, post_url_continue)
 
 
 class RoutineSubjectSelect(forms.Select):
@@ -305,7 +577,7 @@ class TeacherClassAssignmentInline(admin.TabularInline):
 @admin.register(Teacher)
 class TeacherAdmin(admin.ModelAdmin):
     inlines = (TeacherClassAssignmentInline,)
-    list_display = ('teacher_name', 'teacher_id', 'designation', 'is_class_teacher', 'class_teacher_of', 'mobile')
+    list_display = ('teacher_name', 'teacher_username', 'teacher_id', 'designation', 'is_class_teacher', 'class_teacher_of', 'mobile')
     list_filter = ('designation', 'is_class_teacher', 'class_teacher_of')
     search_fields = ('teacher_name', 'teacher_id', 'designation')
     fieldsets = (
@@ -344,6 +616,46 @@ class TeacherAdmin(admin.ModelAdmin):
             ),
         }),
     )
+
+    @admin.display(description='Login username')
+    def teacher_username(self, obj):
+        return obj.user.get_username()
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        formfield = super().formfield_for_foreignkey(db_field, request, **kwargs)
+        if db_field.name == 'user' and formfield:
+            formfield.help_text = (
+                'আগে Django Admin → Users থেকে user তৈরি করে নির্বাচন করুন। Teacher profile '
+                'save করলে নাম থেকে username ও নতুন temporary password তৈরি হবে; আগের password বদলাবে।'
+            )
+        return formfield
+
+    def save_model(self, request, obj, form, change):
+        if not change:
+            username_field = obj.user.USERNAME_FIELD
+            setattr(
+                obj.user,
+                username_field,
+                generate_profile_username(obj.teacher_name, obj.user),
+            )
+            temporary_password = generate_temporary_password()
+            obj.user.set_password(temporary_password)
+            obj.user.save(update_fields=[username_field, 'password'])
+        super().save_model(request, obj, form, change)
+        if not change:
+            request._created_login_credentials = {
+                'name': obj.teacher_name,
+                'designation': obj.get_designation_display(),
+                'photo_url': obj.teacher_img.url if obj.teacher_img else '',
+                'username': obj.user.get_username(),
+                'password': temporary_password,
+            }
+
+    def response_add(self, request, obj, post_url_continue=None):
+        response = render_created_credentials(request, self)
+        if response is not None:
+            return response
+        return super().response_add(request, obj, post_url_continue)
 
 
 @admin.register(ClassTeacherAccess)

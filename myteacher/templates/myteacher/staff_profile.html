@@ -1,0 +1,145 @@
+{% extends 'myteacher/base.html' %}
+{% load static %}
+
+{% block title %}Staff Details · MyTeacher Portal{% endblock %}
+
+{% block extra_head %}
+<style>
+    .staff-profile-page { width: min(100% - 32px, 1040px); margin: 0 auto; padding: 32px 0; }
+    .staff-profile-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
+    .staff-profile-card {
+        overflow: hidden;
+        border: 1px solid var(--pt-line);
+        border-radius: 24px;
+        background: var(--pt-glass);
+        box-shadow: 0 18px 45px -30px rgba(8, 42, 31, .55);
+    }
+    .staff-profile-print-header { display: none; }
+    .staff-profile-identity {
+        display: flex;
+        align-items: center;
+        gap: 20px;
+        padding: 24px;
+        background: linear-gradient(135deg, #082a1f, #14715d);
+        color: #fff;
+    }
+    .staff-profile-photo,
+    .staff-profile-photo-fallback {
+        display: grid;
+        width: 104px;
+        height: 104px;
+        flex: none;
+        place-items: center;
+        border: 2px solid #e8c777;
+        border-radius: 50%;
+        object-fit: cover;
+    }
+    .staff-profile-photo-fallback { font-size: 2rem; }
+    .staff-profile-identity h1 { margin: 0; color: #fff; font-size: 1.6rem; font-weight: 800; }
+    .staff-profile-identity p { margin: 5px 0 0; color: rgba(255,255,255,.82); }
+    .staff-profile-details { padding: 24px; }
+    .staff-profile-details h2 { margin: 0 0 16px; font-size: 1.2rem; font-weight: 800; }
+    .staff-profile-table-wrap { overflow-x: auto; }
+    .staff-profile-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    .staff-profile-table th,
+    .staff-profile-table td {
+        padding: 11px 12px;
+        border: 1px solid var(--pt-line);
+        overflow-wrap: anywhere;
+        text-align: left;
+        vertical-align: top;
+    }
+    .staff-profile-table th { width: 34%; background: var(--pt-field); }
+    .staff-profile-table td { font-weight: 600; }
+    @media (max-width: 560px) {
+        .staff-profile-identity { align-items: flex-start; padding: 18px; }
+        .staff-profile-photo,
+        .staff-profile-photo-fallback { width: 76px; height: 76px; }
+        .staff-profile-details { padding: 18px; }
+    }
+    @media print {
+        @page { size: A4 portrait; margin: 10mm; }
+        body.pt-body { min-height: 0; color: #17231d; background: #fff !important; }
+        .pt-main { width: 100%; margin: 0 !important; padding: 0 !important; }
+        .staff-profile-page { width: auto; margin: 0; padding: 0; }
+        .staff-profile-actions, .pt-header, .portal-footer { display: none !important; }
+        .staff-profile-card { overflow: visible; border: 0; border-radius: 0; background: #fff; box-shadow: none; }
+        .staff-profile-print-header {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4mm;
+            margin-bottom: 7mm;
+            text-align: center;
+        }
+        .staff-profile-print-header img { width: 18mm; height: 18mm; object-fit: contain; }
+        .staff-profile-print-header h2 { margin: 0; font-size: 15pt; }
+        .staff-profile-print-header p { margin: 1mm 0 0; font-size: 8pt; }
+        .staff-profile-identity { padding: 4mm; border: .5pt solid #888; background: #fff !important; color: #111; }
+        .staff-profile-identity h1 { color: #111; font-size: 15pt; }
+        .staff-profile-identity p { color: #333; }
+        .staff-profile-photo,
+        .staff-profile-photo-fallback { width: 24mm; height: 24mm; }
+        .staff-profile-details { padding: 6mm 0; }
+        .staff-profile-details h2 { font-size: 11pt; }
+        .staff-profile-table { font-size: 9pt; }
+        .staff-profile-table th,
+        .staff-profile-table td { padding: 2.5mm; border: .5pt solid #777; }
+        .staff-profile-table th { background: #edf2ee !important; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<main class="staff-profile-page">
+    <div class="staff-profile-actions">
+        <a href="{% url 'myteacher:staff_dashboard' %}" class="rounded-xl border border-emerald-700 px-4 py-2 font-semibold text-emerald-800 dark:text-emerald-200">Back to Dashboard</a>
+        <button type="button" onclick="window.print()" class="rounded-xl bg-emerald-700 px-4 py-2 font-semibold text-white">
+            <i class="fas fa-file-pdf mr-2" aria-hidden="true"></i>Print / Save as PDF
+        </button>
+    </div>
+
+    <article class="staff-profile-card">
+        <header class="staff-profile-print-header">
+            <img src="{% static 'images/logo.png' %}" alt="School logo">
+            <div>
+                <h2>Khondokar Naser Uddin High School</h2>
+                <p>Hazi Foyez Uddin Cross Road, Boyra, GPO-9000, Khulna</p>
+            </div>
+        </header>
+
+        <section class="staff-profile-identity">
+            {% if staff.image.name %}
+                <img class="staff-profile-photo" src="{{ staff.image.url }}" alt="{{ staff.name }}">
+            {% else %}
+                <div class="staff-profile-photo-fallback" aria-hidden="true"><i class="fas fa-user"></i></div>
+            {% endif %}
+            <div>
+                <h1>{{ staff.name }}</h1>
+                <p>{{ staff.get_designation_display }}</p>
+                <p>Staff ID: {{ staff.pk }}</p>
+            </div>
+        </section>
+
+        <section class="staff-profile-details">
+            <h2>Personal Details</h2>
+            <div class="staff-profile-table-wrap">
+                <table class="staff-profile-table">
+                    <tbody>
+                        <tr><th>Mobile Number</th><td>{{ staff.phone|default:"-" }}</td></tr>
+                        <tr><th>Email</th><td>{{ staff.email|default:"-" }}</td></tr>
+                        <tr><th>Permanent Address</th><td>{{ staff.permanent_address|default:"-" }}</td></tr>
+                        <tr><th>Present Address</th><td>{{ staff.current_address|default:"-" }}</td></tr>
+                        <tr><th>Blood Group</th><td>{{ staff.blood_group|default:"-" }}</td></tr>
+                        <tr><th>Date of Birth</th><td>{{ staff.date_of_birth|date:"d M Y"|default:"-" }}</td></tr>
+                        <tr><th>Father's Name (Bangla)</th><td>{{ staff.father_name_bangla|default:"-" }}</td></tr>
+                        <tr><th>Father's Name (English)</th><td>{{ staff.father_name_english|default:"-" }}</td></tr>
+                        <tr><th>Mother's Name (Bangla)</th><td>{{ staff.mother_name_bangla|default:"-" }}</td></tr>
+                        <tr><th>Mother's Name (English)</th><td>{{ staff.mother_name_english|default:"-" }}</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </article>
+</main>
+{% endblock %}

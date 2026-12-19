@@ -1,0 +1,76 @@
+{% extends 'myteacher/base.html' %}
+
+{% block title %}Staff Dashboard{% endblock %}
+
+{% block content %}
+<section class="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
+    <div class="mb-6 rounded-3xl border border-emerald-900/10 bg-white/80 p-6 shadow-xl dark:bg-slate-900/70">
+        <p class="mb-2 text-sm font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">Staff Portal</p>
+        <h1 class="text-3xl font-bold">Welcome, {{ staff.name }}</h1>
+        <p class="mt-2 text-slate-600 dark:text-slate-300">{{ staff.get_designation_display }}</p>
+    </div>
+
+    <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+        <section class="rounded-3xl border border-emerald-900/10 bg-white/80 p-6 shadow-lg dark:bg-slate-900/70">
+            <h2 class="mb-5 text-xl font-bold">My Profile</h2>
+            <div class="mb-5 flex items-center gap-4">
+                {% if staff.image %}
+                    <img src="{{ staff.image.url }}" alt="{{ staff.name }}" class="h-20 w-20 rounded-2xl object-cover">
+                {% else %}
+                    <div class="flex h-20 w-20 items-center justify-center rounded-2xl bg-emerald-100 text-3xl text-emerald-700 dark:bg-emerald-900 dark:text-emerald-200" aria-hidden="true">
+                        <i class="fas fa-user"></i>
+                    </div>
+                {% endif %}
+                <div>
+                    <p class="font-semibold">{{ staff.name }}</p>
+                    <p class="text-sm text-slate-600 dark:text-slate-300">{{ staff.get_designation_display }}</p>
+                </div>
+            </div>
+            <dl class="space-y-3 text-sm">
+                <div>
+                    <dt class="font-semibold text-slate-500 dark:text-slate-400">Phone</dt>
+                    <dd>{{ staff.phone|default:"Not provided" }}</dd>
+                </div>
+                <div>
+                    <dt class="font-semibold text-slate-500 dark:text-slate-400">Email</dt>
+                    <dd>{{ staff.email|default:"Not provided" }}</dd>
+                </div>
+                <div>
+                    <dt class="font-semibold text-slate-500 dark:text-slate-400">Login username</dt>
+                    <dd>{{ account.user.get_username }}</dd>
+                </div>
+            </dl>
+            <a href="{% url 'myteacher:staff_profile' %}" class="mt-6 inline-flex rounded-xl bg-emerald-700 px-4 py-3 font-semibold text-white hover:bg-emerald-800">
+                <i class="fas fa-id-card mr-2" aria-hidden="true"></i>View / Print My Details
+            </a>
+            <a href="{% url 'sms_management:personal_history' %}" class="mt-3 inline-flex rounded-xl bg-sky-700 px-4 py-3 font-semibold text-white hover:bg-sky-800">
+                <i class="fas fa-comment-sms mr-2" aria-hidden="true"></i>My SMS History
+            </a>
+        </section>
+
+        <section class="rounded-3xl border border-emerald-900/10 bg-white/80 p-6 shadow-lg dark:bg-slate-900/70">
+            <h2 class="mb-5 text-xl font-bold">School Notices</h2>
+            {% if notices %}
+                <div class="space-y-4">
+                    {% for notice in notices %}
+                        <article class="rounded-2xl border border-emerald-900/10 p-4">
+                            <h3 class="font-semibold">{{ notice.title }}</h3>
+                            {% if notice.description %}
+                                <p class="mt-2 whitespace-pre-line text-sm text-slate-600 dark:text-slate-300">{{ notice.description }}</p>
+                            {% endif %}
+                            <p class="mt-3 text-xs text-slate-500">{{ notice.created_at|date:"d M Y" }}</p>
+                            {% if notice.file %}
+                                <a href="{{ notice.file.url }}" class="mt-3 inline-flex items-center gap-2 font-semibold text-emerald-700 hover:underline dark:text-emerald-300" target="_blank" rel="noopener">
+                                    <i class="fas fa-file-arrow-down" aria-hidden="true"></i>View notice
+                                </a>
+                            {% endif %}
+                        </article>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <p class="text-slate-600 dark:text-slate-300">There are no current notices.</p>
+            {% endif %}
+        </section>
+    </div>
+</section>
+{% endblock %}

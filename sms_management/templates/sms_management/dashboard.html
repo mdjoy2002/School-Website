@@ -1,19 +1,14 @@
-<!doctype html>
-<html lang="bn">
-<head>
-    {% load static %}
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>SMS Management | KNU High School</title>
-    <link rel="stylesheet" href="{% static 'css/global-fonts.css' %}">
-    <style>
-        :root {
-            color-scheme: light;
+{% extends 'myteacher/base.html' %}
+
+{% block title %}SMS Management | KNU High School{% endblock %}
+
+{% block extra_head %}
+<style>
+        .sms-management-page {
             --ink: #172a3a;
             --muted: #647587;
             --line: #e2eaf0;
             --paper: #fff;
-            --canvas: #f3f7fa;
             --green: #07875d;
             --green-dark: #056b49;
             --green-soft: #e7f6ef;
@@ -21,23 +16,15 @@
             --amber-soft: #fff6df;
             --red-soft: #fff0ee;
             --shadow: 0 16px 42px rgba(27, 55, 75, .08);
-        }
-        * { box-sizing: border-box; }
-        body {
-            margin: 0;
-            background: var(--canvas);
             color: var(--ink);
             font: 16px/1.6 "Times New Roman", "Kalpurush", serif;
         }
-        a { color: inherit; }
-        .page { width: min(1180px, calc(100% - 36px)); margin: 0 auto; padding: 28px 0 56px; }
-        .topbar { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 76px; margin-bottom: 22px; padding: 8px 0; }
-        .topbar-links { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px 18px; }
-        .brand { display: flex; align-items: center; gap: 14px; color: var(--muted); font-size: 1rem; font-weight: 650; }
-        .brand-mark { display: block; width: 58px; height: 58px; flex: 0 0 58px; object-fit: contain; border-radius: 15px; background: white; }
-        .back-link { color: var(--muted); font-size: .9rem; text-decoration: none; }
-        .back-link:hover { color: var(--green); }
-        .teacher-back-link { color: var(--green-dark); font-weight: 750; }
+        .sms-management-page * { box-sizing: border-box; }
+        .sms-management-page a { color: inherit; }
+        .sms-management-page .page { width: min(1180px, calc(100% - 36px)); margin: 0 auto; padding: 28px 0 56px; }
+        .sms-management-page .back-link { color: var(--muted); font-size: .9rem; text-decoration: none; }
+        .sms-management-page .back-link:hover { color: var(--green); }
+        .sms-management-page .teacher-back-link { display: inline-flex; margin-bottom: 18px; color: var(--green-dark); font-weight: 750; }
         .hero {
             position: relative; overflow: hidden; min-height: 230px; padding: clamp(34px, 6vw, 64px);
             border-radius: 26px; background: linear-gradient(120deg, #073d36, #087954 68%, #20a776);
@@ -51,7 +38,7 @@
         }
         .hero-inner { position: relative; z-index: 1; max-width: 700px; }
         .eyebrow { margin: 0 0 7px; color: #b7ead2; font-size: .78rem; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; }
-        h1 { margin: 0; font-size: clamp(1.75rem, 4vw, 2.7rem); letter-spacing: -.035em; line-height: 1.2; }
+        .sms-management-page h1 { margin: 0; font-size: clamp(1.75rem, 4vw, 2.7rem); letter-spacing: -.035em; line-height: 1.2; }
         .hero-copy { max-width: 620px; margin: 12px 0 0; color: #e1f4eb; }
         .hero-chip { display: inline-flex; gap: 8px; align-items: center; margin-top: 20px; padding: 7px 12px; border: 1px solid rgba(255,255,255,.24); border-radius: 999px; background: rgba(255,255,255,.09); font-size: .83rem; }
         .dot { width: 8px; height: 8px; border-radius: 50%; background: #75e3a8; }
@@ -67,7 +54,7 @@
         .card { min-width: 0; padding: clamp(18px, 3vw, 28px); border: 1px solid var(--line); border-radius: 21px; background: var(--paper); box-shadow: 0 7px 24px rgba(27,55,75,.045); }
         .card-heading { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 20px; }
         .heading-icon { display: grid; width: 42px; height: 42px; flex: 0 0 42px; place-items: center; border-radius: 13px; background: var(--green-soft); color: var(--green); font-size: 1.1rem; }
-        h2 { margin: 0; font-size: 1.17rem; letter-spacing: -.01em; }
+        .sms-management-page h2 { margin: 0; font-size: 1.17rem; letter-spacing: -.01em; }
         .subheading { margin: 2px 0 0; color: var(--muted); font-size: .86rem; }
         .field { margin: 0 0 17px; }
         .field[hidden] { display: none; }
@@ -86,6 +73,15 @@
         .recipient-checkbox-list label { display: flex !important; min-height: 46px; align-items: center; gap: 10px !important; margin: 0 !important; padding: 10px 12px; border: 1px solid var(--line); border-radius: 11px; background: #fff; cursor: pointer; transition: border-color .15s, background .15s, transform .15s; }
         .recipient-checkbox-list label:hover { transform: translateY(-1px); border-color: #9acfb7; background: #f7fcf9; }
         .recipient-checkbox-list input[type=checkbox] { width: 18px; height: 18px; flex: 0 0 18px; margin: 0; accent-color: var(--green); }
+        .field ul.class-choice-list { display: grid; gap: 9px; margin: 8px 0 0; padding: 0; background: transparent; }
+        .field ul.class-choice-list > li { display: block; min-width: 0; margin: 0; }
+        .class-choice-list > li > label { display: flex; min-height: 48px; align-items: center; gap: 10px; margin: 0; padding: 10px 13px; border: 1px solid var(--line); border-radius: 12px; background: #fff; cursor: pointer; }
+        .class-choice-list > li.class-selected > label { border-color: var(--green); background: #f0faf5; }
+        .class-choice-list > li > label input { width: 18px; height: 18px; accent-color: var(--green); }
+        .class-student-list { margin: 8px 0 0 !important; padding: 13px !important; border: 1px solid #dcebe3; border-radius: 14px; background: #f8fcf9 !important; }
+        .class-student-list[hidden] { display: none; }
+        .class-student-list-heading { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 9px; font-size: .85rem; font-weight: 750; }
+        .class-student-list-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 9px; }
         .student-picker { margin: 0 0 17px; }
         .student-picker[hidden] { display: none; }
         .student-picker-heading { display: flex; justify-content: space-between; gap: 12px; align-items: center; margin-bottom: 9px; }
@@ -149,21 +145,12 @@
         .recipient span:last-child { color: var(--ink); font-weight: 650; text-align: right; }
         .empty { padding: 24px 12px; border: 1px dashed #cbd8e1; border-radius: 14px; color: var(--muted); text-align: center; }
         .empty-icon { display: block; margin-bottom: 5px; color: #91a6b5; font-size: 1.7rem; }
-        .school-footer { margin-top: 30px; padding: clamp(30px, 5vw, 52px); border-radius: 22px; background: linear-gradient(130deg, #172a3a, #24485a); color: #e7eef3; animation: rise-in .55s .12s ease-out both; }
-        .footer-school { margin: 0 0 8px; color: white; font-size: clamp(1.25rem, 2.7vw, 1.7rem); font-weight: 800; }
-        .footer-copy { margin: 0; color: #bfccd5; font-size: 1rem; }
-        .footer-contact { display: flex; flex-wrap: wrap; gap: 10px 24px; margin-top: 18px; color: #d7e2e8; font-size: .96rem; }
         @keyframes rise-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
         @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; } }
         @media (max-width: 850px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .layout { grid-template-columns: 1fr; } }
         @media (max-width: 520px) {
-            .page { width: min(100% - 22px, 1180px); padding-top: 12px; }
-            .topbar { margin-bottom: 13px; }
+            .sms-management-page .page { width: min(100% - 22px, 1180px); padding-top: 12px; }
             .hero { min-height: 200px; padding: 27px 20px; border-radius: 19px; }
-            .brand { font-size: .85rem; }
-            .brand-mark { width: 48px; height: 48px; flex-basis: 48px; }
-            .topbar { align-items: flex-start; }
-            .topbar-links { max-width: 48%; flex-direction: column; align-items: flex-end; gap: 5px; text-align: right; }
             .stats { gap: 9px; margin: 12px 0 15px; }
             .stat { min-height: 85px; gap: 9px; padding: 12px 10px; }
             .stat-icon { width: 36px; height: 36px; flex-basis: 36px; border-radius: 11px; }
@@ -172,19 +159,15 @@
             .card { border-radius: 17px; }
             .campaign summary { padding: 12px; }
         }
-    </style>
-</head>
-<body>
-<main class="page">
-    <nav class="topbar" aria-label="প্রধান নেভিগেশন">
-        <div class="brand"><img class="brand-mark" src="{% static 'images/logo.png' %}" alt="বিদ্যালয়ের লোগো"><span>খন্দকার নাসের উদ্দিন মাধ্যমিক বিদ্যালয়<br>School SMS Center</span></div>
-        <div class="topbar-links">
-            {% if user.teacher %}
-                <a class="back-link teacher-back-link" href="{% url 'myteacher:dashboard' %}">← নিজের Teacher Dashboard-এ ফিরুন</a>
-            {% endif %}
-        </div>
-    </nav>
+</style>
+{% endblock %}
 
+{% block content %}
+<div class="sms-management-page">
+<div class="page">
+    {% if user.teacher %}
+        <a class="back-link teacher-back-link" href="{% url 'myteacher:dashboard' %}">← নিজের Teacher Dashboard-এ ফিরুন</a>
+    {% endif %}
     <header class="hero">
         <div class="hero-inner">
             <p class="eyebrow">খন্দকার নাসের উদ্দিন মাধ্যমিক বিদ্যালয়</p>
@@ -206,28 +189,14 @@
             <div class="notice {% if message.tags == 'success' %}success{% else %}error{% endif %}" role="status">{{ message }}</div>
         {% endfor %}
     {% endif %}
-    {% if not sms_net_configured %}
-        <div class="notice" role="status"><strong>SMS.NET.BD সেটআপ বাকি</strong><p>SMS.NET.BD campaign পাঠাতে <code>SMS_GATEWAY_API_KEY</code> server-এর environment-এ সেট করুন।</p></div>
+    {% if not bulksmsbd_configured %}
+        <div class="notice" role="status"><strong>BulkSMSBD সেটআপ বাকি</strong><p>BulkSMSBD campaign পাঠাতে server environment-এ <code>BULKSMSBD_API_KEY</code> এবং <code>BULKSMSBD_SENDER_ID</code> সেট করুন।</p></div>
     {% endif %}
     {% if not httpsms_configured %}
         <div class="notice" role="status"><strong>httpSMS সেটআপ বাকি</strong><p>Android SIM gateway ব্যবহার করতে <code>HTTPSMS_API_KEY</code> ও <code>HTTPSMS_PHONE_NUMBER</code> server-এর environment-এ সেট করুন।</p></div>
     {% endif %}
-    {% if balance %}
-        <div class="notice success" role="status"><strong>সর্বশেষ SMS.NET.BD ব্যালেন্স</strong><p>{{ balance.amount }} · পরীক্ষা হয়েছে {{ balance.checked_at }}</p></div>
-    {% endif %}
-    <div class="notice" role="note" id="smsnet-balance">
-        <strong>SMS.NET.BD অ্যাকাউন্ট ব্যালেন্স</strong>
-        <p>ব্যালেন্স দেখতে নিচে চাপুন। API key server-এ থাকবে এবং URL-এ পাঠানো হবে না।</p>
-        <form method="post" action="{% url 'sms_management:check_balance' %}">
-            {% csrf_token %}
-            <button class="small-action" type="submit">ব্যালেন্স পরীক্ষা করুন</button>
-        </form>
-    </div>
     {% if not test_delivered %}
-        <div class="notice" role="status"><strong>Bulk SMS পাঠানোর আগে পরীক্ষা করুন</strong><p>প্রথমে administrator-এর নিজের নিবন্ধিত নম্বরে পরীক্ষামূলক SMS পাঠান এবং provider report-এ Sent status নিশ্চিত করুন।</p></div>
-    {% endif %}
-    {% if not content_id_configured %}
-        <div class="notice" role="note" id="smsnet-content-id"><strong>Bulk campaign-এর জন্য Content ID</strong><p>SMS.NET.BD-তে একাধিক প্রাপককে পাঠাতে approved <code>SMS_GATEWAY_CONTENT_ID</code> server-এর environment-এ কনফিগার করুন।</p></div>
+        <div class="notice" role="status"><strong>Bulk SMS পাঠানোর আগে পরীক্ষা করুন</strong><p>প্রথমে নিজের নম্বরে পরীক্ষামূলক SMS পাঠিয়ে provider-এর সফল submission নিশ্চিত করুন।</p></div>
     {% endif %}
     <div class="notice" role="note"><strong>SMS status</strong><p>Provider request গ্রহণ করলেই SMS delivered হয় না। Submitted status আলাদা; সর্বশেষ তথ্যের জন্য প্রতিটি recipient-এর report পরীক্ষা করুন।</p></div>
 
@@ -247,6 +216,13 @@
                         {{ field.label_tag }}
                         {{ field }}
                         {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
+                        {% if field.name == 'classes' %}
+                            <small>ক্লাস টিক দিলে ওই ক্লাসের সবাই নির্বাচিত হবে। SMS পাঠানোর আগে চাইলে শিক্ষার্থীদের টিক তুলে বাদ দিতে পারবেন।</small>
+                            <div class="helper" id="class-student-count" aria-live="polite">কোনো ক্লাস নির্বাচিত নয়।</div>
+                            <ul class="errorlist">
+                                {% for error in form.selected_students.errors %}<li>{{ error }}</li>{% endfor %}
+                            </ul>
+                        {% endif %}
                         {% if field.name == 'selected_teachers' %}
                             <div class="student-picker-actions">
                                 <button class="small-action" type="button" id="select-all-teachers">সব শিক্ষক বাছাই</button>
@@ -260,7 +236,7 @@
                             </div>
                         {% endif %}
                         {% if field.name == 'message' %}
-                            <small><span id="message-count">0</span> characters · Preview নিচে</small>
+                            <small><span id="message-count">0</span> characters · personalized SMS-এর পূর্ণ length ও segment estimate পরের ধাপে দেখুন। কোনো লেখা কাটা হবে না।</small>
                             <div class="campaign-content" id="message-preview" aria-live="polite"></div>
                         {% endif %}
                     </div>
@@ -280,6 +256,7 @@
                         <div class="student-grid" id="student-grid"
                              data-students-url="{% url 'sms_management:students_for_class' %}"
                              data-selected-students="{{ selected_student_ids|join:',' }}"
+                             data-selection-submitted="{{ student_selection_submitted|yesno:'true,false' }}"
                              aria-live="polite">
                             <div class="student-empty">শিক্ষার্থীদের তালিকা দেখতে একটি শ্রেণি নির্বাচন করুন।</div>
                         </div>
@@ -300,7 +277,7 @@
             <ol class="guide-list">
                 <li>প্রথমে পরীক্ষামূলক SMS-এর জন্য একটি নম্বর লিখুন।</li>
                 <li>প্রাপক ও বার্তার preview ভালোভাবে মিলিয়ে নিন।</li>
-                <li>Bulk SMS-এর আগে নির্বাচিত gateway দিয়ে test SMS-এর status যাচাই করুন।</li>
+                <li>Bulk SMS-এর আগে নির্বাচিত gateway দিয়ে test SMS সফলভাবে submit হয়েছে কি না যাচাই করুন।</li>
                 <li>Guardian, Teacher ও Office Staff-এর নাম/সন্তানের নাম তাদের নিজস্ব template অনুযায়ী স্বয়ংক্রিয়ভাবে বসবে।</li>
             </ol>
             <p class="helper">বাংলা ও ইংরেজি দুই ভাষাতেই বার্তা লেখা যায়। একই নম্বর এক ক্যাম্পেইনে একবারই যাবে।</p>
@@ -377,16 +354,7 @@
             <div class="empty"><span class="empty-icon" aria-hidden="true">✉</span>এখনো কোনো SMS ক্যাম্পেইন নেই। প্রথম SMS তৈরি করতে উপরের ফর্ম ব্যবহার করুন।</div>
         {% endif %}
     </section>
-</main>
-<footer class="school-footer page">
-    <p class="footer-school">খন্দকার নাসের উদ্দিন মাধ্যমিক বিদ্যালয়</p>
-    <p class="footer-copy">বিদ্যালয়ের SMS যোগাযোগ কেন্দ্র · প্রাপকের category অনুযায়ী ব্যক্তিগত বার্তা তৈরি হবে।</p>
-    <div class="footer-contact">
-        <span>📍 বয়রা, খুলনা</span>
-        <span>☎ <a href="tel:+8801306117407">+৮৮০ ১৩০৬ ১১৭৪০৭</a></span>
-        <span>✉ knuhighschool1994@gmail.com</span>
-    </div>
-</footer>
+</div>
 <script>
     const audienceField = document.getElementById('id_audience');
     const messageField = document.getElementById('id_message');
@@ -407,49 +375,73 @@
         test_name: ['test'],
         test_number: ['test'],
     };
+    let currentAudience = audienceField.value;
     function updateAudienceFields() {
         Object.entries(audienceFields).forEach(([field, audiences]) => {
             document.getElementById(`field-${field}`).hidden = !audiences.includes(audienceField.value);
         });
     }
-    audienceField.addEventListener('change', updateAudienceFields);
-    updateAudienceFields();
-    const gatewayField = document.getElementById('id_gateway');
-    const balanceNotice = document.getElementById('smsnet-balance');
-    const contentIdNotice = document.getElementById('smsnet-content-id');
-    function updateGatewayNotices() {
-        const usesSmsNet = gatewayField.value === 'sms_net_bd';
-        balanceNotice.hidden = !usesSmsNet;
-        if (contentIdNotice) contentIdNotice.hidden = !usesSmsNet;
-    }
-    gatewayField.addEventListener('change', updateGatewayNotices);
-    updateGatewayNotices();
 
+    function scrollToAudienceOptions() {
+        const matchingField = Object.entries(audienceFields).find(([, audiences]) =>
+            audiences.includes(audienceField.value)
+        );
+        if (!matchingField) return;
+
+        const field = document.getElementById(`field-${matchingField[0]}`);
+        if (!field || field.hidden) return;
+        const rect = field.getBoundingClientRect();
+        if (rect.top < 0 || rect.bottom > window.innerHeight) {
+            field.scrollIntoView({behavior: 'smooth', block: 'center'});
+        }
+    }
+
+    updateAudienceFields();
+    scrollToAudienceOptions();
     const selectedClass = document.getElementById('id_selected_class');
     const studentPicker = document.getElementById('student-picker');
     const studentGrid = document.getElementById('student-grid');
     const studentCount = document.getElementById('student-count');
+    const classesList = document.getElementById('id_classes');
+    const classInputs = Array.from(classesList.querySelectorAll('input[type="checkbox"]'));
+    const classStudentCount = document.getElementById('class-student-count');
+    const selectionWasSubmitted = studentGrid.dataset.selectionSubmitted === 'true';
     const selectedStudentIds = new Set(
         studentGrid.dataset.selectedStudents.split(',').filter(Boolean)
     );
 
     function updateSelectedStudentCount() {
-        const checkedCount = studentGrid.querySelectorAll('input[name="selected_students"]:checked').length;
-        studentCount.textContent = `${checkedCount} জন নির্বাচিত`;
+        const checkedCount = document.querySelectorAll(
+            'input[name="selected_students"]:checked'
+        ).length;
+        const countLabel = `${checkedCount} জন শিক্ষার্থী নির্বাচিত`;
+        studentCount.textContent = countLabel;
+        classStudentCount.textContent = checkedCount
+            ? countLabel
+            : 'কোনো শিক্ষার্থী নির্বাচিত নেই।';
+        document.querySelectorAll('.class-student-list').forEach(group => {
+            const count = group.querySelectorAll(
+                'input[name="selected_students"]:checked'
+            ).length;
+            group.querySelector('.student-count').textContent = `${count} জন নির্বাচিত`;
+        });
     }
 
-    function renderStudentCard(student) {
+    function renderStudentCard(student, selectByDefault = false) {
+        const studentId = String(student.id);
+        if (selectByDefault) selectedStudentIds.add(studentId);
+
         const label = document.createElement('label');
         label.className = 'student-card';
         const checkbox = document.createElement('input');
         checkbox.type = 'checkbox';
         checkbox.name = 'selected_students';
-        checkbox.value = student.id;
-        checkbox.checked = selectedStudentIds.has(String(student.id));
+        checkbox.value = studentId;
+        checkbox.checked = selectedStudentIds.has(studentId);
         label.classList.toggle('selected', checkbox.checked);
         checkbox.addEventListener('change', () => {
-            if (checkbox.checked) selectedStudentIds.add(String(student.id));
-            else selectedStudentIds.delete(String(student.id));
+            if (checkbox.checked) selectedStudentIds.add(studentId);
+            else selectedStudentIds.delete(studentId);
             label.classList.toggle('selected', checkbox.checked);
             updateSelectedStudentCount();
         });
@@ -472,7 +464,11 @@
         name.textContent = student.name;
         const meta = document.createElement('span');
         meta.className = 'student-meta';
-        meta.textContent = `রোল ${student.roll}${student.guardian ? ` · অভিভাবক: ${student.guardian}` : ''}`;
+        meta.textContent = [
+            `রোল ${student.roll}`,
+            `নম্বর ${student.phone || 'নম্বর নেই'}`,
+            student.guardian ? `অভিভাবক: ${student.guardian}` : '',
+        ].filter(Boolean).join(' · ');
         info.append(name, meta);
         label.append(checkbox, photo, info);
         return label;
@@ -484,6 +480,98 @@
         initial.setAttribute('aria-hidden', 'true');
         initial.textContent = (name || '?').trim().charAt(0) || '?';
         return initial;
+    }
+
+    function clearClassStudentGroup(classInput) {
+        const listItem = classInput.closest('li');
+        const group = listItem.querySelector('.class-student-list');
+        if (group) {
+            group.querySelectorAll('input[name="selected_students"]').forEach(input => {
+                selectedStudentIds.delete(input.value);
+            });
+            group.remove();
+        }
+        listItem.classList.remove('class-selected');
+        updateSelectedStudentCount();
+    }
+
+    async function loadClassStudents(classInput, selectByDefault) {
+        const listItem = classInput.closest('li');
+        listItem.classList.add('class-selected');
+
+        const group = document.createElement('div');
+        group.className = 'class-student-list';
+        const heading = document.createElement('div');
+        heading.className = 'class-student-list-heading';
+        const title = document.createElement('span');
+        title.textContent = `Class ${classInput.value} — শিক্ষার্থী`;
+        const count = document.createElement('span');
+        count.className = 'student-count';
+        count.textContent = '0 জন নির্বাচিত';
+        heading.append(title, count);
+
+        const actions = document.createElement('div');
+        actions.className = 'class-student-list-actions';
+        const selectAll = document.createElement('button');
+        selectAll.className = 'small-action';
+        selectAll.type = 'button';
+        selectAll.textContent = 'সবাইকে বাছাই';
+        const clearAll = document.createElement('button');
+        clearAll.className = 'small-action';
+        clearAll.type = 'button';
+        clearAll.textContent = 'সব বাছাই বাতিল';
+        const grid = document.createElement('div');
+        grid.className = 'student-grid';
+        const loading = document.createElement('div');
+        loading.className = 'student-empty';
+        loading.textContent = 'শিক্ষার্থীদের তালিকা আনা হচ্ছে…';
+        grid.append(loading);
+        group.append(heading, actions, grid);
+        actions.append(selectAll, clearAll);
+        listItem.append(group);
+        group.scrollIntoView({behavior: 'smooth', block: 'nearest'});
+
+        function setGroupSelection(checked) {
+            grid.querySelectorAll('input[name="selected_students"]').forEach(input => {
+                input.checked = checked;
+                if (checked) selectedStudentIds.add(input.value);
+                else selectedStudentIds.delete(input.value);
+                input.closest('.student-card').classList.toggle('selected', checked);
+            });
+            updateSelectedStudentCount();
+        }
+
+        selectAll.addEventListener('click', () => setGroupSelection(true));
+        clearAll.addEventListener('click', () => setGroupSelection(false));
+
+        try {
+            const url = new URL(studentGrid.dataset.studentsUrl, window.location.origin);
+            url.searchParams.set('class_level', classInput.value);
+            const response = await fetch(url, {headers: {'Accept': 'application/json'}});
+            if (!response.ok) throw new Error('Student list request failed.');
+            const data = await response.json();
+            if (!classInput.checked || audienceField.value !== 'class_guardians') return;
+
+            grid.replaceChildren();
+            if (!data.students.length) {
+                const empty = document.createElement('div');
+                empty.className = 'student-empty';
+                empty.textContent = 'এই শ্রেণিতে কোনো শিক্ষার্থী পাওয়া যায়নি।';
+                grid.append(empty);
+            } else {
+                data.students.forEach(student => {
+                    grid.append(renderStudentCard(student, selectByDefault));
+                });
+            }
+            updateSelectedStudentCount();
+        } catch (error) {
+            if (!classInput.checked || audienceField.value !== 'class_guardians') return;
+            grid.replaceChildren();
+            const failed = document.createElement('div');
+            failed.className = 'student-empty';
+            failed.textContent = 'তালিকা আনা যায়নি। আবার চেষ্টা করুন।';
+            grid.append(failed);
+        }
     }
 
     async function loadStudentsForClass() {
@@ -507,12 +595,17 @@
         loading.className = 'student-empty';
         loading.textContent = 'শিক্ষার্থীদের তালিকা আনা হচ্ছে…';
         studentGrid.append(loading);
+        studentGrid.scrollIntoView({behavior: 'smooth', block: 'nearest'});
         try {
             const url = new URL(studentGrid.dataset.studentsUrl, window.location.origin);
             url.searchParams.set('class_level', classLevel);
             const response = await fetch(url, {headers: {'Accept': 'application/json'}});
             if (!response.ok) throw new Error('Student list request failed.');
             const data = await response.json();
+            if (
+                audienceField.value !== 'selected_guardians'
+                || selectedClass.value !== classLevel
+            ) return;
             studentGrid.replaceChildren();
             if (!data.students.length) {
                 const empty = document.createElement('div');
@@ -524,6 +617,10 @@
             }
             updateSelectedStudentCount();
         } catch (error) {
+            if (
+                audienceField.value !== 'selected_guardians'
+                || selectedClass.value !== classLevel
+            ) return;
             studentGrid.replaceChildren();
             const failed = document.createElement('div');
             failed.className = 'student-empty';
@@ -532,8 +629,39 @@
         }
     }
 
+    classesList.classList.add('class-choice-list');
+    classInputs.forEach(classInput => {
+        classInput.addEventListener('change', () => {
+            if (classInput.checked) loadClassStudents(classInput, true);
+            else clearClassStudentGroup(classInput);
+        });
+        if (classInput.checked) {
+            classInput.closest('li').classList.add('class-selected');
+            loadClassStudents(classInput, !selectionWasSubmitted);
+        }
+    });
+
     selectedClass.addEventListener('change', loadStudentsForClass);
-    audienceField.addEventListener('change', loadStudentsForClass);
+    audienceField.addEventListener('change', () => {
+        if (audienceField.value !== currentAudience) {
+            selectedStudentIds.clear();
+            classInputs.forEach(classInput => {
+                classInput.checked = false;
+                clearClassStudentGroup(classInput);
+            });
+            selectedClass.value = '';
+            studentGrid.replaceChildren();
+            const empty = document.createElement('div');
+            empty.className = 'student-empty';
+            empty.textContent = 'শিক্ষার্থীদের তালিকা দেখতে একটি শ্রেণি নির্বাচন করুন।';
+            studentGrid.append(empty);
+            currentAudience = audienceField.value;
+        }
+        updateAudienceFields();
+        updateSelectedStudentCount();
+        scrollToAudienceOptions();
+        loadStudentsForClass();
+    });
     document.getElementById('select-all-students').addEventListener('click', () => {
         studentGrid.querySelectorAll('input[name="selected_students"]').forEach(input => {
             input.checked = true;
@@ -566,5 +694,5 @@
     });
     loadStudentsForClass();
 </script>
-</body>
-</html>
+</div>
+{% endblock %}

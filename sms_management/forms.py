@@ -20,9 +20,9 @@ CLASS_SMS_CHOICES = [
 
 class SMSComposeForm(forms.Form):
     gateway = forms.ChoiceField(
-        choices=SMSCampaign.GATEWAY_CHOICES,
+        choices=SMSCampaign.ACTIVE_GATEWAY_CHOICES,
         label='SMS Gateway',
-        initial='sms_net_bd',
+        initial='bulksmsbd',
     )
     audience = forms.ChoiceField(
         choices=SMSCampaign.AUDIENCE_CHOICES,
@@ -100,7 +100,9 @@ class SMSComposeForm(forms.Form):
         self.fields['selected_teachers'].label_from_instance = (
             lambda teacher: f'{teacher.teacher_name} — {teacher.mobile}'
         )
-        self.fields['selected_office_staff'].queryset = Staff.objects.order_by('order', 'name')
+        self.fields['selected_office_staff'].queryset = Staff.objects.filter(
+            teacher_type='STAFF',
+        ).order_by('order', 'name')
         self.fields['selected_office_staff'].label_from_instance = (
             lambda staff: f'{staff.name} — {staff.phone or "নম্বর নেই"}'
         )
@@ -109,8 +111,21 @@ class SMSComposeForm(forms.Form):
         cleaned_data = super().clean()
         gateway = cleaned_data.get('gateway')
         audience = cleaned_data.get('audience')
-        if audience == 'class_guardians' and not cleaned_data.get('classes'):
-            self.add_error('classes', 'অন্তত একটি শ্রেণি নির্বাচন করুন।')
+        if audience == 'class_guardians':
+            classes = cleaned_data.get('classes', [])
+            selected_students = cleaned_data.get('selected_students')
+            if not classes:
+                self.add_error('classes', 'অন্তত একটি শ্রেণি নির্বাচন করুন।')
+            if not selected_students:
+                self.add_error(
+                    'selected_students',
+                    'নির্বাচিত শ্রেণির তালিকা থেকে অন্তত একজন শিক্ষার্থী বাছাই করুন।',
+                )
+            elif any(student.current_class not in classes for student in selected_students):
+                self.add_error(
+                    'selected_students',
+                    'শুধু নির্বাচিত শ্রেণির শিক্ষার্থীদেরই বাছাই করা যাবে।',
+                )
         elif audience == 'selected_guardians':
             selected_class = cleaned_data.get('selected_class')
             selected_students = cleaned_data.get('selected_students')
@@ -142,6 +157,11 @@ class SMSComposeForm(forms.Form):
             self.add_error(
                 'scheduled_at',
                 'httpSMS sends immediately and does not support scheduled messages.',
+            )
+        elif gateway == 'bulksmsbd' and cleaned_data.get('scheduled_at'):
+            self.add_error(
+                'scheduled_at',
+                'BulkSMSBD scheduled sending is not configured. Send this campaign immediately.',
             )
         scheduled_at = cleaned_data.get('scheduled_at')
         if scheduled_at and scheduled_at <= timezone.now():

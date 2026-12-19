@@ -6,7 +6,55 @@
 {% block extra_head %}
 <style>
     .teacher-directory-page { max-width: 1500px; margin: 0 auto; padding: 24px; }
-    .teacher-directory-actions { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+    .teacher-directory-controls {
+        display: grid;
+        gap: 14px;
+        margin-bottom: 18px;
+        padding: 18px 20px;
+        border: 1px solid var(--pt-line);
+        border-radius: 20px;
+        background: var(--pt-glass);
+        box-shadow: 0 12px 30px rgba(20, 45, 34, .1);
+    }
+    .teacher-directory-controls-heading { display: flex; align-items: center; gap: 12px; }
+    .teacher-directory-controls-icon {
+        display: grid;
+        width: 42px;
+        height: 42px;
+        flex: 0 0 42px;
+        place-items: center;
+        border: 1px solid var(--pt-line);
+        border-radius: 13px;
+        background: var(--pt-tint);
+        color: var(--pt-accent);
+    }
+    .teacher-directory-controls-title { margin: 0; color: var(--pt-ink); font-size: 1.05rem; font-weight: 750; }
+    .teacher-directory-controls-copy { margin: 3px 0 0; color: var(--pt-muted); font-size: .85rem; }
+    .teacher-directory-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
+    .teacher-directory-action {
+        display: inline-flex;
+        min-height: 42px;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        padding: 9px 14px;
+        border: 1px solid var(--pt-line);
+        border-radius: 12px;
+        background: var(--pt-field);
+        color: var(--pt-ink);
+        font-family: inherit;
+        font-size: .86rem;
+        font-weight: 700;
+        line-height: 1.2;
+        text-decoration: none;
+        cursor: pointer;
+        transition: transform .18s, background .18s, border-color .18s;
+    }
+    .teacher-directory-action:hover { transform: translateY(-1px); border-color: var(--pt-accent); color: var(--pt-ink); }
+    .teacher-directory-action--scope.is-active,
+    .teacher-directory-action--print { border-color: var(--pt-accent); background: var(--pt-accent); color: #fff; }
+    .teacher-directory-action--scope.is-active:hover,
+    .teacher-directory-action--print:hover { filter: brightness(.92); color: #fff; }
     .teacher-directory-report {
         position: relative;
         overflow: hidden;
@@ -30,8 +78,10 @@
     .teacher-directory-letterhead h1 { margin: 0; font-size: 1.4rem; font-weight: 800; }
     .teacher-directory-letterhead p { margin: 4px 0 0; font-size: .88rem; }
     .teacher-directory-title { margin: 0 0 14px; text-align: center; font-size: 1.15rem; font-weight: 700; }
+    .teacher-directory-section-title { margin: 18px 0 8px; text-align: center; font-size: 1rem; font-weight: 700; }
     .teacher-directory-table-wrap { overflow-x: auto; }
     .teacher-directory-table { width: 100%; min-width: 1400px; table-layout: fixed; font-size: .78rem; }
+    .teacher-directory-staff-table { min-width: 1250px; }
     .teacher-directory-table th,
     .teacher-directory-table td { padding: 6px; border: 1px solid #9eaaa2; overflow-wrap: anywhere; vertical-align: top; }
     .teacher-directory-table th { background: #eaf2ed; color: #17231d; text-align: center; }
@@ -44,7 +94,7 @@
         body.pt-body { min-height: 0; color: #17231d; background: #fff !important; }
         .pt-main { width: 100%; margin: 0 !important; padding: 0 !important; }
         .teacher-directory-page { width: 100%; max-width: none; margin: 0; padding: 0; }
-        .teacher-directory-actions,
+        .teacher-directory-controls,
         .pt-header,
         .portal-footer { display: none !important; }
         .teacher-directory-report {
@@ -63,6 +113,7 @@
         .teacher-directory-letterhead h1 { font-size: 13pt; }
         .teacher-directory-letterhead p { margin-top: .5mm; font-size: 7pt; }
         .teacher-directory-title { margin-bottom: 2mm; font-size: 9pt; }
+        .teacher-directory-section-title { margin: 3mm 0 1.5mm; font-size: 8pt; }
         .teacher-directory-table-wrap { overflow: visible; }
         .teacher-directory-table {
             width: 100%;
@@ -95,6 +146,16 @@
         .teacher-directory-table th:nth-child(9) { width: 7%; }
         .teacher-directory-table th:nth-child(10) { width: 11%; }
         .teacher-directory-table th:nth-child(11) { width: 12%; }
+        .teacher-directory-staff-table th:nth-child(1) { width: 4%; }
+        .teacher-directory-staff-table th:nth-child(2) { width: 10%; }
+        .teacher-directory-staff-table th:nth-child(3) { width: 9%; }
+        .teacher-directory-staff-table th:nth-child(4) { width: 9%; }
+        .teacher-directory-staff-table th:nth-child(5),
+        .teacher-directory-staff-table th:nth-child(6) { width: 12%; }
+        .teacher-directory-staff-table th:nth-child(7) { width: 5%; }
+        .teacher-directory-staff-table th:nth-child(8) { width: 6%; }
+        .teacher-directory-staff-table th:nth-child(9),
+        .teacher-directory-staff-table th:nth-child(10) { width: 16%; }
         .teacher-directory-photo { width: 8mm; height: 10mm; }
         .teacher-directory-watermark {
             position: fixed;
@@ -129,10 +190,32 @@
 
 {% block content %}
 <div class="teacher-directory-page">
-    <div class="teacher-directory-actions">
-        <a href="{% url 'myteacher:dashboard' %}" class="btn btn-outline-secondary">Back to Dashboard</a>
-        <button type="button" class="btn btn-success" onclick="window.print()">Print / Download A4 PDF</button>
-    </div>
+    <section class="teacher-directory-controls" aria-labelledby="teacher-directory-controls-title">
+        <div class="teacher-directory-controls-heading">
+            <span class="teacher-directory-controls-icon" aria-hidden="true"><i class="fas fa-sliders"></i></span>
+            <div>
+                <h2 class="teacher-directory-controls-title" id="teacher-directory-controls-title">Directory Actions</h2>
+                <p class="teacher-directory-controls-copy">Choose which details to view, then print or save the current list as a PDF.</p>
+            </div>
+        </div>
+        <div class="teacher-directory-actions">
+            <a href="{% url 'myteacher:dashboard' %}" class="teacher-directory-action">
+                <i class="fas fa-arrow-left" aria-hidden="true"></i>Back to Dashboard
+            </a>
+            <a href="?scope=all" class="teacher-directory-action teacher-directory-action--scope{% if directory_scope == 'all' %} is-active{% endif %}" {% if directory_scope == 'all' %}aria-current="page"{% endif %}>
+                <i class="fas fa-users" aria-hidden="true"></i>Combined Details
+            </a>
+            <a href="?scope=teachers" class="teacher-directory-action teacher-directory-action--scope{% if directory_scope == 'teachers' %} is-active{% endif %}" {% if directory_scope == 'teachers' %}aria-current="page"{% endif %}>
+                <i class="fas fa-chalkboard-teacher" aria-hidden="true"></i>Teachers Only
+            </a>
+            <a href="?scope=staff" class="teacher-directory-action teacher-directory-action--scope{% if directory_scope == 'staff' %} is-active{% endif %}" {% if directory_scope == 'staff' %}aria-current="page"{% endif %}>
+                <i class="fas fa-user-tie" aria-hidden="true"></i>Staff Only
+            </a>
+            <button type="button" class="teacher-directory-action teacher-directory-action--print" onclick="window.print()">
+                <i class="fas fa-print" aria-hidden="true"></i>Print / Save Current Details as PDF
+            </button>
+        </div>
+    </section>
 
     <section class="teacher-directory-report">
         <div class="teacher-directory-watermark" aria-hidden="true">
@@ -145,7 +228,9 @@
                 <p>Hazi Foyez Uddin Cross Road, Boyra, GPO-9000, Khulna</p>
             </div>
         </header>
-        <h2 class="teacher-directory-title">Teacher Details</h2>
+        <h2 class="teacher-directory-title">Teacher/Staff Details</h2>
+        {% if directory_scope != 'staff' %}
+        <h3 class="teacher-directory-section-title">Teacher Details</h3>
         <div class="teacher-directory-table-wrap">
             <table class="table table-sm table-bordered align-middle teacher-directory-table">
                 <thead>
@@ -188,6 +273,52 @@
                 </tbody>
             </table>
         </div>
+        {% endif %}
+
+        {% if directory_scope != 'teachers' %}
+        <h3 class="teacher-directory-section-title">Staff Details</h3>
+        <div class="teacher-directory-table-wrap">
+            <table class="table table-sm table-bordered align-middle teacher-directory-table teacher-directory-staff-table">
+                <thead>
+                    <tr>
+                        <th>Photo</th>
+                        <th>Name</th>
+                        <th>Designation</th>
+                        <th>Contact</th>
+                        <th>Permanent Address</th>
+                        <th>Present Address</th>
+                        <th>Blood Group</th>
+                        <th>Date of Birth</th>
+                        <th>Father's Name (Bangla / English)</th>
+                        <th>Mother's Name (Bangla / English)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for directory_staff in staff_directory %}
+                    <tr>
+                        <td>
+                            {% if directory_staff.image.name %}
+                            <img class="teacher-directory-photo" src="{{ directory_staff.image.url }}" alt="{{ directory_staff.name }}">
+                            {% else %}-{% endif %}
+                        </td>
+                        <td>{{ directory_staff.name }}</td>
+                        <td>{{ directory_staff.get_designation_display|default:"-" }}</td>
+                        <td>{{ directory_staff.phone|default:"-" }}<br>{{ directory_staff.email|default:"-" }}</td>
+                        <td>{{ directory_staff.permanent_address|default:"-" }}</td>
+                        <td>{{ directory_staff.current_address|default:"-" }}</td>
+                        <td>{{ directory_staff.blood_group|default:"-" }}</td>
+                        <td>{{ directory_staff.date_of_birth|date:"d M Y"|default:"-" }}</td>
+                        <td><strong>Bangla:</strong> {{ directory_staff.father_name_bangla|default:"-" }}<br><strong>English:</strong> {{ directory_staff.father_name_english|default:"-" }}</td>
+                        <td><strong>Bangla:</strong> {{ directory_staff.mother_name_bangla|default:"-" }}<br><strong>English:</strong> {{ directory_staff.mother_name_english|default:"-" }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="10" class="text-center">No staff records found.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+
         <div class="teacher-directory-signature">
             <img src="{% static 'images/sign-cropped.png' %}" alt="Headmaster signature">
             <div class="teacher-directory-signature-line"></div>

@@ -427,6 +427,9 @@
                 <a href="{% url 'myteacher:profile' %}" class="td-btn-view">
                     <i class="fas fa-user-circle"></i>View Full Profile
                 </a>
+                <a href="{% url 'sms_management:personal_history' %}" class="td-btn-view">
+                    <i class="fas fa-comment-sms"></i>My SMS History
+                </a>
 
                 <h6 class="td-section-label"><i class="fas fa-book-reader"></i>Assigned Subjects</h6>
                 <ul class="td-subjects">
@@ -518,7 +521,12 @@
                     {% if is_headmaster %}
                     <a href="{% url 'myteacher:teacher_directory' %}" class="td-action td-a-info">
                         <span class="td-action-icon"><i class="fas fa-chalkboard-teacher" aria-hidden="true"></i></span>
-                        <span class="td-action-text">Teacher Details</span>
+                        <span class="td-action-text">Teacher/Staff Details</span>
+                        <i class="fas fa-chevron-right td-chev" aria-hidden="true"></i>
+                    </a>
+                    <a href="{% url 'myteacher:teacher_staff_usernames' %}" class="td-action td-a-warning">
+                        <span class="td-action-icon"><i class="fas fa-user-lock" aria-hidden="true"></i></span>
+                        <span class="td-action-text">Teacher/Staff Usernames</span>
                         <i class="fas fa-chevron-right td-chev" aria-hidden="true"></i>
                     </a>
                     {% endif %}

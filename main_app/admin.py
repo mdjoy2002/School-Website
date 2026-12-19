@@ -18,7 +18,8 @@ from .models import (
 
     Headmaster, GeneralTeacher, Staff, GalleryCategory, GalleryImage,
     ContactMessage, ExamRoutine, StudentCornerData, AdmissionInfo, AdmissionApplication,
-    AdmissionApplySettings, ResultData, DailyVisitor, BlockedIP
+    AdmissionApplySettings, ResultData, DailyVisitor, BlockedIP,
+    STAFF_DESIGNATION_CHOICES,
 )
 from students.models import Student
 
@@ -486,14 +487,34 @@ class GeneralTeacherAdmin(admin.ModelAdmin):
         super().save_model(request, obj, form, change)
 
 # ৩. কর্মচারী সেকশন
+class StaffAdminForm(forms.ModelForm):
+    designation = forms.ChoiceField(
+        choices=[('', 'পদবি নির্বাচন করুন'), *STAFF_DESIGNATION_CHOICES],
+        required=False,
+        label='পদবী',
+    )
+
+    class Meta:
+        model = Staff
+        fields = '__all__'
+
+
 @admin.register(Staff)
 class StaffAdmin(admin.ModelAdmin):
-    list_display = ('name', 'designation', 'order')
+    form = StaffAdminForm
+    list_display = ('name', 'designation', 'phone', 'login_username', 'order')
     list_editable = ('order',)
     exclude = ('teacher_type', 'subject')
 
     def get_queryset(self, request):
-        return super().get_queryset(request).filter(teacher_type='STAFF')
+        return super().get_queryset(request).filter(
+            teacher_type='STAFF',
+        ).select_related('myteacher_account__user')
+
+    @admin.display(description='লগইন username')
+    def login_username(self, obj):
+        account = getattr(obj, 'myteacher_account', None)
+        return account.user.get_username() if account and account.user else '—'
 
     def save_model(self, request, obj, form, change):
         obj.teacher_type = 'STAFF'

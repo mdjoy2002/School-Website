@@ -1,3 +1,4 @@
+from io import BytesIO
 from decimal import Decimal
 from types import SimpleNamespace
 import datetime
@@ -15,13 +16,22 @@ from django.template.loader import render_to_string
 from django.test import RequestFactory, TestCase, override_settings
 from django.contrib.auth import get_user_model
 from django.urls import reverse
+from PIL import Image
 
 from django.contrib import admin
 
-from myteacher.admin import ExamRoutineAdminForm, SubjectAdmin, SubjectAdminForm
+from main_app.models import Teacher as SchoolStaffRecord
+from main_app.admin import StaffAdminForm
+from myteacher.admin import (
+    ExamRoutineAdminForm,
+    StaffAccountAdminForm,
+    SubjectAdmin,
+    SubjectAdminForm,
+)
 from myteacher.models import (
     ExamRoutine,
     Mark,
+    StaffAccount,
     Subject,
     Teacher,
     TeacherClassAssignment,
@@ -37,6 +47,187 @@ from myteacher.views import (
     render_to_pdf,
 )
 from students.models import ManualASRBatch, Student, StudentResultPublication
+
+
+class StaffPortalTests(TestCase):
+    @staticmethod
+    def staff_image_upload():
+        image_buffer = BytesIO()
+        Image.new('RGB', (1, 1), color='white').save(image_buffer, format='PNG')
+        image_buffer.seek(0)
+        return SimpleUploadedFile(
+            'staff.png',
+            image_buffer.read(),
+            content_type='image/png',
+        )
+
+    def test_staff_forms_only_offer_staff_designations(self):
+        expected_designations = {
+            'Office Assistant',
+            'Office Staff',
+            'Clerk',
+            'Accountant',
+            'Night Guard',
+            'Security Guard',
+            'Cleaner',
+            'Aya',
+            'Peon',
+            'Library Assistant',
+            'Lab Assistant',
+            'Cook',
+            'Other Staff',
+        }
+        for form in (StaffAccountAdminForm(), StaffAdminForm()):
+            designations = {
+                value for value, _ in form.fields['designation'].choices
+            }
+            labels = {
+                label for value, label in form.fields['designation'].choices if value
+            }
+            self.assertEqual(designations - {''}, expected_designations)
+            self.assertEqual(labels, expected_designations)
+            with self.assertRaises(ValidationError):
+                form.fields['designation'].clean('Headmaster')
+            with self.assertRaises(ValidationError):
+                form.fields['designation'].clean('Assistant Teacher')
+
+    def test_staff_login_redirects_to_limited_dashboard(self):
+        staff = SchoolStaffRecord.objects.create(
+            teacher_type='STAFF',
+            name='Night Guard',
+            designation='Night Guard',
+            image='',
+            phone='01700000020',
+            permanent_address='Night Guard permanent address',
+            current_address='Night Guard present address',
+            blood_group='A+',
+            date_of_birth=datetime.date(1985, 1, 2),
+            father_name_bangla='পিতার নাম',
+            father_name_english='Staff Father',
+            mother_name_bangla='মাতার নাম',
+            mother_name_english='Staff Mother',
+        )
+        user = get_user_model().objects.create_user(
+            username='night-guard',
+            password='Strong-Staff-Password-83!',
+        )
+        StaffAccount.objects.create(staff=staff, user=user)
+
+        response = self.client.post(reverse('login'), {
+            'username': 'night-guard',
+            'password': 'Strong-Staff-Password-83!',
+        }, follow=True)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Welcome, Night Guard')
+        self.assertContains(response, 'Login username')
+        self.assertContains(response, 'View / Print My Details')
+        self.assertContains(response, reverse('sms_management:personal_history'))
+        self.assertNotContains(response, 'Student Corner')
+        self.assertRedirects(response, reverse('myteacher:staff_dashboard'))
+
+        profile_response = self.client.get(reverse('myteacher:staff_profile'))
+        self.assertEqual(profile_response.status_code, 200)
+        self.assertContains(profile_response, 'Night Guard permanent address')
+        self.assertContains(profile_response, 'Night Guard present address')
+        self.assertContains(profile_response, 'A+')
+        self.assertContains(profile_response, '02 Jan 1985')
+        self.assertContains(profile_response, 'Staff Father')
+        self.assertContains(profile_response, 'Staff Mother')
+        self.assertContains(profile_response, 'Print / Save as PDF')
+
+        response = self.client.get(reverse('myteacher:student_list_report'))
+        self.assertRedirects(response, reverse('myteacher:staff_dashboard'))
+
+    def test_myteacher_admin_adds_staff_details_for_existing_user(self):
+        admin_user = get_user_model().objects.create_superuser(
+            username='staff-admin',
+            email='staff-admin@example.com',
+            password='Admin-Password-83!',
+        )
+        staff_user = get_user_model().objects.create_user(
+            username='office-assistant',
+            password='Strong-Staff-Password-83!',
+        )
+        get_user_model().objects.create_user(
+            username='off117407',
+            password='Existing-Password-83!',
+        )
+        self.client.force_login(admin_user)
+
+        response = self.client.post(reverse('admin:myteacher_staffaccount_add'), {
+            'user': str(staff_user.pk),
+            'name': 'Office Assistant',
+            'designation': 'Office Assistant',
+            'image': self.staff_image_upload(),
+            'phone': '01700000021',
+            'email': 'office@example.com',
+            'permanent_address': 'Office Assistant permanent address',
+            'current_address': 'Office Assistant present address',
+            'blood_group': 'B+',
+            'date_of_birth': '1990-04-05',
+            'father_name_bangla': 'পিতার নাম',
+            'father_name_english': 'Office Father',
+            'mother_name_bangla': 'মাতার নাম',
+            'mother_name_english': 'Office Mother',
+            'order': '0',
+        })
+
+        self.assertEqual(response.status_code, 200, response.content.decode())
+        credentials = response.context['credentials']
+        self.assertEqual(credentials['username'], 'off1174072')
+        self.assertEqual(len(credentials['password']), 16)
+        self.assertTrue(credentials['password'].isalnum())
+        self.assertIn('no-store', response['Cache-Control'])
+        staff = SchoolStaffRecord.objects.get(name='Office Assistant')
+        account = StaffAccount.objects.get(staff=staff)
+        self.assertEqual(account.user, staff_user)
+        self.assertEqual(account.user.get_username(), 'off1174072')
+        self.assertTrue(account.user.check_password(credentials['password']))
+        self.assertFalse(account.user.check_password('Strong-Staff-Password-83!'))
+        self.assertEqual(staff.email, 'office@example.com')
+        self.assertEqual(staff.permanent_address, 'Office Assistant permanent address')
+        self.assertEqual(staff.current_address, 'Office Assistant present address')
+        self.assertEqual(staff.blood_group, 'B+')
+        self.assertEqual(staff.date_of_birth, datetime.date(1990, 4, 5))
+        self.assertEqual(staff.father_name_english, 'Office Father')
+        self.assertEqual(staff.mother_name_english, 'Office Mother')
+        self.assertFalse(account.user.is_staff)
+
+        response = self.client.get(reverse('myteacher:staff_management'))
+        self.assertContains(response, 'Office Assistant')
+        self.assertContains(
+            response,
+            f'href="{reverse("admin:myteacher_staffaccount_add")}"',
+        )
+
+        self.client.logout()
+        response = self.client.post(reverse('login'), {
+            'username': 'off1174072',
+            'password': credentials['password'],
+        }, follow=True)
+        self.assertContains(response, 'Welcome, Office Assistant')
+
+    def test_new_myteacher_staff_profile_requires_a_login_user(self):
+        admin_user = get_user_model().objects.create_superuser(
+            username='staff-admin-no-login',
+            email='staff-admin-no-login@example.com',
+            password='Admin-Password-83!',
+        )
+        self.client.force_login(admin_user)
+
+        response = self.client.post(reverse('admin:myteacher_staffaccount_add'), {
+            'name': 'School Cleaner',
+            'designation': 'Cleaner',
+            'image': self.staff_image_upload(),
+            'phone': '01700000022',
+            'email': '',
+            'order': '0',
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context['adminform'].form.errors['user'])
+        self.assertFalse(SchoolStaffRecord.objects.filter(name='School Cleaner').exists())
 
 
 class TeacherProfilePageTests(TestCase):
@@ -160,6 +351,17 @@ class StudentListReportTemplateTests(TestCase):
 
 
 class TeacherAdminPersonalDetailsTests(TestCase):
+    @staticmethod
+    def teacher_image_upload():
+        image_buffer = BytesIO()
+        Image.new('RGB', (1, 1), color='white').save(image_buffer, format='PNG')
+        image_buffer.seek(0)
+        return SimpleUploadedFile(
+            'teacher.png',
+            image_buffer.read(),
+            content_type='image/png',
+        )
+
     def setUp(self):
         self.admin_user = get_user_model().objects.create_superuser(
             username='teacher-details-admin',
@@ -226,6 +428,57 @@ class TeacherAdminPersonalDetailsTests(TestCase):
         self.assertEqual(edit_form.initial['permanent_address'], 'Permanent address')
         self.assertEqual(edit_form.initial['father_name_english'], 'Father Name')
 
+    def test_new_teacher_gets_name_based_username_and_temporary_password(self):
+        user = get_user_model().objects.create_user(
+            username='joy-temp',
+            password='Manually-Set-Password-2026!',
+        )
+        get_user_model().objects.create_user(
+            username='joy117407',
+            password='Existing-Password-83!',
+        )
+
+        response = self.client.post(reverse('admin:myteacher_teacher_add'), {
+            'user': str(user.pk),
+            'teacher_id': 'AUTO-USERNAME-1',
+            'teacher_name': 'Joy Teacher',
+            'teacher_name_bangla': 'জয় শিক্ষক',
+            'designation': 'Assistant Teacher',
+            'mobile': '01700000001',
+            'email': 'joy-teacher@example.com',
+            'teacher_img': self.teacher_image_upload(),
+            'assigned_class': '6',
+            'subject': 'Bangla',
+            'permanent_address': '',
+            'current_address': '',
+            'blood_group': '',
+            'date_of_birth': '',
+            'father_name_bangla': '',
+            'father_name_english': '',
+            'mother_name_bangla': '',
+            'mother_name_english': '',
+            'is_class_teacher': '',
+            'class_teacher_of': '',
+            'class_assignments-TOTAL_FORMS': '0',
+            'class_assignments-INITIAL_FORMS': '0',
+            'class_assignments-MIN_NUM_FORMS': '0',
+            'class_assignments-MAX_NUM_FORMS': '5',
+            '_save': 'Save',
+        }, follow=True)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'joy1174072')
+        self.assertContains(response, 'Temporary password')
+        self.assertIn('no-store', response['Cache-Control'])
+        teacher = Teacher.objects.get(teacher_id='AUTO-USERNAME-1')
+        self.assertEqual(teacher.user.get_username(), 'joy1174072')
+        credentials = response.context['credentials']
+        self.assertEqual(credentials['username'], 'joy1174072')
+        self.assertEqual(len(credentials['password']), 16)
+        self.assertTrue(credentials['password'].isalnum())
+        self.assertTrue(teacher.user.check_password(credentials['password']))
+        self.assertFalse(teacher.user.check_password('Manually-Set-Password-2026!'))
+
 
 class JSCCertificateTests(TestCase):
     def setUp(self):
@@ -290,6 +543,7 @@ class JSCCertificateTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'JSC / Class 8 Result Certificates')
         self.assertContains(response, reverse('myteacher:jsc_certificate'))
+        self.assertContains(response, reverse('sms_management:personal_history'))
 
     def test_certificate_list_filters_to_class_eight_annual_results_for_selected_year(self):
         half_yearly_student = self.create_student('Half Yearly Student', 'JSC0002', '8', 2)
@@ -1277,8 +1531,24 @@ class DashboardTeacherDirectoryTests(TestCase):
             'Assistant Headmaster',
             'Assistant Headmaster',
         )
+        self.staff = SchoolStaffRecord.objects.create(
+            teacher_type='STAFF',
+            name='Directory Office Assistant',
+            designation='Office Assistant',
+            image='',
+            phone='01700000009',
+            email='directory-staff@example.com',
+            permanent_address='Staff permanent address',
+            current_address='Staff present address',
+            blood_group='O+',
+            date_of_birth=datetime.date(1990, 3, 4),
+            father_name_bangla='কর্মচারীর পিতা',
+            father_name_english='Staff Father',
+            mother_name_bangla='কর্মচারীর মাতা',
+            mother_name_english='Staff Mother',
+        )
 
-    def test_headmaster_dashboard_has_a_teacher_details_option(self):
+    def test_headmaster_dashboard_has_a_teacher_staff_details_option(self):
         self.client.force_login(self.headmaster.user)
 
         response = self.client.get(reverse('myteacher:dashboard'))
@@ -1289,7 +1559,17 @@ class DashboardTeacherDirectoryTests(TestCase):
             response,
             f'href="{reverse("myteacher:teacher_directory")}"',
         )
-        self.assertContains(response, 'Teacher Details')
+        self.assertContains(
+            response,
+            f'href="{reverse("myteacher:teacher_staff_usernames")}"',
+        )
+        self.assertContains(response, 'Teacher/Staff Details')
+        self.assertContains(response, 'Teacher/Staff Usernames')
+        self.assertNotContains(response, 'Staff Management')
+        self.assertNotContains(
+            response,
+            reverse('myteacher:staff_management'),
+        )
         self.assertNotContains(response, 'dir-t1@example.com')
 
     def test_teacher_profile_link_opens_own_personal_details(self):
@@ -1299,6 +1579,10 @@ class DashboardTeacherDirectoryTests(TestCase):
 
         self.assertEqual(dashboard_response.status_code, 200)
         self.assertContains(dashboard_response, 'View Full Profile')
+        self.assertContains(
+            dashboard_response,
+            reverse('sms_management:personal_history'),
+        )
         self.assertContains(
             dashboard_response,
             f'href="{reverse("myteacher:profile")}"',
@@ -1314,15 +1598,33 @@ class DashboardTeacherDirectoryTests(TestCase):
         self.assertNotContains(details_response, 'dir-hm@example.com')
         self.assertNotContains(details_response, 'dir-ahm@example.com')
 
-    def test_teacher_details_page_shows_full_details_and_a4_download(self):
+    def test_teacher_staff_details_page_shows_both_tables_in_order(self):
         self.client.force_login(self.headmaster.user)
 
         response = self.client.get(reverse('myteacher:teacher_directory'))
 
         self.assertEqual(response.status_code, 200)
+        html = response.content.decode()
+        controls_start = html.index('<section class="teacher-directory-controls"')
+        report_start = html.index('<section class="teacher-directory-report"')
+        for action_label in (
+            'Back to Dashboard',
+            'Combined Details',
+            'Teachers Only',
+            'Staff Only',
+            'Print / Save Current Details as PDF',
+        ):
+            with self.subTest(action_label=action_label):
+                action_position = html.index(action_label)
+                self.assertGreater(action_position, controls_start)
+                self.assertLess(action_position, report_start)
         self.assertSetEqual(
             set(response.context['teacher_directory'].values_list('pk', flat=True)),
             {self.headmaster.pk, self.teacher.pk, self.assistant_headmaster.pk},
+        )
+        self.assertSetEqual(
+            set(response.context['staff_directory'].values_list('pk', flat=True)),
+            {self.staff.pk},
         )
         self.assertEqual(
             response.context['teacher_directory'].first().pk,
@@ -1345,14 +1647,142 @@ class DashboardTeacherDirectoryTests(TestCase):
         self.assertContains(response, 'Mother Name')
         self.assertContains(response, '@page { size: A4 landscape; margin: 7mm; }')
         self.assertContains(response, 'teacher-directory-table')
-        self.assertEqual(response.content.decode().count('<table'), 1)
         self.assertContains(response, '/static/images/logo.png')
         self.assertContains(response, 'Hazi Foyez Uddin Cross Road, Boyra, GPO-9000, Khulna')
         self.assertContains(response, 'sign-cropped.png')
-        self.assertContains(response, 'Print / Download A4 PDF')
+        self.assertContains(response, 'Print / Save Current Details as PDF')
         self.assertContains(response, 'onclick="window.print()"')
+        self.assertContains(response, 'Directory Actions')
+        self.assertContains(response, 'Directory Office Assistant')
+        self.assertContains(response, 'Office Assistant')
+        self.assertContains(response, 'Staff permanent address')
+        self.assertContains(response, 'Staff present address')
+        self.assertContains(response, 'Staff Father')
+        self.assertContains(response, 'Staff Mother')
+        self.assertEqual(response.content.decode().count('<table'), 2)
+        self.assertLess(html.index('Teacher Details'), html.index('Staff Details'))
         self.assertNotContains(response, 'Assigned Class')
         self.assertNotContains(response, 'Class Teacher')
+
+    def test_headmaster_can_print_teacher_and_staff_details_separately(self):
+        self.client.force_login(self.headmaster.user)
+
+        teacher_response = self.client.get(
+            reverse('myteacher:teacher_directory'),
+            {'scope': 'teachers'},
+        )
+        self.assertEqual(teacher_response.status_code, 200)
+        self.assertContains(teacher_response, 'Directory Teacher')
+        self.assertNotContains(teacher_response, 'Directory Office Assistant')
+        self.assertEqual(teacher_response.content.decode().count('<table'), 1)
+
+        staff_response = self.client.get(
+            reverse('myteacher:teacher_directory'),
+            {'scope': 'staff'},
+        )
+        self.assertEqual(staff_response.status_code, 200)
+        self.assertContains(staff_response, 'Directory Office Assistant')
+        self.assertNotContains(staff_response, 'Directory Teacher')
+        self.assertEqual(staff_response.content.decode().count('<table'), 1)
+
+    def test_headmaster_can_set_and_print_only_new_credentials(self):
+        self.client.force_login(self.headmaster.user)
+        staff_user = get_user_model().objects.create_user(
+            username='old-staff-login',
+            password='Original-Staff-Password-2026!',
+        )
+        StaffAccount.objects.create(staff=self.staff, user=staff_user)
+        unlinked_staff = SchoolStaffRecord.objects.create(
+            teacher_type='STAFF',
+            name='Unlinked Cleaner',
+            designation='Cleaner',
+            image='',
+            phone='01700000011',
+            email='unlinked-cleaner@example.com',
+            permanent_address='Cleaner permanent address',
+            current_address='Cleaner present address',
+            order=1,
+        )
+
+        get_response = self.client.get(reverse('myteacher:teacher_staff_usernames'))
+
+        self.assertEqual(get_response.status_code, 200)
+        self.assertContains(get_response, 'Teacher and Staff Login Credentials')
+        self.assertContains(get_response, self.teacher.user.get_username())
+        self.assertContains(get_response, 'old-staff-login')
+        self.assertContains(get_response, 'No login account')
+        self.assertContains(get_response, 'size: A4 portrait;')
+        self.assertNotContains(get_response, 'test-password')
+        self.assertNotContains(get_response, 'Original-Staff-Password-2026!')
+
+        teacher_username = 'updated-directory-teacher'
+        teacher_password = 'Teacher-Portal-Access-2026!'
+        staff_username = 'updated-directory-staff'
+        staff_password = 'Staff-Portal-Access-2026!'
+        unlinked_username = 'new-cleaner-login'
+        unlinked_password = 'Cleaner-Portal-Access-2026!'
+        post_data = {
+            f'teacher_{self.teacher.pk}_update': 'on',
+            f'teacher_{self.teacher.pk}_username': teacher_username,
+            f'teacher_{self.teacher.pk}_password': teacher_password,
+            f'staff_{self.staff.pk}_update': 'on',
+            f'staff_{self.staff.pk}_username': staff_username,
+            f'staff_{self.staff.pk}_password': staff_password,
+            f'staff_{unlinked_staff.pk}_update': 'on',
+            f'staff_{unlinked_staff.pk}_username': unlinked_username,
+            f'staff_{unlinked_staff.pk}_password': unlinked_password,
+        }
+        response = self.client.post(
+            reverse('myteacher:teacher_staff_usernames'),
+            post_data,
+        )
+
+        self.assertEqual(response.status_code, 200)
+        for credential in (
+            teacher_username,
+            teacher_password,
+            staff_username,
+            staff_password,
+            unlinked_username,
+            unlinked_password,
+        ):
+            with self.subTest(credential=credential):
+                self.assertContains(response, credential)
+        self.assertContains(response, 'credentials-ready')
+        self.assertIn('no-store', response['Cache-Control'])
+        self.assertIn('no-cache', response['Cache-Control'])
+        self.teacher.user.refresh_from_db()
+        self.assertEqual(self.teacher.user.get_username(), teacher_username)
+        self.assertTrue(self.teacher.user.check_password(teacher_password))
+        self.assertFalse(self.teacher.user.check_password('test-password'))
+        staff_user.refresh_from_db()
+        self.assertEqual(staff_user.get_username(), staff_username)
+        self.assertTrue(staff_user.check_password(staff_password))
+        self.assertFalse(staff_user.check_password('Original-Staff-Password-2026!'))
+        created_account = StaffAccount.objects.select_related('user').get(staff=unlinked_staff)
+        self.assertEqual(created_account.user.get_username(), unlinked_username)
+        self.assertTrue(created_account.user.check_password(unlinked_password))
+
+    def test_bulk_credential_validation_prevents_partial_password_changes(self):
+        self.client.force_login(self.headmaster.user)
+        response = self.client.post(
+            reverse('myteacher:teacher_staff_usernames'),
+            {
+                f'teacher_{self.teacher.pk}_update': 'on',
+                f'teacher_{self.teacher.pk}_username': 'would-have-changed',
+                f'teacher_{self.teacher.pk}_password': 'Teacher-Portal-Access-2026!',
+                f'staff_{self.staff.pk}_update': 'on',
+                f'staff_{self.staff.pk}_username': 'weak-password-user',
+                f'staff_{self.staff.pk}_password': '123',
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Credentials were not changed')
+        self.assertNotContains(response, 'Teacher-Portal-Access-2026!')
+        self.teacher.user.refresh_from_db()
+        self.assertEqual(self.teacher.user.get_username(), f'directory-{self.teacher.teacher_id.lower()}')
+        self.assertTrue(self.teacher.user.check_password('test-password'))
 
     def test_assistant_headmaster_profile_is_private_and_directory_is_forbidden(self):
         self.client.force_login(self.assistant_headmaster.user)
@@ -1371,6 +1801,10 @@ class DashboardTeacherDirectoryTests(TestCase):
 
         details_response = self.client.get(reverse('myteacher:teacher_directory'))
         self.assertEqual(details_response.status_code, 403)
+        credentials_response = self.client.get(
+            reverse('myteacher:teacher_staff_usernames'),
+        )
+        self.assertEqual(credentials_response.status_code, 403)
 
 
 class TestimonialSavedRecordsTests(TestCase):

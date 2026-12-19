@@ -16,6 +16,7 @@ logger = logging.getLogger(__name__)
 SEND_URL = 'https://api.sms.net.bd/sendsms'
 REPORT_URL = 'https://api.sms.net.bd/report/request/'
 BALANCE_URL = 'https://api.sms.net.bd/user/balance/'
+BULKSMSBD_SEND_URL = 'https://bulksmsbd.net/api/smsapi'
 REQUEST_TIMEOUT = (5, 20)
 
 API_ERROR_MESSAGES = {
@@ -84,12 +85,7 @@ def _request_id(payload):
     return ''
 
 
-def submit_recipient(recipient, campaign):
-    # Campaign ba gateway selection check korbe kon API-te pathabe
-    gateway = getattr(campaign, 'gateway', 'smsnetbd')
-    if gateway == 'httpsms' or getattr(settings, 'SMS_DEFAULT_GATEWAY', '') == 'httpsms':
-        return submit_httpsms_recipient(recipient)
-
+def _submit_smsnet_recipient(recipient, campaign):
     api_key = _api_key()
     if recipient.status != 'pending':
         return
@@ -177,6 +173,143 @@ def submit_recipient(recipient, campaign):
         'error_message',
         'updated_at',
     ))
+
+
+def _bulksmsbd_response_code(payload):
+    if not isinstance(payload, dict):
+        return None
+    try:
+        return int(payload.get('response_code'))
+    except (TypeError, ValueError):
+        return None
+
+
+def submit_bulksmsbd_recipient(recipient):
+    api_key = getattr(settings, 'BULKSMSBD_API_KEY', '')
+    sender_id = getattr(settings, 'BULKSMSBD_SENDER_ID', '')
+    if not api_key:
+        raise SMSGatewayError('BULKSMSBD_API_KEY is not configured on the server.')
+    if not sender_id:
+        raise SMSGatewayError('BULKSMSBD_SENDER_ID must contain an approved Sender ID.')
+    if recipient.status != 'pending':
+        return
+
+    with transaction.atomic():
+        claimed = SMSRecipient.objects.filter(
+            pk=recipient.pk,
+            status='pending',
+        ).update(status='submitting')
+        if not claimed:
+            return
+    recipient.status = 'submitting'
+
+    payload = {
+        'api_key': api_key,
+        'type': 'text' if recipient.message.isascii() else 'unicode',
+        'number': recipient.phone_number.removeprefix('+'),
+        'senderid': sender_id,
+        'message': recipient.message,
+    }
+
+    try:
+        response = requests.post(
+            BULKSMSBD_SEND_URL,
+            data=payload,
+            headers={'Accept': 'application/json'},
+            timeout=REQUEST_TIMEOUT,
+        )
+    except requests.RequestException:
+        recipient.status = 'unknown'
+        recipient.error_message = (
+            'No reliable response from BulkSMSBD. The outcome is unknown; '
+            'do not retry automatically.'
+        )
+        recipient.save(update_fields=('status', 'error_message', 'updated_at'))
+        logger.warning(
+            'BulkSMSBD outcome unknown for campaign=%s recipient=%s',
+            recipient.campaign_id,
+            recipient.pk,
+        )
+        return
+
+    response_data = _response_data(response)
+    response_code = _bulksmsbd_response_code(response_data)
+    recipient.api_response = response_data
+    recipient.api_error_code = response_code
+    if not response.ok:
+        if response.status_code >= 500:
+            recipient.status = 'unknown'
+            recipient.error_message = (
+                f'BulkSMSBD returned HTTP {response.status_code}; the outcome is unknown. '
+                'Do not retry automatically.'
+            )
+        else:
+            recipient.status = 'failed'
+            recipient.error_message = (
+                f'BulkSMSBD rejected the request (HTTP {response.status_code}).'
+            )
+    elif response_code == 202:
+        recipient.status = 'submitted'
+        recipient.api_error_code = 0
+        recipient.submitted_at = timezone.now()
+        recipient.error_message = ''
+    elif response_code is None:
+        recipient.status = 'unknown'
+        recipient.error_message = (
+            'BulkSMSBD returned no valid response code. The outcome is unknown; '
+            'do not retry automatically.'
+        )
+    else:
+        recipient.status = 'failed'
+        provider_error = (
+            response_data.get('error_message')
+            if isinstance(response_data, dict)
+            else None
+        )
+        if isinstance(provider_error, list):
+            provider_error = ', '.join(str(item) for item in provider_error)
+        success_message = (
+            response_data.get('success_message')
+            if isinstance(response_data, dict)
+            else None
+        )
+        recipient.error_message = (
+            str(provider_error or success_message
+                or f'BulkSMSBD rejected the request (code {response_code}).')[:500]
+        )
+
+    recipient.save(update_fields=(
+        'api_error_code',
+        'api_response',
+        'status',
+        'submitted_at',
+        'error_message',
+        'updated_at',
+    ))
+    if recipient.status == 'failed':
+        logger.warning(
+            'BulkSMSBD rejected campaign=%s recipient=%s response_code=%s',
+            recipient.campaign_id,
+            recipient.pk,
+            response_code,
+        )
+    elif recipient.status == 'submitted':
+        logger.info(
+            'BulkSMSBD accepted campaign=%s recipient=%s',
+            recipient.campaign_id,
+            recipient.pk,
+        )
+
+
+def submit_recipient(recipient, campaign):
+    gateway = campaign.gateway
+    if gateway == 'bulksmsbd':
+        return submit_bulksmsbd_recipient(recipient)
+    if gateway == 'sms_net_bd':
+        return _submit_smsnet_recipient(recipient, campaign)
+    if gateway == 'httpsms':
+        return submit_httpsms_recipient(recipient)
+    raise SMSGatewayError(f'Unsupported SMS gateway: {gateway}.')
 
 
 def send_sms_via_httpsms(phone_number, message, request_id=None):

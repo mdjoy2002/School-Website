@@ -1,0 +1,58 @@
+{% extends 'myteacher/base.html' %}
+
+{% block title %}Staff Management{% endblock %}
+
+{% block content %}
+<main class="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
+    <div class="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-emerald-900/10 bg-white/80 p-6 shadow-lg dark:bg-slate-900/70">
+        <div>
+            <p class="mb-2 text-sm font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">MyTeacher Portal</p>
+            <h1 class="text-2xl font-bold">School Staff</h1>
+            <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">আগে Django Admin-এর Users থেকে user তৈরি করুন, তারপর এখানে staff-এর তথ্য যোগ করে সেই user-এর সঙ্গে যুক্ত করুন।</p>
+        </div>
+        {% if staff_admin_add_url %}
+            <a href="{{ staff_admin_add_url }}" class="rounded-xl bg-emerald-700 px-4 py-3 font-semibold text-white hover:bg-emerald-800">
+                <i class="fas fa-user-plus mr-2" aria-hidden="true"></i>Add Staff Details
+            </a>
+        {% endif %}
+    </div>
+
+    <div class="overflow-hidden rounded-3xl border border-emerald-900/10 bg-white/85 shadow-lg dark:bg-slate-900/70">
+        <div class="overflow-x-auto">
+            <table class="w-full min-w-[640px] text-left text-sm">
+                <thead class="bg-emerald-900/5 text-xs uppercase text-slate-600 dark:text-slate-300">
+                    <tr>
+                        <th class="px-5 py-4">Name</th>
+                        <th class="px-5 py-4">Role</th>
+                        <th class="px-5 py-4">Phone</th>
+                        <th class="px-5 py-4">Portal Login</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-emerald-900/10">
+                    {% for staff in staff_members %}
+                        <tr>
+                            <td class="px-5 py-4 font-semibold">{{ staff.name }}</td>
+                            <td class="px-5 py-4">{{ staff.get_designation_display|default:"Staff" }}</td>
+                            <td class="px-5 py-4">{{ staff.phone|default:"—" }}</td>
+                            <td class="px-5 py-4">
+                                {% if staff.myteacher_account and staff.myteacher_account.user %}
+                                    {{ staff.myteacher_account.user.get_username }}
+                                    {% if not staff.myteacher_account.user.is_active %}
+                                        <span class="ml-1 text-amber-700">(inactive)</span>
+                                    {% endif %}
+                                {% else %}
+                                    <span class="text-slate-500">No login</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="4" class="px-5 py-8 text-center text-slate-600 dark:text-slate-300">No staff members have been added yet.</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</main>
+{% endblock %}

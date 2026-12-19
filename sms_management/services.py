@@ -22,6 +22,13 @@ GUARDIAN_SCHOOL_NAME = 'খন্দকার নাসের উদ্দীন
 TEACHER_SCHOOL_NAME = 'খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়'
 OFFICE_SCHOOL_NAME = 'খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়, খুলনা'
 SMS_SIGNATURE = 'ধন্যবাদান্তে;\nমোঃ সেলিম সরদার\nপ্রধান শিক্ষক\n০১৭১৪৯৩৯১২২'
+GSM_7BIT_BASIC = (
+    '@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ'
+    ' !"#¤%&\'()*+,-./0123456789:;<=>?¡'
+    'ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿'
+    'abcdefghijklmnopqrstuvwxyzäöñüà'
+)
+GSM_7BIT_EXTENSION = '\f^{}\\[~]|€'
 BD_LOCAL_MOBILE_PATTERN = re.compile(r'^01[3-9]\d{8}$')
 BD_INTERNATIONAL_MOBILE_PATTERN = re.compile(r'^\+8801[3-9]\d{8}$')
 WEBHOOK_STATUS_MAP = {
@@ -48,6 +55,27 @@ def normalize_phone_number(value):
     if not BD_INTERNATIONAL_MOBILE_PATTERN.fullmatch(phone):
         raise ValueError('Enter a valid Bangladesh mobile number, e.g. 017XXXXXXXX or +88017XXXXXXXX.')
     return phone
+
+
+def sms_message_metrics(message):
+    if all(character in GSM_7BIT_BASIC or character in GSM_7BIT_EXTENSION for character in message):
+        units = sum(2 if character in GSM_7BIT_EXTENSION else 1 for character in message)
+        encoding = 'GSM-7'
+        single_segment_limit, multipart_segment_limit = 160, 153
+    else:
+        units = len(message.encode('utf-16-be')) // 2
+        encoding = 'Unicode'
+        single_segment_limit, multipart_segment_limit = 70, 67
+
+    segments = (
+        1 if units <= single_segment_limit
+        else (units + multipart_segment_limit - 1) // multipart_segment_limit
+    )
+    return {
+        'encoding': encoding,
+        'units': units,
+        'segments': segments,
+    }
 
 
 def _render_message(template, name, student_names=()):
@@ -146,7 +174,11 @@ def resolve_recipients(
         if audience == 'all_guardians' or audience == 'everyone':
             queryset = Student.objects.all()
         elif audience == 'class_guardians':
-            queryset = Student.objects.filter(current_class__in=classes)
+            queryset = (
+                students
+                if students
+                else Student.objects.filter(current_class__in=classes)
+            )
         else:
             queryset = students
         for student in queryset:

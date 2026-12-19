@@ -7,6 +7,7 @@ app_name = 'sms_management'
 
 urlpatterns = [
     path('', views.dashboard, name='dashboard'),
+    path('my-messages/', views.personal_sms_history, name='personal_history'),
     path('students/', views.students_for_class, name='students_for_class'),
     path('campaign/<int:campaign_id>/confirm/', views.confirm_send, name='confirm_send'),
     path('campaign/<int:campaign_id>/review-pending/', views.review_pending_campaign, name='review_pending_campaign'),

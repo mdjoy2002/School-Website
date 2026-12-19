@@ -16,7 +16,7 @@ from django.utils import timezone
 from requests.exceptions import Timeout
 
 from main_app.models import Teacher as SchoolStaffRecord
-from myteacher.models import Teacher
+from myteacher.models import StaffAccount, Teacher
 from students.models import Student
 
 from .forms import SMSComposeForm
@@ -31,11 +31,13 @@ from .services import (
     render_personalized_message,
     resolve_recipients,
     send_sms,
+    sms_message_metrics,
     verify_webhook_token,
 )
 from .provider import (
     API_ERROR_MESSAGES,
     BALANCE_URL,
+    BULKSMSBD_SEND_URL,
     REPORT_URL,
     SEND_URL,
     SMSGatewayError,
@@ -43,9 +45,267 @@ from .provider import (
     error_message,
     refresh_recipient_report,
     send_sms_via_httpsms,
+    submit_bulksmsbd_recipient,
     submit_httpsms_recipient,
     submit_recipient,
 )
+
+
+class PersonalSMSHistoryTests(TestCase):
+    def create_campaign(self, title, audience, status='sent'):
+        return SMSCampaign.objects.create(
+            audience=audience,
+            title=title,
+            content='Campaign content',
+            status=status,
+        )
+
+    def create_recipient(self, campaign, recipient_type, name, phone, message, **links):
+        return SMSRecipient.objects.create(
+            campaign=campaign,
+            recipient_type=recipient_type,
+            recipient_name=name,
+            phone_number=phone,
+            message=message,
+            status='delivered',
+            sent_at=timezone.now(),
+            **links,
+        )
+
+    def create_student(self, student_id, full_name, roll):
+        return Student.objects.create(
+            photo='',
+            full_name=full_name,
+            father_name='Father',
+            mother_name='Mother',
+            student_id=student_id,
+            gender='Male',
+            current_class='6',
+            class_roll=roll,
+            shift='Day',
+            mobile_num=f'017000000{roll:02d}',
+            religion='Islam',
+        )
+
+    def create_teacher(self, username, teacher_id, designation):
+        user = get_user_model().objects.create_user(
+            username=username,
+            password='test-password',
+        )
+        teacher = Teacher.objects.create(
+            user=user,
+            teacher_id=teacher_id,
+            teacher_name=username,
+            designation=designation,
+            mobile='01700000100',
+            email=f'{username}@example.com',
+            teacher_img='',
+            assigned_class='6',
+        )
+        return user, teacher
+
+    def test_student_history_only_includes_linked_non_draft_guardian_messages(self):
+        student = self.create_student('HST0001', 'History Student', 1)
+        other_student = self.create_student('HST0002', 'Other Student', 2)
+
+        campaign = self.create_campaign('Student campaign', 'selected_guardians')
+        own_recipient = self.create_recipient(
+            campaign,
+            'guardian',
+            'History Student',
+            '01700000001',
+            'Your exam is tomorrow.',
+        )
+        own_recipient.students.add(student)
+
+        other_recipient = self.create_recipient(
+            campaign,
+            'guardian',
+            'Other Student',
+            '01700000002',
+            'Private message for another student.',
+        )
+        other_recipient.students.add(other_student)
+
+        draft_campaign = self.create_campaign(
+            'Draft campaign',
+            'selected_guardians',
+            status='draft',
+        )
+        draft_recipient = self.create_recipient(
+            draft_campaign,
+            'guardian',
+            'History Student',
+            '01700000003',
+            'This draft must not appear.',
+        )
+        draft_recipient.students.add(student)
+
+        sending_campaign = self.create_campaign(
+            'Sending campaign',
+            'selected_guardians',
+            status='sending',
+        )
+        pending_recipient = self.create_recipient(
+            sending_campaign,
+            'guardian',
+            'History Student',
+            '01700000004',
+            'This message has not been submitted yet.',
+        )
+        pending_recipient.students.add(student)
+        pending_recipient.status = 'pending'
+        pending_recipient.sent_at = None
+        pending_recipient.save(update_fields=('status', 'sent_at'))
+
+        self.client.force_login(student.user)
+        response = self.client.get(reverse('sms_management:personal_history'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Your exam is tomorrow.')
+        self.assertNotContains(response, 'Private message for another student.')
+        self.assertNotContains(response, 'This draft must not appear.')
+        self.assertNotContains(response, 'This message has not been submitted yet.')
+        self.assertContains(response, 'Delivered (provider confirmed)')
+        self.assertContains(response, 'Student Portal')
+        self.assertContains(response, 'Administrator Contact')
+        self.assertContains(response, f'action="{reverse("student_logout")}"')
+        self.assertNotContains(response, 'Student Corner')
+        local_sent_at = timezone.localtime(own_recipient.sent_at)
+        self.assertContains(response, local_sent_at.strftime('%d %b %Y'))
+        self.assertContains(response, local_sent_at.strftime('%I:%M %p'))
+
+    def test_headmaster_history_only_includes_messages_linked_to_headmaster(self):
+        headmaster_user, headmaster = self.create_teacher(
+            'history-headmaster',
+            'T-HISTORY-HM',
+            'Headmaster',
+        )
+        _, other_teacher = self.create_teacher(
+            'history-teacher',
+            'T-HISTORY-OTHER',
+            'Assistant Teacher',
+        )
+        campaign = self.create_campaign('Teacher campaign', 'selected_teachers')
+        self.create_recipient(
+            campaign,
+            'teacher',
+            'Headmaster',
+            '01700000100',
+            'Meeting at 10 AM.',
+            teacher=headmaster,
+        )
+        self.create_recipient(
+            campaign,
+            'teacher',
+            'Other teacher',
+            '01700000101',
+            'Private teacher message.',
+            teacher=other_teacher,
+        )
+
+        self.client.force_login(headmaster_user)
+        response = self.client.get(reverse('sms_management:personal_history'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Meeting at 10 AM.')
+        self.assertNotContains(response, 'Private teacher message.')
+        self.assertContains(response, 'MyTeacher Portal')
+        self.assertContains(response, 'Administrator Contact')
+
+    def test_staff_history_only_includes_messages_linked_to_their_staff_record(self):
+        staff_user = get_user_model().objects.create_user(
+            username='history-staff',
+            password='test-password',
+        )
+        staff = SchoolStaffRecord.objects.create(
+            teacher_type='STAFF',
+            name='History Staff',
+            designation='Office Assistant',
+            image='',
+            phone='01700000200',
+        )
+        StaffAccount.objects.create(staff=staff, user=staff_user)
+
+        other_staff = SchoolStaffRecord.objects.create(
+            teacher_type='STAFF',
+            name='Other Staff',
+            designation='Cleaner',
+            image='',
+            phone='01700000201',
+        )
+        campaign = self.create_campaign('Staff campaign', 'selected_office_staff')
+        self.create_recipient(
+            campaign,
+            'office_staff',
+            'History Staff',
+            '01700000200',
+            'Staff shift starts at 8 AM.',
+            office_staff_record=staff,
+        )
+        self.create_recipient(
+            campaign,
+            'office_staff',
+            'Other Staff',
+            '01700000201',
+            'Private staff message.',
+            office_staff_record=other_staff,
+        )
+
+        self.client.force_login(staff_user)
+        response = self.client.get(reverse('sms_management:personal_history'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Staff shift starts at 8 AM.')
+        self.assertNotContains(response, 'Private staff message.')
+        self.assertContains(response, 'Staff Dashboard')
+        self.assertContains(response, 'Administrator Contact')
+
+    def test_user_without_a_linked_school_profile_is_forbidden(self):
+        user = get_user_model().objects.create_user(
+            username='history-unlinked',
+            password='test-password',
+        )
+        self.client.force_login(user)
+
+        response = self.client.get(reverse('sms_management:personal_history'))
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_student_with_no_sms_history_sees_an_empty_state(self):
+        student = self.create_student('HST0003', 'No History Student', 3)
+        self.client.force_login(student.user)
+
+        response = self.client.get(reverse('sms_management:personal_history'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'No SMS history yet')
+
+    def test_sms_history_is_paginated(self):
+        student = self.create_student('HST0004', 'Paged History Student', 4)
+        campaign = self.create_campaign('Paged campaign', 'selected_guardians')
+        for index in range(21):
+            recipient = self.create_recipient(
+                campaign,
+                'guardian',
+                student.full_name,
+                f'0170000{index:04d}',
+                f'History message {index}.',
+            )
+            recipient.students.add(student)
+
+        self.client.force_login(student.user)
+        first_page = self.client.get(reverse('sms_management:personal_history'))
+        second_page = self.client.get(
+            reverse('sms_management:personal_history'),
+            {'page': 2},
+        )
+
+        self.assertEqual(first_page.status_code, 200)
+        self.assertContains(first_page, 'Page 1 of 2')
+        self.assertContains(first_page, 'History message 20.')
+        self.assertNotContains(first_page, 'History message 0.')
+        self.assertContains(second_page, 'History message 0.')
 
 
 @override_settings(HTTPSMS_FROM_NUMBER='')
@@ -100,6 +360,101 @@ class SMSManagementTests(TestCase):
         self.assertEqual(recipients[0]['student_names'], ['Rahim Ahmed', 'Karim Ahmed'])
         self.assertEqual(excluded, 0)
         self.assertEqual(duplicates, 1)
+
+    def test_class_guardians_can_target_only_checked_students(self):
+        second_student = Student.objects.create(
+            photo='',
+            full_name='Karim Ahmed',
+            father_name='Salim Ahmed',
+            mother_name='Asha Ahmed',
+            student_id='T100002',
+            current_class='6',
+            class_roll=2,
+            mobile_num='01700000002',
+        )
+
+        recipients, excluded, duplicates = resolve_recipients(
+            'class_guardians',
+            classes=['6'],
+            students=[self.student],
+        )
+
+        self.assertEqual(len(recipients), 1)
+        self.assertEqual(recipients[0]['student_ids'], [self.student.pk])
+        self.assertNotIn(second_student.pk, recipients[0]['student_ids'])
+        self.assertEqual(excluded, 0)
+        self.assertEqual(duplicates, 0)
+
+    def test_class_guardians_form_requires_students_from_selected_classes(self):
+        valid_form = SMSComposeForm(data={
+            'gateway': 'bulksmsbd',
+            'audience': 'class_guardians',
+            'title': 'Class notice',
+            'message': 'Tomorrow is a holiday.',
+            'classes': ['6'],
+            'selected_students': [str(self.student.pk)],
+        })
+        self.assertTrue(valid_form.is_valid(), valid_form.errors)
+
+        outside_class = Student.objects.create(
+            photo='',
+            full_name='Karim Ahmed',
+            father_name='Salim Ahmed',
+            mother_name='Asha Ahmed',
+            student_id='T100002',
+            current_class='7',
+            class_roll=1,
+            mobile_num='01700000002',
+        )
+        form = SMSComposeForm(data={
+            'gateway': 'bulksmsbd',
+            'audience': 'class_guardians',
+            'title': 'Class notice',
+            'message': 'Tomorrow is a holiday.',
+            'classes': ['6'],
+            'selected_students': [str(outside_class.pk)],
+        })
+
+        self.assertFalse(form.is_valid())
+        self.assertIn('selected_students', form.errors)
+
+    def test_selected_class_campaign_previews_only_checked_students(self):
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            reverse('sms_management:dashboard'),
+            {
+                'gateway': 'bulksmsbd',
+                'audience': 'class_guardians',
+                'title': 'Class notice',
+                'message': 'আগামীকাল ছুটি।',
+                'classes': ['6'],
+                'selected_students': [str(self.student.pk)],
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Unicode')
+        self.assertContains(response, 'SMS segment')
+        campaign = SMSCampaign.objects.get(title='Class notice')
+        self.assertEqual(
+            list(campaign.recipients.values_list('students__pk', flat=True)),
+            [self.student.pk],
+        )
+
+    def test_sms_metrics_estimate_gsm_extension_and_unicode_segments(self):
+        self.assertEqual(
+            sms_message_metrics('a' * 161),
+            {'encoding': 'GSM-7', 'units': 161, 'segments': 2},
+        )
+        self.assertEqual(
+            sms_message_metrics('^' * 81),
+            {'encoding': 'GSM-7', 'units': 162, 'segments': 2},
+        )
+        self.assertEqual(
+            sms_message_metrics('এ' * 71),
+            {'encoding': 'Unicode', 'units': 71, 'segments': 2},
+        )
 
     def test_personalized_templates_use_recipient_names_and_neutral_teacher_salutation(self):
         guardian_message = render_personalized_message(
@@ -211,7 +566,7 @@ class SMSManagementTests(TestCase):
         response = self.client.post(
             reverse('sms_management:dashboard'),
             {
-                'gateway': 'sms_net_bd',
+                'gateway': 'bulksmsbd',
                 'audience': 'everyone',
                 'title': 'Everyone notice',
                 'message': 'আগামীকাল সভা।',
@@ -251,7 +606,7 @@ class SMSManagementTests(TestCase):
         response = self.client.post(
             reverse('sms_management:dashboard'),
             {
-                'gateway': 'sms_net_bd',
+                'gateway': 'bulksmsbd',
                 'audience': 'selected_office_staff',
                 'title': 'Staff notice',
                 'message': 'আগামীকাল সভা।',
@@ -269,9 +624,30 @@ class SMSManagementTests(TestCase):
         self.assertEqual(recipients[0].office_staff_record_id, selected_staff.pk)
         self.assertEqual(recipients[0].phone_number, '+8801700000005')
 
+    def test_office_staff_picker_excludes_teacher_directory_records(self):
+        SchoolStaffRecord.objects.create(
+            teacher_type='TEACHER',
+            name='Not an office staff member',
+            image='',
+            phone='01700000007',
+        )
+        office_staff = SchoolStaffRecord.objects.create(
+            teacher_type='STAFF',
+            name='Office Assistant',
+            image='',
+            phone='01700000008',
+        )
+
+        form = SMSComposeForm()
+
+        self.assertEqual(
+            list(form.fields['selected_office_staff'].queryset),
+            [SchoolStaffRecord.objects.get(pk=office_staff.pk)],
+        )
+
     def test_selected_office_staff_requires_an_explicit_selection(self):
         form = SMSComposeForm(data={
-            'gateway': 'sms_net_bd',
+            'gateway': 'bulksmsbd',
             'audience': 'selected_office_staff',
             'title': 'Staff notice',
             'message': 'আগামীকাল সভা।',
@@ -331,7 +707,7 @@ class SMSManagementTests(TestCase):
         response = self.client.post(
             reverse('sms_management:dashboard'),
             {
-                'gateway': 'sms_net_bd',
+                'gateway': 'bulksmsbd',
                 'audience': 'selected_teachers',
                 'title': 'Individual teacher notice',
                 'message': 'আগামীকাল সভা।',
@@ -363,7 +739,7 @@ class SMSManagementTests(TestCase):
         response = self.client.post(
             reverse('sms_management:dashboard'),
             {
-                'gateway': 'sms_net_bd',
+                'gateway': 'bulksmsbd',
                 'audience': 'selected_guardians',
                 'title': 'Class notice',
                 'message': 'আগামীকাল ছুটি।',
@@ -427,7 +803,7 @@ class SMSManagementTests(TestCase):
 
     def test_selected_guardian_must_match_selected_class(self):
         form = SMSComposeForm(data={
-            'gateway': 'sms_net_bd',
+            'gateway': 'bulksmsbd',
             'audience': 'selected_guardians',
             'message': 'আগামীকাল ছুটি।',
             'selected_class': '7',
@@ -449,6 +825,43 @@ class SMSManagementTests(TestCase):
         )
         self.client.force_login(other_staff)
         self.assertEqual(self.client.get(reverse('sms_management:dashboard')).status_code, 403)
+
+    def test_recipient_options_are_rendered_below_message_fields(self):
+        self.client.force_login(self.user)
+        response = self.client.get(reverse('sms_management:dashboard'))
+        html = response.content.decode()
+
+        audience_position = html.index('id="field-audience"')
+        title_position = html.index('id="field-title"')
+        message_position = html.index('id="field-message"')
+        self.assertLess(audience_position, title_position)
+        self.assertLess(title_position, message_position)
+        for field_id in (
+            'id="field-classes"',
+            'id="field-selected_class"',
+            'id="student-picker"',
+            'id="field-selected_teachers"',
+            'id="field-selected_office_staff"',
+            'id="field-test_number"',
+        ):
+            with self.subTest(field_id=field_id):
+                position = html.index(field_id)
+                self.assertGreater(position, message_position)
+
+    def test_student_picker_endpoint_includes_phone_photo_and_roll(self):
+        self.client.force_login(self.user)
+
+        response = self.client.get(
+            reverse('sms_management:students_for_class'),
+            {'class_level': '6'},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        student = response.json()['students'][0]
+        self.assertEqual(student['name'], self.student.full_name)
+        self.assertEqual(student['roll'], self.student.class_roll)
+        self.assertEqual(student['phone'], self.student.mobile_num)
+        self.assertIn('photo_url', student)
 
     def test_admin_can_grant_sms_access_to_selected_teachers_only(self):
         selected_user = get_user_model().objects.create_user(
@@ -737,7 +1150,7 @@ class SMSManagementTests(TestCase):
         response = self.client.post(
             reverse('sms_management:dashboard'),
             {
-                'gateway': 'sms_net_bd',
+                'gateway': 'bulksmsbd',
                 'audience': 'test',
                 'title': 'Test SMS',
                 'message': 'Hello {name}',
@@ -756,7 +1169,7 @@ class SMSManagementTests(TestCase):
         response = self.client.post(
             reverse('sms_management:dashboard'),
             {
-                'gateway': 'sms_net_bd',
+                'gateway': 'bulksmsbd',
                 'audience': 'test',
                 'title': 'Test SMS',
                 'message': 'আগামীকাল সভা।',
@@ -791,6 +1204,12 @@ class SMSManagementTests(TestCase):
         self.assertEqual(dashboard_response.status_code, 200)
         self.assertContains(dashboard_response, reverse('sms_management:dashboard'))
         self.assertEqual(sms_response.status_code, 200)
+        self.assertContains(sms_response, 'MyTeacher Portal')
+        self.assertContains(sms_response, 'Administrator Contact')
+        self.assertContains(
+            sms_response,
+            f'href="{reverse("myteacher:dashboard")}"',
+        )
 
     def test_non_staff_user_cannot_access_dashboard_even_with_permission(self):
         non_staff = get_user_model().objects.create_user(
@@ -1238,6 +1657,7 @@ class SMSNetProviderTests(TestCase):
         )
         self.campaign = SMSCampaign.objects.create(
             created_by=self.user,
+            gateway='sms_net_bd',
             audience='test',
             title='Administrator test',
             content='Test message',
@@ -1301,15 +1721,8 @@ class SMSNetProviderTests(TestCase):
         session.save()
 
     @patch('sms_management.provider.requests.post')
-    def test_confirmed_test_campaign_submits_only_after_balance_and_explicit_confirmation(self, post):
+    def test_legacy_paid_campaigns_are_no_longer_submitted(self, post):
         self.client.force_login(self.user)
-        self._set_recent_balance()
-        response = Mock(status_code=200, ok=True)
-        response.json.return_value = {
-            'error': 0,
-            'data': {'request_id': 'request-confirmed-test'},
-        }
-        post.return_value = response
 
         result = self.client.post(
             reverse('sms_management:confirm_send', args=(self.campaign.pk,)),
@@ -1322,9 +1735,9 @@ class SMSNetProviderTests(TestCase):
         self.assertEqual(result.status_code, 302)
         self.recipient.refresh_from_db()
         self.campaign.refresh_from_db()
-        self.assertEqual(self.recipient.status, 'submitted')
-        self.assertEqual(self.campaign.status, 'submitted')
-        post.assert_called_once()
+        self.assertEqual(self.recipient.status, 'pending')
+        self.assertEqual(self.campaign.status, 'draft')
+        post.assert_not_called()
 
     @patch('sms_management.provider.requests.post')
     def test_confirmation_without_explicit_checkbox_never_calls_provider(self, post):
@@ -1340,11 +1753,11 @@ class SMSNetProviderTests(TestCase):
         self.assertEqual(self.campaign.status, 'draft')
         post.assert_not_called()
 
-    @override_settings(SMS_GATEWAY_CONTENT_ID='')
     @patch('sms_management.provider.requests.post')
-    def test_bulk_campaign_without_content_id_is_blocked(self, post):
+    def test_legacy_bulk_campaign_is_blocked(self, post):
         test_campaign = SMSCampaign.objects.create(
             created_by=self.user,
+            gateway='sms_net_bd',
             audience='test',
             title='Prior test',
             content='Test',
@@ -1360,6 +1773,7 @@ class SMSNetProviderTests(TestCase):
         )
         campaign = SMSCampaign.objects.create(
             created_by=self.user,
+            gateway='sms_net_bd',
             audience='all_guardians',
             title='Bulk campaign',
             content='Notice',
@@ -1599,3 +2013,164 @@ class SMSNetProviderTests(TestCase):
         self.assertEqual(result, 'Provider report status: sent.')
         self.assertEqual(self.recipient.status, 'sent')
         self.assertEqual(str(self.recipient.sms_charge), '0.0000')
+
+
+@override_settings(
+    BULKSMSBD_API_KEY='bulksmsbd-test-key',
+    BULKSMSBD_SENDER_ID='KNUHS',
+)
+class BulkSMSBDProviderTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username='bulksmsbd-admin',
+            password='test-password',
+            is_staff=True,
+        )
+        self.user.user_permissions.add(
+            Permission.objects.get(codename='access_sms_dashboard')
+        )
+        self.campaign = SMSCampaign.objects.create(
+            created_by=self.user,
+            gateway='bulksmsbd',
+            audience='test',
+            title='Administrator test',
+            content='বিদ্যালয় বন্ধ থাকবে।',
+            recipient_count=1,
+        )
+        self.recipient = SMSRecipient.objects.create(
+            campaign=self.campaign,
+            recipient_type='test',
+            recipient_name='Test recipient',
+            phone_number='+8801700000009',
+            message='বিদ্যালয় বন্ধ থাকবে।',
+        )
+
+    def test_gateway_form_hides_legacy_paid_provider(self):
+        choices = dict(SMSComposeForm().fields['gateway'].choices)
+
+        self.assertIn('bulksmsbd', choices)
+        self.assertNotIn('sms_net_bd', choices)
+
+    def test_bulk_sms_form_rejects_scheduling_until_provider_scheduling_is_supported(self):
+        scheduled_at = timezone.localtime(
+            timezone.now() + timedelta(days=1)
+        ).strftime('%Y-%m-%dT%H:%M')
+        form = SMSComposeForm(data={
+            'gateway': 'bulksmsbd',
+            'audience': 'test',
+            'title': 'Scheduled test',
+            'message': 'Test message',
+            'test_number': '01800000000',
+            'test_name': 'Test recipient',
+            'scheduled_at': scheduled_at,
+        })
+
+        self.assertFalse(form.is_valid())
+        self.assertIn('scheduled_at', form.errors)
+
+    @patch('sms_management.provider.requests.post')
+    def test_submit_posts_unicode_message_and_marks_provider_submission(self, post):
+        response = Mock(status_code=200, ok=True)
+        response.json.return_value = {
+            'response_code': 202,
+            'success_message': 'SMS Submitted Successfully',
+            'error_message': '',
+        }
+        post.return_value = response
+
+        submit_recipient(self.recipient, self.campaign)
+
+        args, kwargs = post.call_args
+        self.assertEqual(args[0], BULKSMSBD_SEND_URL)
+        self.assertNotIn('bulksmsbd-test-key', args[0])
+        self.assertEqual(kwargs['data'], {
+            'api_key': 'bulksmsbd-test-key',
+            'type': 'unicode',
+            'number': '8801700000009',
+            'senderid': 'KNUHS',
+            'message': 'বিদ্যালয় বন্ধ থাকবে।',
+        })
+        self.recipient.refresh_from_db()
+        self.assertEqual(self.recipient.status, 'submitted')
+        self.assertEqual(self.recipient.api_error_code, 0)
+        self.assertIsNotNone(self.recipient.submitted_at)
+
+    @patch('sms_management.provider.requests.post')
+    def test_provider_rejection_is_recorded_as_failed(self, post):
+        response = Mock(status_code=200, ok=True)
+        response.json.return_value = {
+            'response_code': 1004,
+            'error_message': 'Invalid API key',
+        }
+        post.return_value = response
+
+        submit_recipient(self.recipient, self.campaign)
+
+        self.recipient.refresh_from_db()
+        self.assertEqual(self.recipient.status, 'failed')
+        self.assertEqual(self.recipient.api_error_code, 1004)
+        self.assertEqual(self.recipient.error_message, 'Invalid API key')
+
+    @patch('sms_management.provider.requests.post')
+    def test_timeout_is_unknown_and_will_not_be_retried(self, post):
+        post.side_effect = Timeout
+
+        submit_recipient(self.recipient, self.campaign)
+        submit_recipient(self.recipient, self.campaign)
+
+        self.recipient.refresh_from_db()
+        self.assertEqual(self.recipient.status, 'unknown')
+        self.assertIn('do not retry automatically', self.recipient.error_message)
+        post.assert_called_once()
+
+    @patch('sms_management.provider.requests.post')
+    def test_bulk_campaign_can_follow_successfully_submitted_test_sms(self, post):
+        test_campaign = SMSCampaign.objects.create(
+            created_by=self.user,
+            gateway='bulksmsbd',
+            audience='test',
+            title='Prior test',
+            content='Test',
+            status='submitted',
+        )
+        SMSRecipient.objects.create(
+            campaign=test_campaign,
+            recipient_type='test',
+            recipient_name='Test recipient',
+            phone_number='+8801700000010',
+            message='Test',
+            status='submitted',
+        )
+        campaign = SMSCampaign.objects.create(
+            created_by=self.user,
+            gateway='bulksmsbd',
+            audience='all_guardians',
+            title='Bulk campaign',
+            content='Notice',
+            recipient_count=2,
+        )
+        for last_digit in ('1', '2'):
+            SMSRecipient.objects.create(
+                campaign=campaign,
+                recipient_type='guardian',
+                recipient_name='Guardian',
+                phone_number=f'+880170000000{last_digit}',
+                message='Notice',
+            )
+        self.client.force_login(self.user)
+        response = Mock(status_code=200, ok=True)
+        response.json.return_value = {'response_code': 202}
+        post.return_value = response
+
+        result = self.client.post(
+            reverse('sms_management:confirm_send', args=(campaign.pk,)),
+            {
+                'confirmation_token': str(campaign.confirmation_token),
+                'confirm_send': 'yes',
+            },
+        )
+
+        self.assertEqual(result.status_code, 302)
+        campaign.refresh_from_db()
+        self.assertEqual(campaign.status, 'submitted')
+        self.assertEqual(post.call_count, 2)

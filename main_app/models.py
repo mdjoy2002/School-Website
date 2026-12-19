@@ -202,6 +202,34 @@ class AboutImage(CompressedUploadMixin, models.Model):
     IMAGE_FIELDS = ['image']
 
 # ৫. মূল শিক্ষক ও কর্মচারী মডেল
+STAFF_DESIGNATION_CHOICES = [
+    ('Office Assistant', 'Office Assistant'),
+    ('Office Staff', 'Office Staff'),
+    ('Clerk', 'Clerk'),
+    ('Accountant', 'Accountant'),
+    ('Night Guard', 'Night Guard'),
+    ('Security Guard', 'Security Guard'),
+    ('Cleaner', 'Cleaner'),
+    ('Aya', 'Aya'),
+    ('Peon', 'Peon'),
+    ('Library Assistant', 'Library Assistant'),
+    ('Lab Assistant', 'Lab Assistant'),
+    ('Cook', 'Cook'),
+    ('Other Staff', 'Other Staff'),
+]
+
+BLOOD_GROUP_CHOICES = [
+    ('A+', 'A+'),
+    ('A-', 'A-'),
+    ('B+', 'B+'),
+    ('B-', 'B-'),
+    ('AB+', 'AB+'),
+    ('AB-', 'AB-'),
+    ('O+', 'O+'),
+    ('O-', 'O-'),
+]
+
+
 class Teacher(CompressedUploadMixin, models.Model):
     TYPE_CHOICES = (
         ('HEAD', 'প্রতিষ্ঠান প্রধান'),
@@ -213,12 +241,7 @@ class Teacher(CompressedUploadMixin, models.Model):
         ('Assistant Headmaster', 'সহকারী প্রধান শিক্ষক'),
         ('Senior Teacher', 'সিনিয়র শিক্ষক'),
         ('Assistant Teacher', 'সহকারী শিক্ষক'),
-        ('Office Staff', 'অফিস স্টাফ'),
-        ('Clerk', 'ক্লার্ক'),
-        ('Accountant', 'হিসাবরক্ষক'),
-        ('Night Guard', 'নৈশ প্রহরী'),
-        ('Cleaner', 'পরিচ্ছন্ন কর্মী'),
-        ('Aya', 'আয়া'),
+        *STAFF_DESIGNATION_CHOICES,
     ]
     teacher_type = models.CharField(max_length=10, choices=TYPE_CHOICES, default='TEACHER', verbose_name="ধরণ")
     name = models.CharField(max_length=100, verbose_name="নাম")
@@ -228,6 +251,40 @@ class Teacher(CompressedUploadMixin, models.Model):
     IMAGE_FIELDS = ['image']
     phone = models.CharField(max_length=15, blank=True, null=True, verbose_name="ফোন নম্বর")
     email = models.EmailField(blank=True, null=True, verbose_name="ইমেইল")
+    permanent_address = models.TextField(blank=True, default="", verbose_name="Permanent Address")
+    current_address = models.TextField(blank=True, default="", verbose_name="Present Address")
+    blood_group = models.CharField(
+        max_length=3,
+        choices=BLOOD_GROUP_CHOICES,
+        blank=True,
+        default="",
+        verbose_name="Blood Group",
+    )
+    date_of_birth = models.DateField(null=True, blank=True, verbose_name="Date of Birth")
+    father_name_bangla = models.CharField(
+        max_length=100,
+        blank=True,
+        default="",
+        verbose_name="Father's Name (Bangla)",
+    )
+    father_name_english = models.CharField(
+        max_length=100,
+        blank=True,
+        default="",
+        verbose_name="Father's Name (English)",
+    )
+    mother_name_bangla = models.CharField(
+        max_length=100,
+        blank=True,
+        default="",
+        verbose_name="Mother's Name (Bangla)",
+    )
+    mother_name_english = models.CharField(
+        max_length=100,
+        blank=True,
+        default="",
+        verbose_name="Mother's Name (English)",
+    )
     order = models.PositiveIntegerField(default=0, verbose_name="ক্রমিক নং (সিরিয়াল)")
 
     def __str__(self): return self.name

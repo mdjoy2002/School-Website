@@ -23,9 +23,11 @@ class SMSAccessSettings(models.Model):
 
 class SMSCampaign(models.Model):
     GATEWAY_CHOICES = [
-        ('sms_net_bd', 'SMS.NET.BD (paid SMS)'),
+        ('bulksmsbd', 'BulkSMSBD (paid SMS)'),
         ('httpsms', 'httpSMS (Android phone SIM)'),
+        ('sms_net_bd', 'SMS.NET.BD (legacy)'),
     ]
+    ACTIVE_GATEWAY_CHOICES = GATEWAY_CHOICES[:2]
     AUDIENCE_CHOICES = [
         ('all_guardians', 'সকল অভিভাবক'),
         ('class_guardians', 'নির্বাচিত শ্রেণির অভিভাবক'),
@@ -40,7 +42,7 @@ class SMSCampaign(models.Model):
     STATUS_CHOICES = [
         ('draft', 'Awaiting confirmation'),
         ('sending', 'Sending'),
-        ('submitted', 'Submitted to SMS.NET.BD'),
+        ('submitted', 'Submitted to SMS provider'),
         ('accepted', 'Accepted by httpSMS'),
         ('sent', 'Sent (provider report)'),
         ('delivered', 'Delivered (provider confirmed)'),
@@ -59,7 +61,7 @@ class SMSCampaign(models.Model):
     gateway = models.CharField(
         max_length=16,
         choices=GATEWAY_CHOICES,
-        default='sms_net_bd',
+        default='bulksmsbd',
     )
     audience = models.CharField(max_length=32, choices=AUDIENCE_CHOICES)
     title = models.CharField(max_length=150, default='SMS Campaign')
@@ -85,13 +87,15 @@ class SMSCampaign(models.Model):
     @classmethod
     def gateway_has_successful_test_sms(cls, gateway_name):
         """
-        যাচাই করে নির্দিষ্ট গেটওয়েতে অন্তত একটি টেস্ট এসএমএস 
-        Sent, Delivered বা Accepted হয়েছে কি না।
+        যাচাই করে নির্দিষ্ট gateway-তে অন্তত একটি test SMS সফল হয়েছে কি না।
         """
+        successful_statuses = ['sent', 'delivered', 'accepted']
+        if gateway_name == 'bulksmsbd':
+            successful_statuses.append('submitted')
         return cls.objects.filter(
             gateway=gateway_name,
             recipients__recipient_type='test',
-            recipients__status__in=['sent', 'delivered', 'accepted']
+            recipients__status__in=successful_statuses,
         ).exists()
 
 
@@ -105,7 +109,7 @@ class SMSRecipient(models.Model):
     STATUS_CHOICES = [
         ('pending', 'Pending confirmation'),
         ('submitting', 'Submitting'),
-        ('submitted', 'Submitted to SMS.NET.BD'),
+        ('submitted', 'Submitted to SMS provider'),
         ('accepted', 'Accepted by httpSMS'),
         ('sent', 'Sent (provider report)'),
         ('delivered', 'Delivered (provider confirmed)'),

@@ -229,6 +229,9 @@
         </div>
     </div>
     <div class="portal-header-actions">
+        {% if is_student_account %}
+        <a href="{% url 'sms_management:personal_history' %}" class="btn btn-outline-light rounded-pill fw-semibold">SMS History</a>
+        {% endif %}
         <button type="button" class="theme-toggle-btn" id="themeToggleBtn" onclick="toggleTheme()">
             <span id="themeIcon">🌙</span> <span id="themeText" class="english-text">Dark Mode</span>
         </button>
@@ -443,6 +446,9 @@
                     <p class="text-muted small mb-3 english-text">Navigate easily between students and return to the main site.</p>
                     <div class="d-grid gap-2 nav-actions">
                         <a href="{% url 'home' %}" class="btn btn-outline-secondary shadow-sm english-text">Back to Home</a>
+                        {% if is_student_account %}
+                            <a href="{% url 'sms_management:personal_history' %}" class="btn btn-outline-primary shadow-sm english-text">My SMS History</a>
+                        {% endif %}
                         {% if prev_student_id %}
                             <a href="{% url 'student_profile' prev_student_id %}" class="btn btn-outline-primary shadow-sm english-text">Previous Student</a>
                         {% endif %}

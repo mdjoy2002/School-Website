@@ -140,6 +140,10 @@ class StudentPortalTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, f'action="{logout_url}"')
         self.assertContains(response, 'Logout')
+        self.assertContains(
+            response,
+            f'href="{reverse("sms_management:personal_history")}"',
+        )
 
         get_response = self.client.get(logout_url)
         self.assertEqual(get_response.status_code, 405)

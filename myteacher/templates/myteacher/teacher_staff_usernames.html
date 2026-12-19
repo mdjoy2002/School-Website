@@ -1,0 +1,218 @@
+{% extends 'myteacher/base.html' %}
+{% load static %}
+
+{% block title %}Teacher/Staff Usernames{% endblock %}
+
+{% block extra_head %}
+<style>
+    .credential-page { max-width: 1100px; margin: 0 auto; padding: 24px; }
+    .credential-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 18px;
+        padding: 16px 18px;
+        border: 1px solid var(--pt-line);
+        border-radius: 18px;
+        background: var(--pt-glass);
+        box-shadow: 0 10px 26px rgba(20, 45, 34, .08);
+    }
+    .credential-action {
+        display: inline-flex;
+        min-height: 42px;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        padding: 9px 14px;
+        border: 1px solid var(--pt-line);
+        border-radius: 12px;
+        background: var(--pt-field);
+        color: var(--pt-ink);
+        font: inherit;
+        font-size: .88rem;
+        font-weight: 700;
+        text-decoration: none;
+        cursor: pointer;
+    }
+    .credential-action--print { border-color: var(--pt-accent); background: var(--pt-accent); color: #fff; }
+    .credential-report {
+        padding: 28px;
+        border: 1px solid #dce5df;
+        border-radius: 16px;
+        background: #fff;
+        box-shadow: 0 12px 30px rgba(20, 45, 34, .1);
+        color: #17231d;
+    }
+    .credential-letterhead { display: flex; align-items: center; justify-content: center; gap: 14px; text-align: center; }
+    .credential-logo { width: 64px; height: 64px; object-fit: contain; }
+    .credential-letterhead h1 { margin: 0; font-size: 1.35rem; font-weight: 800; }
+    .credential-letterhead p { margin: 4px 0 0; font-size: .86rem; }
+    .credential-title { margin: 18px 0 4px; text-align: center; font-size: 1.15rem; font-weight: 750; }
+    .credential-date { margin: 0 0 14px; text-align: center; color: #57645c; font-size: .84rem; }
+    .credential-note {
+        margin: 0 0 14px;
+        padding: 10px 12px;
+        border: 1px solid #d7e5dc;
+        border-radius: 10px;
+        background: #f3f8f5;
+        color: #344b3c;
+        font-size: .88rem;
+    }
+    .credential-section-title { margin: 18px 0 8px; text-align: center; font-size: 1rem; font-weight: 750; }
+    .credential-table-wrap { overflow-x: auto; }
+    .credential-table { width: 100%; min-width: 820px; border-collapse: collapse; table-layout: fixed; font-size: .9rem; }
+    .credential-table th, .credential-table td { padding: 8px; border: 1px solid #9eaaa2; overflow-wrap: anywhere; vertical-align: middle; }
+    .credential-table th { background: #eaf2ed; text-align: center; }
+    .credential-table td:first-child, .credential-table td:nth-child(2) { text-align: center; }
+    .credential-photo { width: 42px; height: 50px; border-radius: 4px; object-fit: cover; }
+    .credential-screen-input { width: 100%; min-width: 120px; padding: 7px; border: 1px solid #aebbb2; border-radius: 7px; }
+    .credential-screen-input[type="password"] { letter-spacing: .12em; }
+    .credential-print-value { display: none; }
+    .credential-report.credentials-ready .credential-print-value { display: inline; }
+    .credential-errors { margin-bottom: 14px; padding: 12px 16px; border: 1px solid #e8b8b8; border-radius: 10px; background: #fff3f3; color: #842029; }
+    .credential-errors ul { margin: 0; padding-left: 20px; }
+    .credential-submit { display: flex; justify-content: flex-end; margin-top: 16px; }
+
+    @media print {
+        @page { size: A4 portrait; margin: 10mm; }
+        body.pt-body { min-height: 0; background: #fff !important; color: #17231d; }
+        .pt-main { width: 100%; margin: 0 !important; padding: 0 !important; }
+        .credential-page { width: 100%; max-width: none; margin: 0; padding: 0; }
+        .credential-actions, .pt-header, .portal-footer { display: none !important; }
+        .credential-screen, .credential-submit { display: none !important; }
+        .credential-print-value { display: inline !important; }
+        .credential-report { padding: 0; border: 0; border-radius: 0; box-shadow: none; }
+        .credential-letterhead { gap: 4mm; }
+        .credential-logo { width: 16mm; height: 16mm; }
+        .credential-letterhead h1 { font-size: 13pt; }
+        .credential-letterhead p { font-size: 7pt; }
+        .credential-title { margin: 4mm 0 1mm; font-size: 10pt; }
+        .credential-date { margin-bottom: 3mm; font-size: 7pt; }
+        .credential-note { margin-bottom: 3mm; padding: 2mm; border-radius: 0; font-size: 7pt; }
+        .credential-section-title { margin: 4mm 0 2mm; font-size: 9pt; }
+        .credential-table-wrap { overflow: visible; }
+        .credential-table { min-width: 0; font-size: 7.5pt; }
+        .credential-table thead { display: table-header-group; }
+        .credential-table tr { break-inside: avoid; page-break-inside: avoid; }
+        .credential-table th, .credential-table td { padding: 1.5mm; font-size: 7.5pt; }
+        .credential-table th:nth-child(2) { width: 11%; }
+        .credential-table th:nth-child(3) { width: 25%; }
+        .credential-table th:nth-child(4) { width: 19%; }
+        .credential-table th:nth-child(5) { width: 22.5%; }
+        .credential-table th:nth-child(6) { width: 22.5%; }
+        .credential-photo { width: 10mm; height: 12mm; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="credential-page">
+    <nav class="credential-actions" aria-label="Username report actions">
+        <a href="{% url 'myteacher:dashboard' %}" class="credential-action">
+            <i class="fas fa-arrow-left" aria-hidden="true"></i>Back to Dashboard
+        </a>
+        <button type="button" class="credential-action credential-action--print" onclick="window.print()">
+            <i class="fas fa-print" aria-hidden="true"></i>Print / Save as PDF
+        </button>
+    </nav>
+
+    <form method="post">
+        {% csrf_token %}
+        {% if credential_errors %}
+        <div class="credential-errors credential-screen" role="alert">
+            <strong>Credentials were not changed:</strong>
+            <ul>{% for error in credential_errors %}<li>{{ error }}</li>{% endfor %}</ul>
+        </div>
+        {% endif %}
+    <main class="credential-report{% if credentials_were_set %} credentials-ready{% endif %}">
+        <header class="credential-letterhead">
+            <img class="credential-logo" src="{% static 'images/logo.png' %}" alt="School logo">
+            <div>
+                <h1>Khondokar Naser Uddin High School</h1>
+                <p>Hazi Foyez Uddin Cross Road, Boyra, GPO-9000, Khulna</p>
+            </div>
+        </header>
+        <h2 class="credential-title">Teacher and Staff Login Credentials</h2>
+        <p class="credential-date">Prepared: {{ generated_on|date:"d M Y" }}</p>
+        <p class="credential-note credential-screen">
+            {% if credentials_were_set %}
+            The selected accounts were updated. Their new passwords appear in this report only now; print or save it before leaving this page. Old passwords are no longer valid.
+            {% else %}
+            Select each account you want to update, enter its username and a new password, then submit. Existing passwords cannot be recovered; unselected accounts are not changed.
+            {% endif %}
+            Passwords are never stored as readable text.
+        </p>
+
+        <h3 class="credential-section-title">Teacher Details</h3>
+        <div class="credential-table-wrap">
+            <table class="credential-table">
+                <thead>
+                    <tr>
+                        <th class="credential-screen">Update</th><th>Photo</th><th>Name</th>
+                        <th>Designation</th><th>Username</th><th>Password</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for account in teacher_accounts %}
+                    <tr>
+                        <td class="credential-screen"><input type="checkbox" name="teacher_{{ account.pk }}_update" {% if account.selected %}checked{% endif %} aria-label="Update {{ account.name }}"></td>
+                        <td>{% if account.photo.name %}<img class="credential-photo" src="{{ account.photo.url }}" alt="{{ account.name }}">{% else %}-{% endif %}</td>
+                        <td>{{ account.name }}</td>
+                        <td>{{ account.designation }}</td>
+                        <td>
+                            <span class="credential-print-value">{{ account.username }}</span>
+                            <input class="credential-screen-input credential-screen" type="text" name="teacher_{{ account.pk }}_username" value="{{ account.input_username }}" autocomplete="off" aria-label="{{ account.name }} username">
+                        </td>
+                        <td>
+                            <span class="credential-print-value">{% if account.password %}{{ account.password }}{% else %}Not changed{% endif %}</span>
+                            <input class="credential-screen-input credential-screen" type="password" name="teacher_{{ account.pk }}_password" autocomplete="new-password" aria-label="{{ account.name }} new password">
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="6">No teacher records found.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <h3 class="credential-section-title">Staff Details</h3>
+        <div class="credential-table-wrap">
+            <table class="credential-table">
+                <thead>
+                    <tr>
+                        <th class="credential-screen">Update</th><th>Photo</th><th>Name</th>
+                        <th>Designation</th><th>Username</th><th>Password</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for account in staff_accounts %}
+                    <tr>
+                        <td class="credential-screen"><input type="checkbox" name="staff_{{ account.pk }}_update" {% if account.selected %}checked{% endif %} aria-label="Update {{ account.name }}"></td>
+                        <td>{% if account.photo.name %}<img class="credential-photo" src="{{ account.photo.url }}" alt="{{ account.name }}">{% else %}-{% endif %}</td>
+                        <td>{{ account.name }}</td>
+                        <td>{{ account.designation }}</td>
+                        <td>
+                            <span class="credential-print-value">{{ account.username|default:"No login account" }}</span>
+                            <input class="credential-screen-input credential-screen" type="text" name="staff_{{ account.pk }}_username" value="{{ account.input_username }}" autocomplete="off" aria-label="{{ account.name }} username">
+                        </td>
+                        <td>
+                            <span class="credential-print-value">{% if account.password %}{{ account.password }}{% else %}Not changed{% endif %}</span>
+                            <input class="credential-screen-input credential-screen" type="password" name="staff_{{ account.pk }}_password" autocomplete="new-password" aria-label="{{ account.name }} new password">
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="6">No staff records found.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <div class="credential-submit credential-screen">
+            <button type="submit" class="credential-action credential-action--print">
+                <i class="fas fa-key" aria-hidden="true"></i>Apply Selected Credentials
+            </button>
+        </div>
+    </main>
+    </form>
+</div>
+{% endblock %}

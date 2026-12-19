@@ -729,16 +729,24 @@
 <body class="pt-body">
 
     <header class="pt-header no-print">
-        <div class="pt-header-inner{% if request.resolver_match.url_name == 'dashboard' %} is-dashboard{% endif %}">
+        <div class="pt-header-inner{% if request.resolver_match.url_name == 'dashboard' or is_personal_sms_history %} is-dashboard{% endif %}">
             <div class="pt-brand">
                 <span class="pt-brand-icon"><img class="pt-brand-logo" src="{% static 'images/logo.png' %}" alt="School logo"></span>
                 <div>
-                    <span class="pt-brand-title">MyTeacher Portal</span>
+                    <span class="pt-brand-title">{% if is_student_account %}Student Portal{% else %}MyTeacher Portal{% endif %}</span>
                     <span class="pt-brand-sub">School Management</span>
                 </div>
             </div>
 
-            {% if request.resolver_match.url_name != 'dashboard' %}
+            {% if is_school_staff %}
+            <nav class="pt-nav" aria-label="Main navigation">
+                <a href="{% url 'myteacher:staff_dashboard' %}" class="pt-nav-link is-active"><i class="fas fa-home"></i>Staff Dashboard</a>
+            </nav>
+            {% elif is_student_account %}
+            <nav class="pt-nav" aria-label="Main navigation">
+                <a href="{{ dashboard_url }}" class="pt-nav-link is-active"><i class="fas fa-home"></i>Student Dashboard</a>
+            </nav>
+            {% elif request.resolver_match.url_name != 'dashboard' and not is_personal_sms_history %}
             <nav class="pt-nav" aria-label="Main navigation">
                 <a href="{% url 'myteacher:dashboard' %}" class="pt-nav-link {% if request.resolver_match.url_name == 'dashboard' %}is-active{% endif %}"><i class="fas fa-home"></i>Dashboard</a>
                 <a href="{% url 'myteacher:view_routine' %}" class="pt-nav-link {% if request.resolver_match.url_name == 'view_routine' %}is-active{% endif %}"><i class="fas fa-calendar-check"></i>View Routine</a>
@@ -749,11 +757,15 @@
             {% endif %}
 
             <div class="pt-header-actions">
-                {% if request.resolver_match.url_name == 'dashboard' %}
+                {% if request.resolver_match.url_name == 'dashboard' or is_school_staff or is_student_account or is_personal_sms_history %}
+                {% if is_student_account %}
+                <a href="{{ dashboard_url }}" class="pt-home-link"><i class="fas fa-arrow-left" aria-hidden="true"></i>Back to Student Dashboard</a>
+                {% else %}
                 <a href="{% url 'home' %}" class="pt-home-link"><i class="fas fa-arrow-left" aria-hidden="true"></i>Back to Website</a>
                 {% endif %}
+                {% endif %}
                 {% if request.user.is_authenticated %}
-                <form method="post" action="{% url 'myteacher:logout' %}" class="pt-logout-form">
+                <form method="post" action="{% if is_student_account %}{% url 'student_logout' %}{% else %}{% url 'myteacher:logout' %}{% endif %}" class="pt-logout-form">
                     {% csrf_token %}
                     <button type="submit" class="pt-home-link pt-logout-button"><i class="fas fa-right-from-bracket" aria-hidden="true"></i>Logout</button>
                 </form>

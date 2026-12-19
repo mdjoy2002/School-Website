@@ -1,12 +1,16 @@
 from itertools import groupby
-from django.contrib.auth import logout
+from django.contrib.auth import get_user_model, logout, password_validation
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ValidationError
 from django.views.decorators.http import require_POST
 
 from django.core.signing import BadSignature, SignatureExpired, TimestampSigner
 from django.contrib import messages
 from django.shortcuts import render, redirect, get_object_or_404
-from .models import Student, TeacherSubjectAssignment, Mark, Subject, ExamRoutine, TeacherClassAssignment, Teacher, Testimonial
+from .models import (
+    Student, TeacherSubjectAssignment, Mark, Subject, ExamRoutine,
+    TeacherClassAssignment, Teacher, Testimonial, StaffAccount,
+)
 from students.models import StudentAdmitCard, StudentResultPublication
 from sms_management.access import user_can_access_sms
 from django.http import Http404, HttpResponse, HttpResponseBadRequest, HttpResponseForbidden
@@ -18,7 +22,7 @@ from django.conf import settings
 from django.contrib.staticfiles import finders
 from django.utils import timezone
 from django.utils._os import safe_join
-from main_app.models import SchoolInfo
+from main_app.models import Notice, SchoolInfo, Staff as SchoolStaff
 from decimal import Decimal, InvalidOperation
 from io import BytesIO
 from types import SimpleNamespace
@@ -126,6 +130,9 @@ def teacher_profile(request):
 
 @login_required
 def dashboard_view(request):
+    if StaffAccount.objects.filter(user_id=request.user.pk).exists():
+        return redirect('myteacher:staff_dashboard')
+
     teacher = getattr(request.user, 'teacher', None)
     is_head_teacher = is_head_or_admin(teacher, request.user)
     can_manage_sms = user_can_access_sms(request.user, teacher)
@@ -248,21 +255,270 @@ def dashboard_view(request):
 
 
 @login_required
+def staff_dashboard_view(request):
+    account = StaffAccount.objects.filter(
+        user_id=request.user.pk,
+    ).select_related('staff').first()
+    if account is None:
+        return HttpResponseForbidden("A staff account is required.")
+
+    notices = Notice.objects.filter(
+        is_active=True,
+        show_on_dashboard=True,
+    ).order_by('-created_at')[:6]
+    return render(request, 'myteacher/staff_dashboard.html', {
+        'account': account,
+        'staff': account.staff,
+        'notices': notices,
+        'is_school_staff': True,
+    })
+
+
+@login_required
+def staff_profile_view(request):
+    account = StaffAccount.objects.filter(
+        user_id=request.user.pk,
+    ).select_related('staff').first()
+    if account is None:
+        return HttpResponseForbidden("A staff account is required.")
+
+    return render(request, 'myteacher/staff_profile.html', {
+        'account': account,
+        'staff': account.staff,
+        'is_school_staff': True,
+    })
+
+
+@login_required
+def staff_management_view(request):
+    teacher = getattr(request.user, 'teacher', None)
+    if not is_head_or_admin(teacher, request.user):
+        return HttpResponseForbidden("Head teacher or administrator permission is required.")
+
+    staff_members = SchoolStaff.objects.filter(
+        teacher_type='STAFF',
+    ).select_related('myteacher_account__user').order_by('designation', 'name')
+    return render(request, 'myteacher/staff_management.html', {
+        'staff_members': staff_members,
+        'staff_admin_add_url': (
+            reverse('admin:myteacher_staffaccount_add')
+            if request.user.has_perm('myteacher.add_staffaccount')
+            else None
+        ),
+    })
+
+
+@login_required
 def teacher_directory_view(request):
     teacher = getattr(request.user, 'teacher', None)
     if not teacher or teacher.designation != 'Headmaster':
         return HttpResponseForbidden("Only the Headmaster can view the teacher directory.")
 
-    return render(request, 'myteacher/teacher_directory.html', {
-        'teacher_directory': Teacher.objects.order_by(
+    scope = request.GET.get('scope', 'all')
+    if scope not in {'all', 'teachers', 'staff'}:
+        scope = 'all'
+
+    teacher_directory = Teacher.objects.none()
+    if scope in {'all', 'teachers'}:
+        teacher_directory = Teacher.objects.order_by(
             Case(
                 When(designation='Headmaster', then=Value(0)),
                 default=Value(1),
                 output_field=IntegerField(),
             ),
             'teacher_name',
-        ),
+        )
+
+    staff_directory = SchoolStaff.objects.none()
+    if scope in {'all', 'staff'}:
+        staff_directory = SchoolStaff.objects.filter(
+            teacher_type='STAFF',
+        ).order_by('order', 'name')
+
+    return render(request, 'myteacher/teacher_directory.html', {
+        'teacher_directory': teacher_directory,
+        'staff_directory': staff_directory,
+        'directory_scope': scope,
     })
+
+
+@login_required
+def teacher_staff_usernames_view(request):
+    teacher = getattr(request.user, 'teacher', None)
+    if not teacher or teacher.designation != 'Headmaster':
+        return HttpResponseForbidden("Only the Headmaster can view teacher and staff usernames.")
+
+    teacher_accounts = list(Teacher.objects.select_related('user').order_by(
+        Case(
+            When(designation='Headmaster', then=Value(0)),
+            default=Value(1),
+            output_field=IntegerField(),
+        ),
+        'teacher_name',
+    ))
+    staff_accounts = list(SchoolStaff.objects.filter(
+        teacher_type='STAFF',
+    ).order_by('order', 'name'))
+    staff_login_accounts = {
+        account.staff_id: account
+        for account in StaffAccount.objects.filter(
+            staff__teacher_type='STAFF',
+        ).select_related('user')
+    }
+
+    errors = []
+    submitted_credentials = {}
+    posted_usernames = {}
+    selected_accounts = set()
+    if request.method == 'POST':
+        user_model = get_user_model()
+        username_field_name = user_model.USERNAME_FIELD
+        username_field = user_model._meta.get_field(username_field_name)
+        planned_updates = []
+        seen_usernames = set()
+        account_rows = [
+            ('teacher', profile, profile.user)
+            for profile in teacher_accounts
+        ] + [
+            (
+                'staff',
+                profile,
+                staff_login_accounts.get(profile.pk).user
+                if staff_login_accounts.get(profile.pk)
+                else None,
+            )
+            for profile in staff_accounts
+        ]
+
+        for account_type, profile, user in account_rows:
+            account_key = f'{account_type}_{profile.pk}'
+            if request.POST.get(f'{account_key}_update') != 'on':
+                continue
+
+            selected_accounts.add(account_key)
+            username = request.POST.get(f'{account_key}_username', '').strip()
+            password = request.POST.get(f'{account_key}_password', '')
+            posted_usernames[account_key] = username
+            row_label = getattr(profile, 'teacher_name', None) or profile.name
+
+            if not username or not password:
+                errors.append(f'{row_label}: select a username and enter a new password.')
+                continue
+
+            try:
+                username = username_field.clean(username, user)
+            except ValidationError as exc:
+                errors.extend(f'{row_label}: {message}' for message in exc.messages)
+                continue
+
+            duplicate_user = user_model._default_manager.filter(
+                **{username_field_name: username},
+            )
+            if user is not None:
+                duplicate_user = duplicate_user.exclude(pk=user.pk)
+            if duplicate_user.exists() or username in seen_usernames:
+                errors.append(f'{row_label}: that username is already in use.')
+                continue
+            seen_usernames.add(username)
+
+            candidate_user = user or user_model()
+            setattr(candidate_user, username_field_name, username)
+            try:
+                password_validation.validate_password(password, candidate_user)
+            except ValidationError as exc:
+                errors.extend(f'{row_label}: {message}' for message in exc.messages)
+                continue
+
+            planned_updates.append({
+                'account_type': account_type,
+                'profile': profile,
+                'user': user,
+                'username': username,
+                'password': password,
+            })
+
+        if not selected_accounts:
+            errors.append('Select at least one account to update.')
+
+        if not errors:
+            with transaction.atomic():
+                for update in planned_updates:
+                    user = update['user']
+                    if user is None:
+                        user = user_model()
+                        setattr(user, username_field_name, update['username'])
+                    else:
+                        setattr(user, username_field_name, update['username'])
+                    user.set_password(update['password'])
+                    user.save()
+
+                    if update['account_type'] == 'staff':
+                        staff_account = staff_login_accounts.get(update['profile'].pk)
+                        if staff_account is None:
+                            staff_account = StaffAccount(staff=update['profile'])
+                        staff_account.user = user
+                        staff_account.save()
+                        staff_login_accounts[update['profile'].pk] = staff_account
+                    submitted_credentials[
+                        f'{update["account_type"]}_{update["profile"].pk}'
+                    ] = {
+                        'username': update['username'],
+                        'password': update['password'],
+                    }
+
+    teacher_rows = []
+    for profile in teacher_accounts:
+        account_key = f'teacher_{profile.pk}'
+        credentials = submitted_credentials.get(account_key, {})
+        teacher_rows.append({
+            'pk': profile.pk,
+            'name': profile.teacher_name,
+            'designation': profile.get_designation_display(),
+            'photo': profile.teacher_img,
+            'username': credentials.get('username', profile.user.get_username()),
+            'password': credentials.get('password'),
+            'input_username': posted_usernames.get(
+                account_key,
+                profile.user.get_username(),
+            ),
+            'selected': account_key in selected_accounts and bool(errors),
+        })
+
+    staff_rows = []
+    for profile in staff_accounts:
+        account_key = f'staff_{profile.pk}'
+        staff_account = staff_login_accounts.get(profile.pk)
+        user = staff_account.user if staff_account else None
+        credentials = submitted_credentials.get(account_key, {})
+        staff_rows.append({
+            'pk': profile.pk,
+            'name': profile.name,
+            'designation': profile.get_designation_display(),
+            'photo': profile.image,
+            'username': credentials.get(
+                'username',
+                user.get_username() if user else None,
+            ),
+            'password': credentials.get('password'),
+            'input_username': posted_usernames.get(
+                account_key,
+                user.get_username() if user else '',
+            ),
+            'has_login': user is not None,
+            'selected': account_key in selected_accounts and bool(errors),
+        })
+
+    response = render(request, 'myteacher/teacher_staff_usernames.html', {
+        'teacher_accounts': teacher_rows,
+        'staff_accounts': staff_rows,
+        'generated_on': timezone.localdate(),
+        'credential_errors': errors,
+        'credentials_were_set': bool(submitted_credentials),
+    })
+    response['Referrer-Policy'] = 'no-referrer'
+    response['X-Robots-Tag'] = 'noindex, nofollow'
+    response['Cache-Control'] = 'private, no-store, no-cache, must-revalidate'
+    return response
 
 
 @login_required

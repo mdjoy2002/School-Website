@@ -63,6 +63,10 @@ HTTPSMS_PHONE_NUMBER = os.environ.get(
 HTTPSMS_FROM_NUMBER = HTTPSMS_PHONE_NUMBER
 HTTPSMS_WEBHOOK_SIGNING_KEY = os.environ.get('HTTPSMS_WEBHOOK_SIGNING_KEY', '')
 
+BULKSMSBD_API_KEY = os.environ.get('BULKSMSBD_API_KEY', '')
+BULKSMSBD_SENDER_ID = os.environ.get('BULKSMSBD_SENDER_ID', '')
+
+# Legacy credentials are kept only for historical SMS.NET.BD reports.
 SMS_GATEWAY_API_KEY = os.environ.get('SMS_GATEWAY_API_KEY', '')
 SMS_GATEWAY_SENDER_ID = os.environ.get('SMS_GATEWAY_SENDER_ID', '')
 SMS_GATEWAY_CONTENT_ID = os.environ.get('SMS_GATEWAY_CONTENT_ID', '')
@@ -94,6 +98,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'myteacher.middleware.StaffPortalMiddleware',
     'axes.middleware.AxesMiddleware',
     'main_app.middleware.ManualIPBlockingMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',

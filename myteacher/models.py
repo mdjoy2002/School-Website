@@ -393,6 +393,26 @@ class TeacherClassAssignment(models.Model):
         verbose_name_plural = "Teacher Class Assignments"
         unique_together = ('teacher', 'class_level')
 
+
+class StaffAccount(models.Model):
+    staff = models.OneToOneField(
+        'main_app.Teacher',
+        limit_choices_to={'teacher_type': 'STAFF'},
+        on_delete=models.PROTECT,
+        related_name='myteacher_account',
+    )
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        blank=True,
+        null=True,
+        on_delete=models.SET_NULL,
+        related_name='school_staff_account',
+    )
+
+    def __str__(self):
+        username = self.user.get_username() if self.user else 'No login'
+        return f'{self.staff.name} ({username})'
+
 # 5. Assignment Model (UPDATED)
 class TeacherSubjectAssignment(models.Model):
     def generate_assign_id():

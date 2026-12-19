@@ -5,12 +5,15 @@ from functools import wraps
 
 from django.conf import settings
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ObjectDoesNotExist
 from django.db import DatabaseError
 from django.contrib.auth.views import redirect_to_login
 from django.db import transaction
 from django.core.exceptions import PermissionDenied
-from django.db.models import Count, Prefetch, Q, Sum
+from django.core.paginator import Paginator
+from django.db.models import Count, DateTimeField, Prefetch, Q, Sum
+from django.db.models.functions import Coalesce
 from django.http import HttpResponse, HttpResponseBadRequest, HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -19,6 +22,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
 from students.models import Student
+from myteacher.models import StaffAccount
 
 from .forms import SMSComposeForm
 from .access import user_can_access_sms
@@ -27,6 +31,7 @@ from .services import (
     process_webhook_event,
     render_personalized_message,
     resolve_recipients,
+    sms_message_metrics,
     verify_webhook_token,
 )
 from .provider import (
@@ -40,6 +45,78 @@ from .provider import (
 
 
 logger = logging.getLogger(__name__)
+
+
+def _recipient_previews(recipients):
+    return [
+        {
+            'recipient': recipient,
+            **sms_message_metrics(recipient.message),
+        }
+        for recipient in recipients
+    ]
+
+
+@login_required
+def personal_sms_history(request):
+    student = getattr(request.user, 'student_profile', None)
+    is_student_account = False
+    is_school_staff = False
+    if student:
+        recipients = SMSRecipient.objects.filter(
+            recipient_type='guardian',
+            students=student,
+        )
+        is_student_account = True
+        role = 'Student'
+        dashboard_url = reverse('student_profile', args=(student.student_id,))
+    else:
+        staff_account = StaffAccount.objects.filter(
+            user_id=request.user.pk,
+        ).select_related('staff').first()
+        if staff_account:
+            recipients = SMSRecipient.objects.filter(
+                recipient_type='office_staff',
+                office_staff_record=staff_account.staff,
+            )
+            is_school_staff = True
+            role = 'Staff'
+            dashboard_url = reverse('myteacher:staff_dashboard')
+        else:
+            teacher = getattr(request.user, 'teacher', None)
+            if not teacher:
+                return HttpResponseForbidden("An active student, teacher, or staff profile is required.")
+            recipients = SMSRecipient.objects.filter(
+                recipient_type='teacher',
+                teacher=teacher,
+            )
+            role = 'Teacher'
+            dashboard_url = reverse('myteacher:dashboard')
+
+    recipients = recipients.filter(
+        status__in=('submitted', 'accepted', 'sent', 'delivered', 'failed', 'expired', 'unknown'),
+    ).exclude(
+        campaign__status='draft',
+    ).select_related(
+        'campaign',
+    ).annotate(
+        history_at=Coalesce(
+            'sent_at',
+            'submitted_at',
+            'created_at',
+            output_field=DateTimeField(),
+        ),
+    ).order_by('-history_at', '-pk')
+    page_obj = Paginator(recipients, 20).get_page(request.GET.get('page'))
+
+    return render(request, 'sms_management/personal_history.html', {
+        'page_obj': page_obj,
+        'role': role,
+        'dashboard_url': dashboard_url,
+        'is_student_account': is_student_account,
+        'is_school_staff': is_school_staff,
+        'is_personal_sms_history': True,
+    })
 
 
 def sms_admin_required(view_func):
@@ -83,22 +160,18 @@ def dashboard(request):
                     recipients,
                     excluded_count,
                 )
-                gateway_type = form.cleaned_data.get('gateway', 'sms_net_bd')
+                gateway_type = form.cleaned_data.get('gateway', 'bulksmsbd')
                 return render(
                     request,
                     'sms_management/confirm_send.html',
                     {
                         'campaign': campaign,
                         'recipients': campaign.recipients.all(),
+                        'recipient_previews': _recipient_previews(
+                            campaign.recipients.all()
+                        ),
                         'excluded_count': campaign.excluded_count,
                         'duplicate_count': duplicate_count,
-                        'balance': request.session.get('sms_gateway_balance'),
-                        'balance_required': gateway_type == 'sms_net_bd',
-                        'bulk_content_id_ready': (
-                            gateway_type != 'sms_net_bd'
-                            or campaign.recipient_count <= 1
-                            or bool(getattr(settings, 'SMS_GATEWAY_CONTENT_ID', ''))
-                        ),
                     },
                 )
     else:
@@ -127,7 +200,7 @@ def dashboard(request):
         row['recipient_type']: row['total']
         for row in SMSRecipient.objects.values('recipient_type').annotate(total=Count('id'))
     }
-    test_delivered = SMSCampaign.gateway_has_successful_test_sms('sms_net_bd') or SMSCampaign.gateway_has_successful_test_sms('httpsms')
+    test_delivered = SMSCampaign.gateway_has_successful_test_sms('bulksmsbd') or SMSCampaign.gateway_has_successful_test_sms('httpsms')
     campaign_stats = SMSCampaign.objects.aggregate(
         total=Count('id'),
         recipients=Sum('recipient_count'),
@@ -142,6 +215,7 @@ def dashboard(request):
     return render(request, 'sms_management/dashboard.html', {
         'form': form,
         'selected_student_ids': request.POST.getlist('selected_students') if request.method == 'POST' else [],
+        'student_selection_submitted': request.method == 'POST',
         'campaigns': campaigns,
         'recipient_type_filter': recipient_type,
         'history_counts': history_counts,
@@ -153,9 +227,11 @@ def dashboard(request):
         'test_delivered': test_delivered,
         'campaign_stats': campaign_stats,
         'recipient_stats': recipient_stats,
-        'balance': request.session.get('sms_gateway_balance'),
         'api_configured': bool(
-            getattr(settings, 'SMS_GATEWAY_API_KEY', '')
+            (
+                getattr(settings, 'BULKSMSBD_API_KEY', '')
+                and getattr(settings, 'BULKSMSBD_SENDER_ID', '')
+            )
             or (
                 getattr(settings, 'HTTPSMS_API_KEY', '')
                 and (
@@ -164,7 +240,10 @@ def dashboard(request):
                 )
             )
         ),
-        'sms_net_configured': bool(getattr(settings, 'SMS_GATEWAY_API_KEY', '')),
+        'bulksmsbd_configured': bool(
+            getattr(settings, 'BULKSMSBD_API_KEY', '')
+            and getattr(settings, 'BULKSMSBD_SENDER_ID', '')
+        ),
         'httpsms_configured': bool(
             getattr(settings, 'HTTPSMS_API_KEY', '')
             and (
@@ -172,7 +251,6 @@ def dashboard(request):
                 or getattr(settings, 'HTTPSMS_FROM_NUMBER', '')
             )
         ),
-        'content_id_configured': bool(getattr(settings, 'SMS_GATEWAY_CONTENT_ID', '')),
     })
 
 
@@ -198,15 +276,9 @@ def review_pending_campaign(request, campaign_id):
         {
             'campaign': campaign,
             'recipients': recipients,
+            'recipient_previews': _recipient_previews(recipients),
             'excluded_count': campaign.excluded_count,
             'duplicate_count': 0,
-            'balance': request.session.get('sms_gateway_balance'),
-            'balance_required': campaign.gateway == 'sms_net_bd',
-            'bulk_content_id_ready': (
-                campaign.gateway != 'sms_net_bd'
-                or recipients.count() <= 1
-                or bool(getattr(settings, 'SMS_GATEWAY_CONTENT_ID', ''))
-            ),
             'is_reviewing_pending': True,
         },
     )
@@ -255,13 +327,14 @@ def students_for_class(request):
             'class_level': student.current_class,
             'roll': student.class_roll,
             'guardian': student.father_name or student.mother_name,
+            'phone': student.mobile_num or '',
             'photo_url': photo_url,
         })
     return JsonResponse({'students': student_data})
 
 
 def _create_draft_campaign(request, form_data, recipient_data, excluded_count):
-    gateway_val = form_data.get('gateway', 'sms_net_bd')
+    gateway_val = form_data.get('gateway', 'bulksmsbd')
     with transaction.atomic():
         campaign = SMSCampaign.objects.create(
             created_by=request.user,
@@ -314,6 +387,12 @@ def confirm_send(request, campaign_id):
         status='draft',
         confirmation_token=confirmation_token,
     )
+    if campaign.gateway == 'sms_net_bd':
+        messages.error(
+            request,
+            'SMS.NET.BD is no longer available for sending. Create a new campaign with BulkSMSBD or httpSMS.',
+        )
+        return redirect('sms_management:dashboard')
     if request.POST.get('confirm_send') != 'yes':
         messages.error(request, 'Please explicitly confirm the recipient list and message before sending.')
         return redirect('sms_management:dashboard')
@@ -322,23 +401,18 @@ def confirm_send(request, campaign_id):
     if campaign.audience != 'test' and not SMSCampaign.gateway_has_successful_test_sms(campaign.gateway):
         messages.error(
             request,
-            'Bulk SMS is locked until a test SMS has a Sent, Delivered, or Accepted status on the selected gateway.',
+            'Bulk SMS is locked until a test SMS is successfully submitted or accepted on the selected gateway.',
         )
         return redirect('sms_management:dashboard')
 
-    if (
-        campaign.gateway == 'sms_net_bd'
-        and campaign.recipient_count > 1
-        and not getattr(settings, 'SMS_GATEWAY_CONTENT_ID', '')
+    if campaign.gateway == 'bulksmsbd' and not (
+        getattr(settings, 'BULKSMSBD_API_KEY', '')
+        and getattr(settings, 'BULKSMSBD_SENDER_ID', '')
     ):
         messages.error(
             request,
-            'SMS_GATEWAY_CONTENT_ID must contain an approved content ID before a bulk campaign can be sent.',
+            'BULKSMSBD_API_KEY and BULKSMSBD_SENDER_ID must be configured in the server environment.',
         )
-        return redirect('sms_management:dashboard')
-
-    if campaign.gateway == 'sms_net_bd' and not getattr(settings, 'SMS_GATEWAY_API_KEY', ''):
-        messages.error(request, 'SMS_GATEWAY_API_KEY is not configured in the server environment.')
         return redirect('sms_management:dashboard')
     
     if campaign.gateway == 'httpsms' and not (
@@ -412,8 +486,8 @@ def confirm_send(request, campaign_id):
         else:
             messages.success(
                 request,
-                f'{submitted_count} SMS request(s) were submitted to SMS.NET.BD. '
-                'Check each provider report for its latest status.',
+                f'{submitted_count} SMS request(s) were submitted to BulkSMSBD. '
+                'Submission is not a delivery confirmation.',
             )
     return redirect('sms_management:dashboard')
 
