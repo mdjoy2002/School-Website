@@ -137,23 +137,32 @@
             display: block;
             width: 100%;
             margin: 0;
-            padding: 0;
+            padding: .8mm 0;
             font-size: 10.5pt;
             font-weight: 700;
             color: var(--ink);
         }
-        .subject-total-label {
-            display: block;
-            padding: .25mm 0 .15mm;
-            border-bottom: 1px solid var(--rule-strong);
-            font-size: 7.5pt;
-            line-height: 1;
+        .summary-fraction {
+            display: inline-grid;
+            grid-template-rows: auto auto;
+            justify-items: center;
+            min-width: 16mm;
+            font-size: 10.5pt;
+            line-height: 1.05;
         }
-        .subject-total-value {
+        .summary-fraction-numerator,
+        .summary-fraction-denominator {
             display: block;
-            padding: .35mm 0 .45mm;
-            font-size: 11pt;
-            line-height: 1;
+            width: 100%;
+            padding: 0 .5mm;
+            font-weight: 700;
+        }
+        .summary-fraction-numerator {
+            padding-bottom: .15mm;
+            border-bottom: 1px solid var(--rule-strong);
+        }
+        .summary-fraction-denominator {
+            padding-top: .15mm;
         }
         .subject-grade {
             display: block;
@@ -326,16 +335,13 @@
                         {% if mark %}
                         {% if mark.show_subjective_mark or mark.show_objective_mark or mark.show_practical_mark or mark.show_class_test_mark %}
                         <div class="component-marks">
-                            {% if mark.show_subjective_mark %}<span class="component-mark"><span class="component-mark-label">Sub</span><strong>{{ mark.subjective_mark|floatformat:0 }}</strong></span>{% endif %}
-                            {% if mark.show_objective_mark %}<span class="component-mark"><span class="component-mark-label">Obj</span><strong>{{ mark.objective_mark|floatformat:0 }}</strong></span>{% endif %}
-                            {% if mark.show_practical_mark %}<span class="component-mark"><span class="component-mark-label">Pra</span><strong>{{ mark.practical_mark|floatformat:0 }}</strong></span>{% endif %}
-                            {% if mark.show_class_test_mark %}<span class="component-mark"><span class="component-mark-label">CT</span><strong>{{ mark.class_test_mark|floatformat:0 }}</strong></span>{% endif %}
+                            {% if mark.show_subjective_mark %}<span class="component-mark"><span class="component-mark-label">S</span><strong>{{ mark.subjective_mark|floatformat:0 }}</strong></span>{% endif %}
+                            {% if mark.show_objective_mark %}<span class="component-mark"><span class="component-mark-label">O</span><strong>{{ mark.objective_mark|floatformat:0 }}</strong></span>{% endif %}
+                            {% if mark.show_practical_mark %}<span class="component-mark"><span class="component-mark-label">P</span><strong>{{ mark.practical_mark|floatformat:0 }}</strong></span>{% endif %}
+                            {% if mark.show_class_test_mark %}<span class="component-mark"><span class="component-mark-label">C</span><strong>{{ mark.class_test_mark|floatformat:0 }}</strong></span>{% endif %}
                         </div>
                         {% endif %}
-                        <span class="subject-total">
-                            <span class="subject-total-label">T</span>
-                            <strong class="subject-total-value">{{ mark.total_mark|floatformat:0 }}</strong>
-                        </span>
+                        <strong class="subject-total">{{ mark.total_mark|floatformat:0 }}</strong>
                         {% if mark.combined_pair_start %}
                         <div class="combined-pair-grade">{{ mark.combined_pair_grade }}</div>
                         {% elif not mark.combined_pair_member %}
@@ -344,7 +350,12 @@
                         {% endif %}
                     </td>
                     {% endfor %}
-                    <td class="numeric summary-value"><span class="summary-scale">{{ result.total_marks|floatformat:0 }} / {{ result.total_possible_marks|floatformat:0 }}</span></td>
+                    <td class="numeric summary-value">
+                        <span class="summary-fraction">
+                            <strong class="summary-fraction-numerator">{{ result.total_marks|floatformat:0 }}</strong>
+                            <strong class="summary-fraction-denominator">{{ result.total_possible_marks|floatformat:0 }}</strong>
+                        </span>
+                    </td>
                     <td class="numeric summary-value"><span class="summary-scale">{{ result.overall_gpa }}</span></td>
                     <td class="grade summary-value{% if result.overall_grade == 'F' %} failed-cell{% endif %}"><span class="summary-scale">{{ result.overall_grade }}</span></td>
                     <td class="numeric summary-value"><span class="summary-scale">{% if not result.hide_class_ranking %}{{ result.position_display|default:"-" }}{% endif %}</span></td>
