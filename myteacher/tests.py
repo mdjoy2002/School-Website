@@ -4211,6 +4211,12 @@ class ResultSummarySubjectCodeTests(TestCase):
             'overall_gpa': Decimal('0.00'),
             'total_marks': Decimal('425.00'),
         }
+        two_failed_lower_mark = {
+            'result_status': 'Fail',
+            'failed_subject_count': 2,
+            'overall_gpa': Decimal('0.00'),
+            'total_marks': Decimal('400.00'),
+        }
         one_failed = {
             'result_status': 'Fail',
             'failed_subject_count': 1,
@@ -4225,13 +4231,14 @@ class ResultSummarySubjectCodeTests(TestCase):
         }
 
         ranked = sorted(
-            [two_failed, one_failed, passed],
+            [two_failed_lower_mark, two_failed, one_failed, passed],
             key=_result_ranking_key,
         )
 
         self.assertIs(ranked[0], passed)
         self.assertIs(ranked[1], one_failed)
         self.assertIs(ranked[2], two_failed)
+        self.assertIs(ranked[3], two_failed_lower_mark)
 
     def test_failed_students_receive_positions_after_passed_students(self):
         subject = Subject.objects.create(
