@@ -40,6 +40,7 @@ from myteacher.models import (
 )
 from myteacher.views import (
     _get_annual_result_positions,
+    _result_ranking_key,
     _result_card_verification_url,
     get_student_result_summary,
     mark_entry_view,
@@ -4202,6 +4203,35 @@ class ResultSummarySubjectCodeTests(TestCase):
         self.assertEqual(lower_total_summary['position_display'], '2nd')
         self.assertEqual(third_summary['position'], 3)
         self.assertEqual(third_summary['position_display'], '3rd')
+
+    def test_failed_subject_count_precedes_total_marks_in_ranking(self):
+        two_failed = {
+            'result_status': 'Fail',
+            'failed_subject_count': 2,
+            'overall_gpa': Decimal('0.00'),
+            'total_marks': Decimal('425.00'),
+        }
+        one_failed = {
+            'result_status': 'Fail',
+            'failed_subject_count': 1,
+            'overall_gpa': Decimal('0.00'),
+            'total_marks': Decimal('325.00'),
+        }
+        passed = {
+            'result_status': 'Pass',
+            'failed_subject_count': 0,
+            'overall_gpa': Decimal('4.50'),
+            'total_marks': Decimal('250.00'),
+        }
+
+        ranked = sorted(
+            [two_failed, one_failed, passed],
+            key=_result_ranking_key,
+        )
+
+        self.assertIs(ranked[0], passed)
+        self.assertIs(ranked[1], one_failed)
+        self.assertIs(ranked[2], two_failed)
 
     def test_failed_students_receive_positions_after_passed_students(self):
         subject = Subject.objects.create(

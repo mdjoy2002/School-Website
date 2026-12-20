@@ -2111,12 +2111,21 @@ def _result_ranking_key(result):
         total_marks = Decimal(str(result.get('total_marks') or '0'))
     except (InvalidOperation, TypeError, ValueError):
         total_marks = Decimal('0.00')
+
+    if result.get('result_status') == 'Pass':
+        return (
+            0,
+            0,
+            -overall_gpa,
+            -total_marks,
+        )
+
+    failed_subject_count = int(result.get('failed_subject_count') or 0)
     return (
-        0 if result.get('result_status') == 'Pass' else 1,
-        result.get('failed_subject_count', 0)
-        if result.get('result_status') != 'Pass' else 0,
-        -overall_gpa,
+        1,
+        failed_subject_count,
         -total_marks,
+        -overall_gpa,
     )
 
 
