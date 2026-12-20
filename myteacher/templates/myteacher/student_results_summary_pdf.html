@@ -11,7 +11,18 @@
         }
         @page { size: A4 landscape; margin: 8mm 8mm 22mm; }
         * { box-sizing: border-box; }
-        html, body { margin: 0; padding: 0; color: #17231d; background: #fff; }
+        :root {
+            --ink: #17231d;
+            --green: #124734;
+            --muted: #6a776f;
+            --rule: #a9b8af;
+            --rule-strong: #52675d;
+            --tint: #eef3ef;
+            --zebra: #f8faf8;
+            --red: #b3261e;
+            --red-tint: #fbf1f0;
+        }
+        html, body { margin: 0; padding: 0; color: var(--ink); background: #fff; }
         body {
             font-family: 'Times New Roman', Times, 'Kalpurush', serif;
             font-size: 8.5pt;
@@ -40,46 +51,109 @@
             padding: 1mm 2mm 2mm;
             background: #fff;
         }
-        .report-logo {
-            width: 17mm;
-            height: 17mm;
-            flex: 0 0 17mm;
-            object-fit: contain;
-        }
+        .report-logo { width: 17mm; height: 17mm; flex: 0 0 17mm; object-fit: contain; }
         .school-name { width: 100%; text-align: center; line-height: 1.15; white-space: normal; }
-        .school-name strong { display: block; color: #124734; font-size: 13pt; }
+        .school-name strong { display: block; color: var(--green); font-size: 13pt; }
         .school-name span { display: block; margin-top: .4mm; font-size: 7.5pt; }
         .school-contact { display: block; color: #46564d; font-size: 7pt; }
         .report-meta { min-width: 48mm; text-align: right; line-height: 1.35; }
-        .report-title { font-size: 9pt; font-weight: 700; color: #124734; }
+        .report-title { font-size: 9pt; font-weight: 700; color: var(--green); }
         .class-section + .class-section { break-before: page; page-break-before: always; }
-        .result-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 7pt; }
+
+        /* ---------- Table frame ---------- */
+        .result-table {
+            width: 100%;
+            border-collapse: collapse;
+            table-layout: fixed;
+            font-size: 7pt;
+            border: 1px solid var(--rule-strong);
+        }
         .result-table thead { display: table-header-group; }
-        .result-table th, .result-table td { border: .7px solid #52675d; padding: .4mm .35mm; vertical-align: middle; overflow-wrap: anywhere; }
-        .result-table thead th { background: #e8efea; color: #124734; text-align: center; font-weight: 700; }
-        .result-table thead th.letterhead-cell { padding: 0; border: 0; border-bottom: 1.2px solid #124734; background: #fff; color: #17231d; }
+        .result-table th, .result-table td {
+            border: .5px solid var(--rule);
+            padding: .5mm .4mm;
+            vertical-align: middle;
+            overflow-wrap: anywhere;
+        }
+        .result-table thead th {
+            background: var(--tint);
+            color: var(--green);
+            text-align: center;
+            font-weight: 700;
+            border-bottom: 1px solid var(--rule-strong);
+        }
+        .result-table thead th.letterhead-cell {
+            padding: 0; border: 0; border-bottom: 1.2px solid var(--green);
+            background: #fff; color: var(--ink);
+        }
         .result-table thead th.summary-heading { font-size: 8pt; }
         .result-table tbody tr { break-inside: avoid; page-break-inside: avoid; }
-        .result-table .class-heading th { padding: .8mm 1.5mm; background: #e8efea; color: #124734; text-align: left; font-size: 8.5pt; }
-        .result-table .student-row:nth-child(even) td { background: #f6f9f7; }
+        .result-table .class-heading th {
+            padding: .8mm 1.5mm; background: var(--tint); color: var(--green);
+            text-align: left; font-size: 8.5pt; border-bottom: .5px solid var(--rule);
+        }
+        .result-table .student-row:nth-child(even) td { background: var(--zebra); }
         .result-table .photo-cell { width: 15mm; text-align: center; }
-        .student-photo { width: 9mm; height: 12mm; object-fit: cover; }
-        .no-photo { color: #69766f; font-size: 7.5pt; }
-        .details strong { display: block; font-size: 8.2pt; }
-        .details small { display: block; margin-top: .3mm; color: #46564d; line-height: 1.15; font-size: 7.2pt; }
-        .subject-heading { padding: .4mm .2mm !important; font-size: 6pt; line-height: 1.05; overflow-wrap: anywhere; }
-        .subject-mark { padding: .5mm .25mm !important; text-align: center; font-size: 8pt; line-height: 1.1; }
-        .subject-mark > span:first-child, .summary-scale { display: inline-block; transform: scale(1.2); transform-origin: center; }
-        .component-marks { display: grid; grid-template-columns: minmax(0, 1fr); gap: .45mm; margin-bottom: .5mm; }
-        .component-mark { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 1mm; padding: .35mm .8mm; border: .5px solid #9aada2; border-radius: .6mm; background: #f7faf8; line-height: 1.05; }
-        .component-mark-label { font-size: 7.5pt; font-weight: 700; }
-        .component-mark strong { font-size: 9pt; white-space: nowrap; }
-        .subject-mark .subject-total { display: block; margin-top: .4mm; font-size: 8.5pt; font-weight: 700; }
-        .subject-mark .subject-grade { display: block; margin-top: .3mm; color: #124734; font-size: 9pt; font-weight: 700; transform: scale(1.1); }
-        .summary-value { font-size: 10pt; }
-        .failed-cell, .failed-cell .subject-grade { color: #c62828 !important; }
+        .student-photo { width: 9mm; height: 12mm; object-fit: cover; border: .5px solid var(--rule); }
+        .no-photo { color: var(--muted); font-size: 7.5pt; }
+
+        .details strong { display: block; font-size: 8.4pt; color: var(--ink); }
+        .details small { display: block; margin-top: .3mm; color: var(--muted); line-height: 1.2; font-size: 7pt; }
+
+        .subject-heading { padding: .5mm .2mm !important; font-size: 6.2pt; line-height: 1.1; overflow-wrap: anywhere; }
+
+        /* ---------- Subject mark cell ----------
+           top: component marks in one ruled row
+           bottom: total, then grade */
+        .subject-mark { padding: 0 !important; text-align: center; font-size: 8pt; line-height: 1.1; }
+
+        .component-marks {
+            display: grid;
+            grid-auto-flow: column;
+            grid-auto-columns: minmax(0, 1fr);
+            border-bottom: .5px solid var(--rule);
+            margin: 0;
+        }
+        .component-mark {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: .5mm .1mm .4mm;
+            line-height: 1.05;
+        }
+        .component-mark + .component-mark { border-left: .5px solid var(--rule); }
+        .component-mark-label { font-size: 5.8pt; font-weight: 400; color: var(--muted); }
+        .component-mark strong { font-size: 8pt; font-weight: 700; white-space: nowrap; }
+
+        .subject-total {
+            display: block;
+            padding: .7mm 0 0;
+            font-size: 9pt;
+            font-weight: 700;
+            color: var(--ink);
+        }
+        .subject-grade {
+            display: block;
+            padding: 0 0 .7mm;
+            font-size: 8.5pt;
+            font-weight: 700;
+            color: var(--green);
+        }
+
+        /* failed subject: colour only, no extra decoration */
+        .result-table .student-row td.failed-cell { background: var(--red-tint); }
+        .failed-cell .subject-total,
+        .failed-cell .subject-grade,
+        .failed-cell .component-mark strong { color: var(--red); }
+
+        /* ---------- Summary cells ---------- */
+        .summary-scale { display: inline-block; font-size: 1.1em; }
+        .summary-value { font-size: 9.5pt; font-weight: 700; }
         .numeric { text-align: center; white-space: nowrap; }
-        .grade { text-align: center; font-size: 10pt; font-weight: 700; color: #124734; }
+        .grade { text-align: center; color: var(--green); }
+        .grade.failed-cell, .grade.failed-cell .summary-scale { color: var(--red); }
+
         .headmaster-signature {
             width: 48mm;
             margin: 7mm 8mm 3mm auto;
@@ -89,7 +163,7 @@
         }
         .headmaster-signature .sign-line {
             display: block;
-            border-top: .8px solid #17231d;
+            border-top: .8px solid var(--ink);
             padding-top: 1.2mm;
             font-size: 9pt;
             font-weight: 700;
@@ -104,7 +178,7 @@
             grid-template-columns: 1fr 1fr 1fr;
             align-items: center;
             padding-top: 1.5mm;
-            border-top: .7px solid #124734;
+            border-top: .7px solid var(--green);
             color: #46564d;
             font-size: 8pt;
         }
@@ -115,9 +189,9 @@
         .print-toolbar button {
             padding: 9px 16px;
             border: 0;
-            border-radius: 6px;
+            border-radius: 4px;
             color: #fff;
-            background: #124734;
+            background: var(--green);
             font: inherit;
             cursor: pointer;
         }
@@ -148,7 +222,7 @@
                         <div class="report-header">
                             <img class="report-logo" src="{% static 'images/logo.png' %}" alt="">
                             <div class="school-name">
-                                <strong class="bangla-text">খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়</strong>
+                                <strong class="bangla-text">খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়</strong>
                                 <span class="english-text">Khondokar Naser Uddin High School</span>
                                 <span class="school-contact">
                                     বয়রা, খুলনা, বাংলাদেশ
@@ -194,7 +268,7 @@
                             <span class="no-photo">No photo</span>
                         {% endif %}
                     </td>
-                    <td class="numeric">{{ result.student.class_roll }}</td>
+                    <td class="numeric summary-value">{{ result.student.class_roll }}</td>
                     <td class="details">
                         <strong>{{ result.student.full_name }}</strong>
                         <small>ID: {{ result.student.student_id }} · Father: {{ result.student.father_name }} · Mother: {{ result.student.mother_name }} · Religion: {{ result.student.religion|default:"N/A" }} · Group: {{ result.student.get_group_display|default:"N/A" }}</small>
@@ -205,13 +279,13 @@
                         {% if mark %}
                         {% if mark.show_subjective_mark or mark.show_objective_mark or mark.show_practical_mark or mark.show_class_test_mark %}
                         <div class="component-marks">
-                            {% if mark.show_subjective_mark %}<span class="component-mark"><span class="component-mark-label">S</span><strong>{{ mark.subjective_mark|floatformat:0 }}</strong></span>{% endif %}
-                            {% if mark.show_objective_mark %}<span class="component-mark"><span class="component-mark-label">O</span><strong>{{ mark.objective_mark|floatformat:0 }}</strong></span>{% endif %}
-                            {% if mark.show_practical_mark %}<span class="component-mark"><span class="component-mark-label">P</span><strong>{{ mark.practical_mark|floatformat:0 }}</strong></span>{% endif %}
-                            {% if mark.show_class_test_mark %}<span class="component-mark"><span class="component-mark-label">C</span><strong>{{ mark.class_test_mark|floatformat:0 }}</strong></span>{% endif %}
+                            {% if mark.show_subjective_mark %}<span class="component-mark"><span class="component-mark-label">Sub</span><strong>{{ mark.subjective_mark|floatformat:0 }}</strong></span>{% endif %}
+                            {% if mark.show_objective_mark %}<span class="component-mark"><span class="component-mark-label">Obj</span><strong>{{ mark.objective_mark|floatformat:0 }}</strong></span>{% endif %}
+                            {% if mark.show_practical_mark %}<span class="component-mark"><span class="component-mark-label">Prac</span><strong>{{ mark.practical_mark|floatformat:0 }}</strong></span>{% endif %}
+                            {% if mark.show_class_test_mark %}<span class="component-mark"><span class="component-mark-label">CT</span><strong>{{ mark.class_test_mark|floatformat:0 }}</strong></span>{% endif %}
                         </div>
                         {% endif %}
-                        <span class="subject-total summary-scale">T:{{ mark.total_mark|floatformat:0 }}</span>
+                        <span class="subject-total">{{ mark.total_mark|floatformat:0 }}</span>
                         <span class="subject-grade">{{ mark.grade }}</span>
                         {% endif %}
                     </td>

@@ -3292,12 +3292,12 @@ def student_results_summary_pdf_view(request):
                         subject_names.append(subject_name)
 
             for result in results:
-                marks_by_subject = {
+                marks_by_exact_name = {
                     subject_mark['subject_name']: subject_mark
                     for subject_mark in result.get('marks', [])
                 }
                 result['subject_columns'] = [
-                    marks_by_subject.get(subject_name)
+                    marks_by_exact_name.get(subject_name)
                     for subject_name in subject_names
                 ]
 

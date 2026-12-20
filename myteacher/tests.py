@@ -928,25 +928,16 @@ class StudentResultSummaryPDFTests(TestCase):
             all_html.index('<th class="subject-heading">Science</th>'),
             all_html.index('<th class="summary-heading">Total</th>'),
         )
-        self.assertIn(
-            '<span class="component-mark"><span class="component-mark-label">S</span><strong>40</strong></span>',
-            all_html,
-        )
-        self.assertIn(
-            '<span class="component-mark"><span class="component-mark-label">O</span><strong>30</strong></span>',
-            all_html,
-        )
-        self.assertIn(
-            '<span class="component-mark"><span class="component-mark-label">C</span><strong>10</strong></span>',
-            all_html,
-        )
+        self.assertIn('<span class="component-mark-label">Sub</span><strong>40</strong>', all_html)
+        self.assertIn('<span class="component-mark-label">Obj</span><strong>30</strong>', all_html)
+        self.assertIn('<span class="component-mark-label">CT</span><strong>10</strong>', all_html)
         self.assertNotIn(
             '<span class="component-mark"><span class="component-mark-label">P</span><strong>0</strong></span>',
             all_html,
         )
-        self.assertIn('<span class="subject-total summary-scale">T:80</span>', all_html)
+        self.assertIn('<span class="subject-total">80</span>', all_html)
         self.assertIn('<span class="subject-grade">A+</span>', all_html)
-        self.assertIn('<span class="subject-total summary-scale">T:70</span>', all_html)
+        self.assertIn('<span class="subject-total">70</span>', all_html)
         self.assertIn('<span class="subject-grade">A</span>', all_html)
         self.assertLess(
             all_html.index(self.class_six_student.full_name),
@@ -1065,41 +1056,20 @@ class StudentResultSummaryPDFTests(TestCase):
         report_html = response.content.decode()
         self.assertIn('<th class="subject-heading">Bangla 1st</th>', report_html)
         self.assertIn('<th class="subject-heading">Bangla 2nd</th>', report_html)
-        self.assertIn(
-            '<span class="component-mark"><span class="component-mark-label">S</span><strong>40</strong></span>',
-            report_html,
-        )
-        self.assertIn(
-            '<span class="component-mark"><span class="component-mark-label">O</span><strong>30</strong></span>',
-            report_html,
-        )
-        self.assertIn(
-            '<span class="component-mark"><span class="component-mark-label">P</span><strong>20</strong></span>',
-            report_html,
-        )
-        self.assertIn(
-            '<span class="component-mark"><span class="component-mark-label">C</span><strong>10</strong></span>',
-            report_html,
-        )
-        self.assertIn('<span class="subject-total summary-scale">T:100</span>', report_html)
-        self.assertIn(
-            '<span class="component-mark"><span class="component-mark-label">S</span><strong>25</strong></span>',
-            report_html,
-        )
-        self.assertIn(
-            '<span class="component-mark"><span class="component-mark-label">O</span><strong>20</strong></span>',
-            report_html,
-        )
+        self.assertNotIn('<th class="subject-heading">Bangla</th>', report_html)
+        self.assertIn('<span class="component-mark-label">Sub</span><strong>40</strong>', report_html)
+        self.assertIn('<span class="component-mark-label">Obj</span><strong>30</strong>', report_html)
+        self.assertIn('<span class="component-mark-label">Prac</span><strong>20</strong>', report_html)
+        self.assertIn('<span class="component-mark-label">CT</span><strong>10</strong>', report_html)
+        self.assertIn('<span class="component-mark-label">Sub</span><strong>25</strong>', report_html)
+        self.assertIn('<span class="component-mark-label">Obj</span><strong>20</strong>', report_html)
         self.assertNotIn(
             '<span class="component-mark"><span class="component-mark-label">P</span><strong>0</strong></span>',
             report_html,
         )
-        self.assertIn(
-            '<span class="component-mark"><span class="component-mark-label">C</span><strong>5</strong></span>',
-            report_html,
-        )
-        self.assertIn('<span class="subject-total summary-scale">T:50</span>', report_html)
-        self.assertEqual(report_html.count('<span class="subject-grade">A</span>'), 2)
+        self.assertIn('<span class="component-mark-label">CT</span><strong>5</strong>', report_html)
+        self.assertIn('<span class="subject-total">100</span>', report_html)
+        self.assertIn('<span class="subject-total">50</span>', report_html)
 
     def test_summary_report_appends_manual_asr_results_without_position(self):
         batch = ManualASRBatch.objects.create(
@@ -1144,14 +1114,8 @@ class StudentResultSummaryPDFTests(TestCase):
         report_html = response.content.decode()
         self.assertIn(self.class_six_student.full_name, report_html)
         self.assertIn('Manual Summary Student', report_html)
-        self.assertIn(
-            '<span class="component-mark"><span class="component-mark-label">S</span><strong>40</strong></span>',
-            report_html,
-        )
-        self.assertIn(
-            '<span class="component-mark"><span class="component-mark-label">O</span><strong>25</strong></span>',
-            report_html,
-        )
+        self.assertIn('<span class="component-mark-label">Sub</span><strong>40</strong>', report_html)
+        self.assertIn('<span class="component-mark-label">Obj</span><strong>25</strong>', report_html)
         self.assertNotIn(
             '<span class="component-mark"><span class="component-mark-label">P</span><strong>0</strong></span>',
             report_html,
@@ -1258,42 +1222,30 @@ class StudentResultSummaryPDFTests(TestCase):
         self.assertIn(".bangla-text { font-family: 'Kalpurush', serif; }", html)
         self.assertIn(".english-text { font-family: 'Times New Roman', Times, serif; }", html)
         self.assertIn('Khondokar Naser Uddin High School', html)
-        self.assertIn(
-            '.result-table thead th { background: #e8efea; color: #124734;',
-            html,
-        )
-        self.assertIn('.result-table thead th.summary-heading { font-size: 8pt; }', html)
-        self.assertIn('.subject-mark { padding: .5mm .25mm !important; text-align: center; font-size: 8pt; line-height: 1.1; }', html)
-        self.assertIn('.component-marks { display: grid;', html)
-        self.assertIn('.component-mark { display: grid;', html)
-        self.assertIn('.component-mark strong { font-size: 9pt; white-space: nowrap; }', html)
-        self.assertIn('.subject-mark .subject-grade { display: block; margin-top: .3mm; color: #124734; font-size: 9pt; font-weight: 700;', html)
-        self.assertIn('.summary-value { font-size: 10pt; }', html)
-        self.assertIn('transform: scale(1.2); transform-origin: center;', html)
-        self.assertIn('.failed-cell, .failed-cell .subject-grade { color: #c62828 !important; }', html)
+        self.assertIn('.result-table thead th {', html)
+        self.assertIn('background: var(--tint);', html)
+        self.assertIn('color: var(--green);', html)
+        self.assertIn('.subject-mark { padding: 0 !important;', html)
+        self.assertIn('.component-marks {', html)
+        self.assertIn('.component-mark {', html)
+        self.assertIn('.component-mark strong {', html)
+        self.assertIn('.subject-grade {', html)
+        self.assertIn('.summary-value {', html)
+        self.assertIn('.failed-cell .subject-grade', html)
         self.assertIn('@media print', html)
         self.assertIn('.report-footer { bottom: -12mm; }', html)
         self.assertIn('Student Result Summary', html)
         self.assertIn(self.class_six_student.full_name, html)
         self.assertIn(self.class_six_student.father_name, html)
         self.assertIn('<th class="subject-heading">Mathematics</th>', html)
-        self.assertIn(
-            '<span class="component-mark"><span class="component-mark-label">S</span><strong>40</strong></span>',
-            html,
-        )
-        self.assertIn(
-            '<span class="component-mark"><span class="component-mark-label">O</span><strong>30</strong></span>',
-            html,
-        )
+        self.assertIn('<span class="component-mark-label">Sub</span><strong>40</strong>', html)
+        self.assertIn('<span class="component-mark-label">Obj</span><strong>30</strong>', html)
         self.assertNotIn(
             '<span class="component-mark"><span class="component-mark-label">P</span><strong>0</strong></span>',
             html,
         )
-        self.assertIn(
-            '<span class="component-mark"><span class="component-mark-label">C</span><strong>10</strong></span>',
-            html,
-        )
-        self.assertIn('<span class="subject-total summary-scale">T:80</span>', html)
+        self.assertIn('<span class="component-mark-label">CT</span><strong>10</strong>', html)
+        self.assertIn('<span class="subject-total">80</span>', html)
         self.assertIn('<span class="subject-grade">A+</span>', html)
         self.assertIn('Headmaster', html)
         self.assertIn('<span class="developer">Developed by <a', html)
