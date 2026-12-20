@@ -96,7 +96,7 @@ def render_personalized_message(recipient_type, custom_message, recipient_name='
         names = ', '.join(student_names) or 'আপনার সন্তান'
         return (
             f'{GUARDIAN_SCHOOL_NAME}\n'
-            f'{names}-এর জন্য: {custom_message}\n'
+            f'প্রিয় অভিভাবক, {names}-এর জন্য: {custom_message}\n'
             f'{SMS_SIGNATURE}'
         )
     if recipient_type == 'teacher':

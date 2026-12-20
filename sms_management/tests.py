@@ -514,7 +514,7 @@ class SMSManagementTests(TestCase):
         self.assertEqual(
             guardian_message,
             f'{TEACHER_SCHOOL_NAME}\n'
-            'রহিম, করিম-এর জন্য: আগামীকাল ছুটি।\n'
+            'প্রিয় অভিভাবক, রহিম, করিম-এর জন্য: আগামীকাল ছুটি।\n'
             f'{SMS_SIGNATURE}',
         )
         self.assertEqual(
@@ -629,7 +629,7 @@ class SMSManagementTests(TestCase):
         self.assertContains(response, self.student.full_name)
         self.assertContains(response, teacher.teacher_name)
         self.assertContains(response, staff.name)
-        self.assertNotContains(response, 'প্রিয় অভিভাবক')
+        self.assertContains(response, 'প্রিয় অভিভাবক')
         self.assertContains(response, 'শ্রদ্ধেয় Preview teacher')
         self.assertContains(response, 'প্রিয় Preview staff')
         campaign = SMSCampaign.objects.get(title='Everyone notice')
