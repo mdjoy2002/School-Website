@@ -385,6 +385,44 @@ class SMSManagementTests(TestCase):
         self.assertEqual(excluded, 0)
         self.assertEqual(duplicates, 0)
 
+    def test_selected_students_exclusion_details_include_name_roll_and_reason(self):
+        missing_phone = Student.objects.create(
+            photo='',
+            full_name='No Phone Student',
+            father_name='Abdul',
+            mother_name='Amina',
+            student_id='T100003',
+            current_class='6',
+            class_roll=3,
+            mobile_num='',
+        )
+        invalid_phone = Student.objects.create(
+            photo='',
+            full_name='Invalid Phone Student',
+            father_name='Karim',
+            mother_name='Fatema',
+            student_id='T100004',
+            current_class='6',
+            class_roll=4,
+            mobile_num='abc',
+        )
+
+        recipients, excluded, duplicates, excluded_records = resolve_recipients(
+            'selected_guardians',
+            students=[missing_phone, invalid_phone],
+            include_excluded=True,
+        )
+
+        self.assertEqual(recipients, [])
+        self.assertEqual(excluded, 2)
+        self.assertEqual(duplicates, 0)
+        self.assertEqual(excluded_records[0]['name'], 'NO PHONE STUDENT')
+        self.assertEqual(excluded_records[0]['roll'], 3)
+        self.assertEqual(excluded_records[0]['reason'], 'নম্বর নেই')
+        self.assertEqual(excluded_records[1]['name'], 'INVALID PHONE STUDENT')
+        self.assertEqual(excluded_records[1]['roll'], 4)
+        self.assertEqual(excluded_records[1]['reason'], 'ভুল নম্বর')
+
     def test_class_guardians_form_requires_students_from_selected_classes(self):
         valid_form = SMSComposeForm(data={
             'gateway': 'bulksmsbd',
@@ -476,7 +514,7 @@ class SMSManagementTests(TestCase):
         self.assertEqual(
             guardian_message,
             f'{TEACHER_SCHOOL_NAME}\n'
-            'প্রিয় অভিভাবক, রহিম, করিম-এর জন্য: আগামীকাল ছুটি।\n'
+            'রহিম, করিম-এর জন্য: আগামীকাল ছুটি।\n'
             f'{SMS_SIGNATURE}',
         )
         self.assertEqual(
@@ -591,7 +629,7 @@ class SMSManagementTests(TestCase):
         self.assertContains(response, self.student.full_name)
         self.assertContains(response, teacher.teacher_name)
         self.assertContains(response, staff.name)
-        self.assertContains(response, 'প্রিয় অভিভাবক')
+        self.assertNotContains(response, 'প্রিয় অভিভাবক')
         self.assertContains(response, 'শ্রদ্ধেয় Preview teacher')
         self.assertContains(response, 'প্রিয় Preview staff')
         campaign = SMSCampaign.objects.get(title='Everyone notice')

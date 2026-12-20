@@ -96,7 +96,7 @@ def render_personalized_message(recipient_type, custom_message, recipient_name='
         names = ', '.join(student_names) or 'আপনার সন্তান'
         return (
             f'{GUARDIAN_SCHOOL_NAME}\n'
-            f'প্রিয় অভিভাবক, {names}-এর জন্য: {custom_message}\n'
+            f'{names}-এর জন্য: {custom_message}\n'
             f'{SMS_SIGNATURE}'
         )
     if recipient_type == 'teacher':
@@ -124,20 +124,38 @@ def resolve_recipients(
     office_staff=(),
     test_number='',
     test_name='',
+    include_excluded=False,
 ):
     recipients = {}
     excluded_count = 0
     duplicate_count = 0
+    excluded_records = []
 
     def add_recipient(kind, name, number, student=None, teacher=None, office_staff=None):
         nonlocal excluded_count, duplicate_count
         if not number:
             excluded_count += 1
+            if include_excluded:
+                excluded_records.append({
+                    'name': student.full_name if student else (name or 'SMS recipient'),
+                    'phone': '',
+                    'reason': 'নম্বর নেই',
+                    'roll': student.class_roll if student else '',
+                    'class_level': student.current_class if student else '',
+                })
             return
         try:
             normalized = normalize_phone_number(number)
         except ValueError:
             excluded_count += 1
+            if include_excluded:
+                excluded_records.append({
+                    'name': student.full_name if student else (name or 'SMS recipient'),
+                    'phone': str(number),
+                    'reason': 'ভুল নম্বর',
+                    'roll': student.class_roll if student else '',
+                    'class_level': student.current_class if student else '',
+                })
             return
 
         existing = recipients.get(normalized)
@@ -224,6 +242,8 @@ def resolve_recipients(
     ):
         raise ValueError('Unsupported SMS audience.')
 
+    if include_excluded:
+        return list(recipients.values()), excluded_count, duplicate_count, excluded_records
     return list(recipients.values()), excluded_count, duplicate_count
 
 

@@ -60,6 +60,25 @@
             <div class="metric"><span>বাদ পড়েছে (নম্বর নেই/ভুল)</span><strong>{{ excluded_count }} জন</strong></div>
             <div class="metric"><span>একই নম্বর একত্র করা হয়েছে</span><strong>{{ duplicate_count }}টি</strong></div>
         </div>
+        {% if excluded_records %}
+        <label>বাদ পড়া শিক্ষার্থী</label>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>শ্রেণি</th><th>রোল</th><th>শিক্ষার্থী</th><th>মোবাইল নম্বর</th><th>কারণ</th></tr></thead>
+                <tbody>
+                {% for excluded in excluded_records %}
+                    <tr>
+                        <td>{{ excluded.class_level|default:"-" }}</td>
+                        <td>{{ excluded.roll|default:"-" }}</td>
+                        <td>{{ excluded.name }}</td>
+                        <td>{{ excluded.phone|default:"-" }}</td>
+                        <td>{{ excluded.reason }}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
         <p><strong>ক্যাম্পেইন:</strong> {{ campaign.title }}</p>
         <p><strong>SMS Gateway:</strong> {{ campaign.get_gateway_display }}</p>
         <p><strong>কারা পাবেন:</strong> {{ campaign.get_audience_display }}</p>

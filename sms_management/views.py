@@ -142,7 +142,7 @@ def dashboard(request):
     if request.method == 'POST':
         form = SMSComposeForm(request.POST)
         if form.is_valid():
-            recipients, excluded_count, duplicate_count = resolve_recipients(
+            recipients, excluded_count, duplicate_count, excluded_records = resolve_recipients(
                 audience=form.cleaned_data['audience'],
                 classes=form.cleaned_data.get('classes', ()),
                 students=form.cleaned_data.get('selected_students', ()),
@@ -150,6 +150,7 @@ def dashboard(request):
                 office_staff=form.cleaned_data.get('selected_office_staff', ()),
                 test_number=form.cleaned_data.get('test_number', ''),
                 test_name=form.cleaned_data.get('test_name', ''),
+                include_excluded=True,
             )
             if not recipients:
                 form.add_error(None, 'No valid phone numbers were found. Check the selected records and their mobile numbers.')
@@ -171,6 +172,7 @@ def dashboard(request):
                             campaign.recipients.all()
                         ),
                         'excluded_count': campaign.excluded_count,
+                        'excluded_records': excluded_records,
                         'duplicate_count': duplicate_count,
                     },
                 )
