@@ -928,14 +928,26 @@ class StudentResultSummaryPDFTests(TestCase):
             all_html.index('<th class="subject-heading">Science</th>'),
             all_html.index('<th class="summary-heading">Total</th>'),
         )
-        self.assertRegex(
+        self.assertIn(
+            '<span class="component-mark"><span class="component-mark-label">S</span><strong>40</strong></span>',
             all_html,
-            r'<td class="subject-mark">\s*<span>80</span>\s*<span class="subject-grade">A\+</span>',
         )
-        self.assertRegex(
+        self.assertIn(
+            '<span class="component-mark"><span class="component-mark-label">O</span><strong>30</strong></span>',
             all_html,
-            r'<td class="subject-mark">\s*<span>70</span>\s*<span class="subject-grade">A</span>',
         )
+        self.assertIn(
+            '<span class="component-mark"><span class="component-mark-label">C</span><strong>10</strong></span>',
+            all_html,
+        )
+        self.assertNotIn(
+            '<span class="component-mark"><span class="component-mark-label">P</span><strong>0</strong></span>',
+            all_html,
+        )
+        self.assertIn('<span class="subject-total summary-scale">T:80</span>', all_html)
+        self.assertIn('<span class="subject-grade">A+</span>', all_html)
+        self.assertIn('<span class="subject-total summary-scale">T:70</span>', all_html)
+        self.assertIn('<span class="subject-grade">A</span>', all_html)
         self.assertLess(
             all_html.index(self.class_six_student.full_name),
             all_html.index(self.class_seven_student.full_name),
@@ -1004,6 +1016,165 @@ class StudentResultSummaryPDFTests(TestCase):
         verification_response = self.client.get(urlsplit(verification_url).path)
         self.assertEqual(verification_response.status_code, 404)
 
+    def test_summary_report_shows_components_for_each_combined_language_paper(self):
+        bangla_first = Subject.objects.create(
+            subject_name='Bangla',
+            subject_code='B601',
+            subject_type='1',
+            religion='None',
+            class_level='6',
+            has_practical=True,
+            full_mark=Decimal('100.00'),
+        )
+        bangla_second = Subject.objects.create(
+            subject_name='Bangla',
+            subject_code='B602',
+            subject_type='2',
+            religion='None',
+            class_level='6',
+            has_practical=True,
+            full_mark=Decimal('100.00'),
+        )
+        Mark.objects.create(
+            student=self.class_six_student,
+            subject=bangla_first,
+            exam_type='Annual',
+            exam_year=2026,
+            subjective_mark=Decimal('40.00'),
+            objective_mark=Decimal('30.00'),
+            practical_mark=Decimal('20.00'),
+            class_test_mark=Decimal('10.00'),
+        )
+        Mark.objects.create(
+            student=self.class_six_student,
+            subject=bangla_second,
+            exam_type='Annual',
+            exam_year=2026,
+            subjective_mark=Decimal('25.00'),
+            objective_mark=Decimal('20.00'),
+            practical_mark=Decimal('0.00'),
+            class_test_mark=Decimal('5.00'),
+        )
+
+        response = self.client.get(
+            reverse('myteacher:student_results_summary_pdf'),
+            {'class_level': '6', 'exam_type': 'Annual', 'exam_year': '2026'},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        report_html = response.content.decode()
+        self.assertIn('<th class="subject-heading">Bangla 1st</th>', report_html)
+        self.assertIn('<th class="subject-heading">Bangla 2nd</th>', report_html)
+        self.assertIn(
+            '<span class="component-mark"><span class="component-mark-label">S</span><strong>40</strong></span>',
+            report_html,
+        )
+        self.assertIn(
+            '<span class="component-mark"><span class="component-mark-label">O</span><strong>30</strong></span>',
+            report_html,
+        )
+        self.assertIn(
+            '<span class="component-mark"><span class="component-mark-label">P</span><strong>20</strong></span>',
+            report_html,
+        )
+        self.assertIn(
+            '<span class="component-mark"><span class="component-mark-label">C</span><strong>10</strong></span>',
+            report_html,
+        )
+        self.assertIn('<span class="subject-total summary-scale">T:100</span>', report_html)
+        self.assertIn(
+            '<span class="component-mark"><span class="component-mark-label">S</span><strong>25</strong></span>',
+            report_html,
+        )
+        self.assertIn(
+            '<span class="component-mark"><span class="component-mark-label">O</span><strong>20</strong></span>',
+            report_html,
+        )
+        self.assertNotIn(
+            '<span class="component-mark"><span class="component-mark-label">P</span><strong>0</strong></span>',
+            report_html,
+        )
+        self.assertIn(
+            '<span class="component-mark"><span class="component-mark-label">C</span><strong>5</strong></span>',
+            report_html,
+        )
+        self.assertIn('<span class="subject-total summary-scale">T:50</span>', report_html)
+        self.assertEqual(report_html.count('<span class="subject-grade">A</span>'), 2)
+
+    def test_summary_report_appends_manual_asr_results_without_position(self):
+        batch = ManualASRBatch.objects.create(
+            action='result',
+            class_level='6',
+            exam_type='Annual Exam',
+            exam_name='Annual Exam',
+            exam_year=2026,
+        )
+        batch.students.create(
+            position=1,
+            full_name='Manual Summary Student',
+            student_id='MANUAL-SUMMARY-1',
+            roll_no='90',
+            result_snapshot={
+                'has_marks_entered': True,
+                'total_marks': '65.00',
+                'total_possible_marks': '100.00',
+                'percentage': '65.00',
+                'overall_gpa': '3.50',
+                'overall_grade': 'A-',
+                'result_status': 'Pass',
+                'marks': [{
+                    'subject_name': 'ASR Mathematics',
+                    'subjective_mark': '40.00',
+                    'objective_mark': '25.00',
+                    'practical_mark': '0.00',
+                    'class_test_mark': '0.00',
+                    'total_mark': '65.00',
+                    'full_mark': '100.00',
+                    'grade': 'A-',
+                }],
+            },
+        )
+
+        response = self.client.get(
+            reverse('myteacher:student_results_summary_pdf'),
+            {'class_level': '6', 'exam_type': 'Annual', 'exam_year': '2026'},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        report_html = response.content.decode()
+        self.assertIn(self.class_six_student.full_name, report_html)
+        self.assertIn('Manual Summary Student', report_html)
+        self.assertIn(
+            '<span class="component-mark"><span class="component-mark-label">S</span><strong>40</strong></span>',
+            report_html,
+        )
+        self.assertIn(
+            '<span class="component-mark"><span class="component-mark-label">O</span><strong>25</strong></span>',
+            report_html,
+        )
+        self.assertNotIn(
+            '<span class="component-mark"><span class="component-mark-label">P</span><strong>0</strong></span>',
+            report_html,
+        )
+        self.assertNotIn(
+            '<span class="component-mark"><span class="component-mark-label">C</span><strong>0</strong></span>',
+            report_html,
+        )
+        self.assertLess(
+            report_html.index(self.class_six_student.full_name),
+            report_html.index('Manual Summary Student'),
+        )
+        manual_row_start = report_html.rfind(
+            '<tr class="student-row">',
+            0,
+            report_html.index('Manual Summary Student'),
+        )
+        manual_row_end = report_html.index('</tr>', manual_row_start)
+        self.assertRegex(
+            report_html[manual_row_start:manual_row_end + len('</tr>')],
+            r'<td class="numeric summary-value"><span class="summary-scale">\s*</span></td>\s*</tr>',
+        )
+
     def test_class_teacher_cannot_download_other_or_all_class_reports(self):
         user = get_user_model().objects.create_user(
             username='class-teacher',
@@ -1045,6 +1216,14 @@ class StudentResultSummaryPDFTests(TestCase):
     def test_summary_print_page_keeps_landscape_layout_and_student_details(self):
         subject_mark = {
             'subject_name': 'Mathematics',
+            'subjective_mark': Decimal('40.00'),
+            'objective_mark': Decimal('30.00'),
+            'practical_mark': Decimal('0.00'),
+            'class_test_mark': Decimal('10.00'),
+            'show_subjective_mark': True,
+            'show_objective_mark': True,
+            'show_practical_mark': False,
+            'show_class_test_mark': True,
             'total_mark': Decimal('80.00'),
             'full_mark': Decimal('100.00'),
             'grade': 'A+',
@@ -1084,8 +1263,11 @@ class StudentResultSummaryPDFTests(TestCase):
             html,
         )
         self.assertIn('.result-table thead th.summary-heading { font-size: 8pt; }', html)
-        self.assertIn('font-size: 10pt; line-height: 1.05;', html)
-        self.assertIn('font-size: 9pt; font-weight: 700;', html)
+        self.assertIn('.subject-mark { padding: .5mm .25mm !important; text-align: center; font-size: 8pt; line-height: 1.1; }', html)
+        self.assertIn('.component-marks { display: grid;', html)
+        self.assertIn('.component-mark { display: grid;', html)
+        self.assertIn('.component-mark strong { font-size: 9pt; white-space: nowrap; }', html)
+        self.assertIn('.subject-mark .subject-grade { display: block; margin-top: .3mm; color: #124734; font-size: 9pt; font-weight: 700;', html)
         self.assertIn('.summary-value { font-size: 10pt; }', html)
         self.assertIn('transform: scale(1.2); transform-origin: center;', html)
         self.assertIn('.failed-cell, .failed-cell .subject-grade { color: #c62828 !important; }', html)
@@ -1095,10 +1277,27 @@ class StudentResultSummaryPDFTests(TestCase):
         self.assertIn(self.class_six_student.full_name, html)
         self.assertIn(self.class_six_student.father_name, html)
         self.assertIn('<th class="subject-heading">Mathematics</th>', html)
-        self.assertIn('<span>80</span>', html)
+        self.assertIn(
+            '<span class="component-mark"><span class="component-mark-label">S</span><strong>40</strong></span>',
+            html,
+        )
+        self.assertIn(
+            '<span class="component-mark"><span class="component-mark-label">O</span><strong>30</strong></span>',
+            html,
+        )
+        self.assertNotIn(
+            '<span class="component-mark"><span class="component-mark-label">P</span><strong>0</strong></span>',
+            html,
+        )
+        self.assertIn(
+            '<span class="component-mark"><span class="component-mark-label">C</span><strong>10</strong></span>',
+            html,
+        )
+        self.assertIn('<span class="subject-total summary-scale">T:80</span>', html)
         self.assertIn('<span class="subject-grade">A+</span>', html)
         self.assertIn('Headmaster', html)
-        self.assertIn('Developed by Md. Imtiaz Sarder', html)
+        self.assertIn('<span class="developer">Developed by <a', html)
+        self.assertIn('Md. Imtiaz Sarder</a>', html)
         self.assertIn('https://knuhighschool.pythonanywhere.com/', html)
         self.assertIn('onclick="window.print()"', html)
 
@@ -1256,7 +1455,8 @@ class StudentResultSummaryPDFTests(TestCase):
         self.assertIn('SL', html)
         self.assertIn('School code: 3574', html)
         self.assertNotIn('KNS-001', html)
-        self.assertIn('Developed by Md. Imtiaz Sarder', html)
+        self.assertIn('<span class="developer">Developed by <a', html)
+        self.assertIn('Md. Imtiaz Sarder</a>', html)
         self.assertIn('Headmaster', html)
         self.assertLess(html.index(students[-1].full_name), html.index(self.class_seven_student.full_name))
 
@@ -2840,12 +3040,17 @@ class ManualASRTests(TestCase):
         self.assertEqual(Mark.objects.count(), 1)
         batch = ManualASRBatch.objects.exclude(pk=previous_manual_batch.pk).get(action='result')
         saved_entries = list(batch.students.order_by('position'))
-        self.assertEqual(
-            [entry.result_snapshot['position_display'] for entry in saved_entries],
-            ['3rd', '4th'],
+        for entry in saved_entries:
+            self.assertTrue(entry.result_snapshot['hide_class_ranking'])
+            self.assertNotIn('position_display', entry.result_snapshot)
+            self.assertNotIn('highest_total_mark_in_class', entry.result_snapshot)
+        existing_result = get_student_result_summary(
+            existing_student,
+            'Annual',
+            self.year,
         )
-        self.assertEqual(saved_entries[0].result_snapshot['highest_total_mark_in_class'], '85.00')
-        self.assertEqual(saved_entries[0].result_snapshot['highest_scorers'][0]['class_roll'], 1)
+        self.assertEqual(existing_result['position_display'], '1st')
+        self.assertEqual(existing_result['highest_total_mark_in_class'], Decimal('85.00'))
         result_cards_response = self.client.get(reverse('myteacher:student_results'), {
             'class_level': '7',
             'exam_type': 'Annual',
@@ -2856,9 +3061,7 @@ class ManualASRTests(TestCase):
         self.assertContains(result_cards_response, 'Prior Manual ASR Student')
         self.assertContains(result_cards_response, 'Manual Result Student')
         self.assertContains(result_cards_response, 'Second Manual Result Student')
-        self.assertContains(result_cards_response, 'Position: 2nd')
-        self.assertContains(result_cards_response, 'Position: 3rd')
-        self.assertContains(result_cards_response, 'Position: 4th')
+        self.assertNotContains(result_cards_response, 'Position:')
         saved_response = self.client.get(reverse(
             'myteacher:manual_asr_saved_print',
             args=[batch.pk],
@@ -2872,9 +3075,10 @@ class ManualASRTests(TestCase):
         ))
         self.assertEqual(saved_single.status_code, 200)
         self.assertEqual(saved_single.content.count(b'class="manual-result-page"'), 1)
-        self.assertContains(saved_single, '3rd')
+        self.assertNotContains(saved_single, 'Position')
+        self.assertNotContains(saved_single, 'Highest Total in Class')
 
-    def test_existing_student_position_includes_higher_manual_asr_result(self):
+    def test_existing_student_position_ignores_manual_asr_results(self):
         subject = Subject.objects.create(
             subject_name='Combined Ranking Mathematics',
             subject_code='CRM7',
@@ -2920,11 +3124,10 @@ class ManualASRTests(TestCase):
             f'mark_0_{subject.pk}_class_test': '',
         })
         self.assertEqual(manual_response.status_code, 200)
-        self.assertEqual(manual_response.context['results'][0]['position_display'], '1st')
-        self.assertEqual(
-            manual_response.context['results'][0]['highest_total_mark_in_class'],
-            Decimal('80.00'),
-        )
+        manual_result = manual_response.context['results'][0]
+        self.assertTrue(manual_result['hide_class_ranking'])
+        self.assertNotIn('position_display', manual_result)
+        self.assertNotIn('highest_total_mark_in_class', manual_result)
 
         existing_result = get_student_result_summary(
             existing_student,
@@ -2932,14 +3135,14 @@ class ManualASRTests(TestCase):
             self.year,
         )
 
-        self.assertEqual(existing_result['position_display'], '2nd')
+        self.assertEqual(existing_result['position_display'], '1st')
         self.assertEqual(
             existing_result['highest_total_mark_in_class'],
-            Decimal('80.00'),
+            Decimal('40.00'),
         )
         self.assertEqual(
-            existing_result['highest_scorers'][0]['full_name'],
-            'Higher Manual ASR Student',
+            existing_result['highest_scorers'][0]['full_name'].casefold(),
+            'existing ranked student',
         )
         result_cards = self.client.get(reverse('myteacher:student_results'), {
             'class_level': '7',
@@ -2948,13 +3151,13 @@ class ManualASRTests(TestCase):
             'student_id': str(existing_student.pk),
         })
         self.assertEqual(result_cards.status_code, 200)
-        self.assertEqual(result_cards.context['result_data']['position_display'], '2nd')
+        self.assertEqual(result_cards.context['result_data']['position_display'], '1st')
         self.assertEqual(
             result_cards.context['result_data']['highest_total_mark_in_class'],
-            Decimal('80.00'),
+            Decimal('40.00'),
         )
 
-    def test_manual_asr_and_existing_student_rank_by_gpa_before_total_marks(self):
+    def test_manual_asr_hides_rank_and_database_students_keep_gpa_ranking(self):
         half_mark_subject = Subject.objects.create(
             subject_name='Ranking Subject One',
             subject_code='R701',
@@ -3022,7 +3225,8 @@ class ManualASRTests(TestCase):
 
         self.assertEqual(manual_response.status_code, 200)
         self.assertEqual(manual_response.context['results'][0]['total_marks'], Decimal('77.00'))
-        self.assertEqual(manual_response.context['results'][0]['position_display'], '2nd')
+        self.assertTrue(manual_response.context['results'][0]['hide_class_ranking'])
+        self.assertNotIn('position_display', manual_response.context['results'][0])
         existing_result = get_student_result_summary(existing_student, 'Annual', self.year)
         self.assertEqual(existing_result['total_marks'], Decimal('75.00'))
         self.assertEqual(existing_result['position_display'], '1st')
@@ -3103,7 +3307,8 @@ class ManualASRTests(TestCase):
         })
         self.assertEqual(result_cards.status_code, 200)
         self.assertContains(result_cards, 'Edited Saved Result Student')
-        self.assertContains(result_cards, 'Position: 1st')
+        self.assertNotContains(result_cards, 'Position:')
+        self.assertNotContains(result_cards, 'Highest Total in Class')
 
     def test_manual_result_is_created_only_after_at_least_one_mark_is_entered(self):
         subject = Subject.objects.create(
@@ -3179,7 +3384,8 @@ class ManualASRTests(TestCase):
             'exam_year': str(self.year),
         })
         self.assertContains(result_cards, 'Initially Unmarked Student')
-        self.assertContains(result_cards, 'Position: 1st')
+        self.assertNotContains(result_cards, 'Position:')
+        self.assertNotContains(result_cards, 'Highest Total in Class')
 
     def test_non_head_teacher_cannot_open_manual_asr(self):
         user = get_user_model().objects.create_user(

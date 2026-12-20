@@ -2120,71 +2120,6 @@ def _result_ranking_key(result):
     )
 
 
-def _manual_snapshot_ranking_metrics(snapshot, class_level):
-    subject_results = snapshot.get('marks')
-    if not isinstance(subject_results, list) or not subject_results:
-        return {
-            'result_status': snapshot.get('result_status') or 'Fail',
-            'overall_gpa': snapshot.get('overall_gpa') or Decimal('0.00'),
-            'failed_subject_count': 0,
-        }
-
-    compulsory_gpa_total = Decimal('0.00')
-    optional_benefit = Decimal('0.00')
-    compulsory_subject_count = 0
-    fail_count = 0
-    for subject_result in subject_results:
-        if subject_result.get('show_combined') is False:
-            continue
-        optional = subject_result.get('optional') or str(
-            subject_result.get('subject_type', '')
-        ) == '4'
-        grade = subject_result.get('combined_grade') or subject_result.get('grade') or ''
-        try:
-            gpa = Decimal(str(
-                subject_result.get('combined_gpa')
-                or subject_result.get('gpa')
-                or '0'
-            ))
-        except (InvalidOperation, TypeError, ValueError):
-            continue
-        if optional:
-            if grade != 'F' and gpa > Decimal('2.00'):
-                optional_benefit += gpa - Decimal('2.00')
-            continue
-        compulsory_gpa_total += gpa
-        compulsory_subject_count += 1
-        if grade == 'F':
-            fail_count += 1
-
-    if not compulsory_subject_count:
-        return {
-            'result_status': snapshot.get('result_status') or 'Fail',
-            'overall_gpa': snapshot.get('overall_gpa') or Decimal('0.00'),
-            'failed_subject_count': fail_count,
-        }
-    if fail_count:
-        return {
-            'result_status': 'Fail',
-            'overall_gpa': Decimal('0.00'),
-            'failed_subject_count': fail_count,
-        }
-
-    if str(class_level) in ('9', '10') and compulsory_subject_count:
-        gpa_total = compulsory_gpa_total + optional_benefit
-    else:
-        gpa_total = compulsory_gpa_total
-    overall_gpa = (
-        min(gpa_total / compulsory_subject_count, Decimal('5.00')).quantize(Decimal('0.00'))
-        if compulsory_subject_count else Decimal('0.00')
-    )
-    return {
-        'result_status': 'Pass',
-        'overall_gpa': overall_gpa,
-        'failed_subject_count': 0,
-    }
-
-
 def get_student_result_summary(student, exam_type, exam_year=None):
     marks = Mark.objects.filter(
         student=student,
@@ -2314,6 +2249,7 @@ def get_student_result_summary(student, exam_type, exam_year=None):
                 'subject_name': subject_name,
                 'subject_code': get_subject_code(mark.subject.subject_name, mark.subject, mark.subject.subject_type),
                 'subject_type': mark.subject.get_subject_type_display() if hasattr(mark.subject, 'get_subject_type_display') else mark.subject.subject_type,
+                'has_practical': mark.subject.has_practical,
                 'objective_mark': mark.objective_mark,
                 'subjective_mark': mark.subjective_mark,
                 'class_test_mark': mark.class_test_mark,
@@ -2359,6 +2295,7 @@ def get_student_result_summary(student, exam_type, exam_year=None):
                 'subject_name': subject_name,
                 'subject_code': get_subject_code(mark.subject.subject_name, mark.subject, mark.subject.subject_type),
                 'subject_type': mark.subject.get_subject_type_display() if hasattr(mark.subject, 'get_subject_type_display') else mark.subject.subject_type,
+                'has_practical': mark.subject.has_practical,
                 'objective_mark': mark.objective_mark,
                 'subjective_mark': mark.subjective_mark,
                 'class_test_mark': mark.class_test_mark,
@@ -2395,6 +2332,7 @@ def get_student_result_summary(student, exam_type, exam_year=None):
                     'subject_name': subject_name,
                     'subject_code': get_subject_code(mark.subject.subject_name, mark.subject, mark.subject.subject_type),
                     'subject_type': mark.subject.get_subject_type_display() if hasattr(mark.subject, 'get_subject_type_display') else mark.subject.subject_type,
+                    'has_practical': mark.subject.has_practical,
                     'objective_mark': mark.objective_mark,
                     'subjective_mark': mark.subjective_mark,
                     'class_test_mark': mark.class_test_mark,
@@ -2444,6 +2382,7 @@ def get_student_result_summary(student, exam_type, exam_year=None):
                 'subject_name': subject_name,
                 'subject_code': get_subject_code(mark.subject.subject_name, mark.subject, mark.subject.subject_type),
                 'subject_type': mark.subject.get_subject_type_display() if hasattr(mark.subject, 'get_subject_type_display') else mark.subject.subject_type,
+                'has_practical': mark.subject.has_practical,
                 'objective_mark': mark.objective_mark,
                 'subjective_mark': mark.subjective_mark,
                 'class_test_mark': mark.class_test_mark,
@@ -2619,14 +2558,8 @@ def get_student_result_summary(student, exam_type, exam_year=None):
             f"Class {student.current_class}"
             + (f" · {group_value} group" if group_value else '')
         ),
+        'hide_class_ranking': False,
     }
-    if result_data['has_marks']:
-        _rank_manual_asr_results(
-            [result_data],
-            student.current_class,
-            exam_type,
-            exam_year,
-        )
     return result_data
 
 
@@ -2768,164 +2701,17 @@ def _manual_asr_mark_exam_type(exam_type):
     }.get(exam_type)
 
 
-def _rank_manual_asr_results(
-    results,
-    class_level,
-    exam_type,
-    exam_year,
-    excluded_student_ids=None,
-    current_batch_id=None,
-):
-    def student_identity_keys(student):
-        keys = set()
-        student_id = str(getattr(student, 'student_id', '') or '').strip().casefold()
-        if student_id:
-            keys.add(('student_id', student_id))
-        roll = str(getattr(student, 'class_roll', '') or '').strip()
-        name = str(getattr(student, 'full_name', '') or '').strip().casefold()
-        if roll and name:
-            keys.add(('roll_name', roll, name))
-        return keys
-
-    manual_identity_keys = set()
-    for result in results:
-        manual_identity_keys.update(student_identity_keys(result['student']))
-
-    manual_exam_labels = [
-        label for label, mapped_exam in (
-            ('Half Yearly', 'Half Yearly'),
-            ('Annual Exam', 'Annual'),
-            ('Pre Test Exam', 'Pretest'),
-            ('Test Exam', 'Test'),
-        )
-        if mapped_exam == exam_type
-    ]
-    historical_entries = ManualASRStudent.objects.filter(
-        batch__action='result',
-        batch__class_level=class_level,
-        batch__exam_year=exam_year,
-        batch__exam_type__in=manual_exam_labels,
-    ).select_related('batch').order_by('-batch__created_at', '-pk')
-    if current_batch_id is not None:
-        historical_entries = historical_entries.exclude(batch_id=current_batch_id)
-
-    historical_results = []
-    for entry in historical_entries:
-        if (
-            not entry.result_snapshot
-            or not entry.result_snapshot.get('has_marks_entered', True)
-        ):
-            continue
-        student = SimpleNamespace(
-            full_name=entry.full_name,
-            student_id=entry.student_id,
-            class_roll=entry.roll_no,
-        )
-        identity_keys = student_identity_keys(student)
-        if identity_keys and identity_keys.intersection(manual_identity_keys):
-            continue
-        manual_identity_keys.update(identity_keys)
-        snapshot_metrics = _manual_snapshot_ranking_metrics(
-            entry.result_snapshot,
-            class_level,
-        )
-        historical_results.append({
-            'student': student,
-            'total_marks': Decimal(str(entry.result_snapshot.get('total_marks') or '0')),
-            **snapshot_metrics,
-            'manual_result': None,
-        })
-
-    existing_results = {}
-    finalized_subject_ids = _finalized_subject_ids_for_class(
-        class_level,
-        exam_type,
-        exam_year,
-    )
-    class_subjects = list(Subject.objects.filter(
-        class_level=class_level,
-        pk__in=finalized_subject_ids,
-        is_routine_only=False,
-    ))
-    existing_marks = Mark.objects.filter(
-        student__current_class=class_level,
-        subject_id__in=finalized_subject_ids,
-        exam_type=exam_type,
-        exam_year=exam_year,
-        is_final=True,
-    ).exclude(student_id__in=excluded_student_ids or []).select_related('student', 'subject')
-    for mark in existing_marks:
-        student = mark.student
-        if mark.subject.is_religion_based and mark.subject.effective_religion != student.religion:
-            continue
-        if not mark.subject.is_available_for_student(student):
-            continue
-
-        if student_identity_keys(student).intersection(manual_identity_keys):
-            continue
-
-        candidate = existing_results.setdefault(student.pk, {
-            'student': student,
-            'total_marks': Decimal('0.00'),
-            'marks': [],
-            'manual_result': None,
-        })
-        candidate['total_marks'] += mark.total_mark
-        candidate['marks'].append(mark)
-
-    for candidate in existing_results.values():
-        candidate.update(_calculate_result_ranking_metrics(
-            candidate['student'],
-            candidate['marks'],
-            class_subjects,
-        ))
-
-    ranked_results = list(existing_results.values()) + historical_results
-    ranked_results.extend({
-        'student': result['student'],
-        'total_marks': Decimal(str(result.get('total_marks') or '0')),
-        'result_status': result.get('result_status', 'Fail'),
-        'overall_gpa': result.get('overall_gpa', Decimal('0.00')),
-        'failed_subject_count': result.get('failed_subject_count', 0),
-        'manual_result': result,
-    } for result in results)
-    ranked_results.sort(key=_result_ranking_key)
-
-    highest_total = max(
-        (result['total_marks'] for result in ranked_results),
-        default=Decimal('0.00'),
-    )
-    highest_scorers = [
-        {
-            'full_name': result['student'].full_name,
-            'class_roll': result['student'].class_roll,
-        }
-        for result in ranked_results
-        if result['total_marks'] == highest_total
-    ]
-    previous_key = None
-    position = 0
-    for result in ranked_results:
-        ranking_key = _result_ranking_key(result)
-        if previous_key is None or ranking_key != previous_key:
-            position += 1
-            previous_key = ranking_key
-
-        if 10 <= position % 100 <= 20:
-            suffix = 'th'
-        else:
-            suffix = {1: 'st', 2: 'nd', 3: 'rd'}.get(position % 10, 'th')
-        rank_data = {
-            'position': position,
-            'position_display': f'{position}{suffix}',
-            'highest_total_mark_in_class': highest_total,
-            'highest_scorers': highest_scorers,
-            'highest_total_scope': f'Class {class_level}',
-        }
-        result.update(rank_data)
-        manual_result = result.get('manual_result')
-        if manual_result is not None:
-            manual_result.update(rank_data)
+def _hide_manual_result_ranking(result_data):
+    for key in (
+        'position',
+        'position_display',
+        'highest_total_mark_in_class',
+        'highest_scorers',
+        'highest_total_scope',
+    ):
+        result_data.pop(key, None)
+    result_data['hide_class_ranking'] = True
+    return result_data
 
 
 def _format_result_card_plain_text(result_data, exam_type, exam_year, result_published):
@@ -3277,20 +3063,15 @@ def student_results_view(request):
                     ]
                     results = []
                     for entry in entries:
-                        result_data = dict(entry.result_snapshot)
+                        result_data = _hide_manual_result_ranking(
+                            dict(entry.result_snapshot)
+                        )
                         result_data['student'] = _manual_asr_result_student(
                             entry,
                             batch,
                             _manual_asr_restore_routines(entry.routine_snapshot),
                         )
                         results.append(result_data)
-                    _rank_manual_asr_results(
-                        results,
-                        batch.class_level,
-                        selected_exam,
-                        int(selected_year),
-                        current_batch_id=batch.pk,
-                    )
                     for entry, result_data in zip(entries, results):
                         if search_query and not (
                             search_query.casefold() in entry.full_name.casefold()
@@ -3302,7 +3083,6 @@ def student_results_view(request):
                             'student': entry,
                             'result': result_data,
                         })
-                manual_result_entries.sort(key=lambda item: item['result']['position'])
                 manual_result_entries.sort(
                     key=lambda item: item['batch'].created_at,
                     reverse=True,
@@ -3399,15 +3179,33 @@ def student_results_summary_pdf_view(request):
         exam_year=exam_year,
         is_final=True,
     )
+    manual_exam_labels = [
+        label for label in (
+            'Half Yearly',
+            'Annual Exam',
+            'Pre Test Exam',
+            'Test Exam',
+        )
+        if _manual_asr_mark_exam_type(label) == selected_exam
+    ]
+    manual_result_batches = ManualASRBatch.objects.filter(
+        action='result',
+        class_level__in=reportable_classes,
+        exam_year=exam_year,
+        exam_type__in=manual_exam_labels,
+    )
     if scope == 'all':
         if not is_head_teacher:
             return HttpResponseForbidden('Only headmaster or assistant headmaster can download all-class reports.')
-        class_levels = list(
+        class_levels = set(
             marks.filter(student__current_class__in=reportable_classes)
             .values_list('student__current_class', flat=True)
-            .distinct()
         )
-        class_levels.sort(key=lambda class_level: int(class_level) if class_level.isdigit() else 0)
+        class_levels.update(manual_result_batches.values_list('class_level', flat=True))
+        class_levels = sorted(
+            class_levels,
+            key=lambda class_level: int(class_level) if class_level.isdigit() else 0,
+        )
     else:
         if selected_class not in reportable_classes:
             return HttpResponseBadRequest('Class reports are available for classes 6 to 10.')
@@ -3440,10 +3238,55 @@ def student_results_summary_pdf_view(request):
             result['student'].class_roll,
             result['student'].full_name,
         ))
+        for batch in manual_result_batches.filter(
+            class_level=class_level,
+        ).order_by('-created_at', '-pk').prefetch_related('students'):
+            for entry in batch.students.all():
+                snapshot = entry.result_snapshot
+                if (
+                    not snapshot
+                    or not snapshot.get('has_marks_entered', True)
+                    or not _has_nonzero_result_marks(snapshot)
+                ):
+                    continue
+                result = _hide_manual_result_ranking(dict(snapshot))
+                result['student'] = _manual_asr_result_student(
+                    entry,
+                    batch,
+                    _manual_asr_restore_routines(entry.routine_snapshot),
+                )
+                result['photo_available'] = bool(
+                    result['student'].photo
+                    and result['student'].photo.storage.exists(
+                        result['student'].photo.name
+                    )
+                )
+                results.append(result)
+
         if results:
+            component_fields = (
+                'subjective_mark',
+                'objective_mark',
+                'practical_mark',
+                'class_test_mark',
+            )
+            for result in results:
+                for subject_mark in result.get('marks', []):
+                    for field in component_fields:
+                        value = subject_mark.get(field)
+                        show_component = (
+                            Decimal(str(value or '0')) != Decimal('0')
+                        )
+                        if field == 'practical_mark':
+                            show_component = show_component and subject_mark.get(
+                                'has_practical',
+                                bool(value),
+                            )
+                        subject_mark[f'show_{field}'] = show_component
+
             subject_names = []
             for result in results:
-                for subject_mark in result['marks']:
+                for subject_mark in result.get('marks', []):
                     subject_name = subject_mark['subject_name']
                     if subject_name not in subject_names:
                         subject_names.append(subject_name)
@@ -3451,7 +3294,7 @@ def student_results_summary_pdf_view(request):
             for result in results:
                 marks_by_subject = {
                     subject_mark['subject_name']: subject_mark
-                    for subject_mark in result['marks']
+                    for subject_mark in result.get('marks', [])
                 }
                 result['subject_columns'] = [
                     marks_by_subject.get(subject_name)
@@ -4229,16 +4072,7 @@ def manual_asr_view(request):
                 )
                 result_data['student'].student_id = entry.student_id
                 result_data['student'].class_roll = entry.roll_no
-                results.append(result_data)
-
-            _rank_manual_asr_results(
-                results,
-                batch.class_level,
-                result_exam_type,
-                batch.exam_year,
-                excluded_student_ids=[student.pk for student in temporary_students],
-                current_batch_id=batch.pk,
-            )
+                results.append(_hide_manual_result_ranking(result_data))
             for entry, result_data, student_marks in zip(
                 marked_entries,
                 results,
@@ -4490,16 +4324,7 @@ def manual_asr_saved_edit_view(request, batch_id):
                 )
                 result_data['student'].student_id = entry.student_id
                 result_data['student'].class_roll = entry.roll_no
-                results.append(result_data)
-
-            _rank_manual_asr_results(
-                results,
-                batch.class_level,
-                result_exam_type,
-                batch.exam_year,
-                excluded_student_ids=[student.pk for student in temporary_students],
-                current_batch_id=batch.pk,
-            )
+                results.append(_hide_manual_result_ranking(result_data))
             for entry, result_data, student_marks in zip(
                 marked_entries,
                 results,
@@ -4562,20 +4387,15 @@ def manual_asr_saved_print_view(request, batch_id, student_id=None):
 
         all_results = []
         for entry in printable_entries:
-            result_data = dict(entry.result_snapshot)
+            result_data = _hide_manual_result_ranking(
+                dict(entry.result_snapshot)
+            )
             result_data['student'] = _manual_asr_result_student(
                 entry,
                 batch,
                 _manual_asr_restore_routines(entry.routine_snapshot),
             )
             all_results.append(result_data)
-        _rank_manual_asr_results(
-            all_results,
-            batch.class_level,
-            _manual_asr_mark_exam_type(batch.exam_type) or batch.exam_type,
-            batch.exam_year,
-            current_batch_id=batch.pk,
-        )
         selected_entry_ids = {entry.pk for entry in entries}
         results = [result for entry, result in zip(printable_entries, all_results)
                    if entry.pk in selected_entry_ids]

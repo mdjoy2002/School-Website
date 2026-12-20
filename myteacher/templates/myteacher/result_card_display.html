@@ -260,8 +260,10 @@
         <div><span class="k">Total Obtained</span><span class="v">{{ result_data.total_marks|floatformat:0 }}</span></div>
         <div><span class="k">Total GPA</span><span class="v">{{ result_data.overall_gpa }}</span></div>
         <div><span class="k">Final Grade</span><span class="v{% if result_data.result_status == 'Fail' %} fail{% endif %}">{{ result_data.overall_grade }}</span></div>
+        {% if not result_data.hide_class_ranking %}
         <div><span class="k">Position</span><span class="v">{{ result_data.position_display|default:'-' }}</span></div>
         <div><span class="k">Highest Total in Class</span><span class="v">{{ result_data.highest_total_mark_in_class|floatformat:0 }}</span></div>
+        {% endif %}
     </div>
 
     <!-- ===== Comments + QR ===== -->
