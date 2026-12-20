@@ -935,9 +935,10 @@ class StudentResultSummaryPDFTests(TestCase):
             '<span class="component-mark"><span class="component-mark-label">P</span><strong>0</strong></span>',
             all_html,
         )
-        self.assertIn('<span class="subject-total">T:80</span>', all_html)
+        self.assertIn('<span class="subject-total-label">T</span>', all_html)
+        self.assertIn('<strong class="subject-total-value">80</strong>', all_html)
         self.assertIn('<span class="subject-grade">A+</span>', all_html)
-        self.assertIn('<span class="subject-total">T:70</span>', all_html)
+        self.assertIn('<strong class="subject-total-value">70</strong>', all_html)
         self.assertIn('<span class="subject-grade">A</span>', all_html)
         self.assertLess(
             all_html.index(self.class_six_student.full_name),
@@ -1059,7 +1060,7 @@ class StudentResultSummaryPDFTests(TestCase):
         self.assertNotIn('<th class="subject-heading">Bangla</th>', report_html)
         self.assertIn('<span class="component-mark-label">Sub</span><strong>40</strong>', report_html)
         self.assertIn('<span class="component-mark-label">Obj</span><strong>30</strong>', report_html)
-        self.assertIn('<span class="component-mark-label">Prac</span><strong>20</strong>', report_html)
+        self.assertIn('<span class="component-mark-label">Pra</span><strong>20</strong>', report_html)
         self.assertIn('<span class="component-mark-label">CT</span><strong>10</strong>', report_html)
         self.assertIn('<span class="component-mark-label">Sub</span><strong>25</strong>', report_html)
         self.assertIn('<span class="component-mark-label">Obj</span><strong>20</strong>', report_html)
@@ -1068,8 +1069,8 @@ class StudentResultSummaryPDFTests(TestCase):
             report_html,
         )
         self.assertIn('<span class="component-mark-label">CT</span><strong>5</strong>', report_html)
-        self.assertIn('<span class="subject-total">T:100</span>', report_html)
-        self.assertIn('<span class="subject-total">T:50</span>', report_html)
+        self.assertIn('<strong class="subject-total-value">100</strong>', report_html)
+        self.assertIn('<strong class="subject-total-value">50</strong>', report_html)
         self.assertIn('class="combined-pair-grade"', report_html)
         self.assertIn('>A</div>', report_html)
 
@@ -1248,7 +1249,7 @@ class StudentResultSummaryPDFTests(TestCase):
             html,
         )
         self.assertIn('<span class="component-mark-label">CT</span><strong>10</strong>', html)
-        self.assertIn('<span class="subject-total">T:80</span>', html)
+        self.assertIn('<strong class="subject-total-value">80</strong>', html)
         self.assertIn('<span class="subject-grade">A+</span>', html)
         self.assertIn('Headmaster', html)
         self.assertIn('<span class="developer">Developed by <a', html)
@@ -1403,7 +1404,7 @@ class StudentResultSummaryPDFTests(TestCase):
         self.assertIn('.result-table thead { display: table-header-group; }', html)
         self.assertIn('.report-footer {\n            position: fixed;', html)
         self.assertIn('Khondokar Naser Uddin High School', html)
-        self.assertIn('Religion: Islam', html)
+        self.assertNotIn('Religion:', html)
         self.assertIn('Group: None', html)
         self.assertNotIn('+৮৮০', html)
         self.assertNotIn('info@example.com', html)

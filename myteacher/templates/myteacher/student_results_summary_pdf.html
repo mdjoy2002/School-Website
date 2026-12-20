@@ -135,10 +135,25 @@
 
         .subject-total {
             display: block;
-            padding: 1mm 0 .2mm;
+            width: 100%;
+            margin: 0;
+            padding: 0;
             font-size: 10.5pt;
             font-weight: 700;
             color: var(--ink);
+        }
+        .subject-total-label {
+            display: block;
+            padding: .25mm 0 .15mm;
+            border-bottom: 1px solid var(--rule-strong);
+            font-size: 7.5pt;
+            line-height: 1;
+        }
+        .subject-total-value {
+            display: block;
+            padding: .35mm 0 .45mm;
+            font-size: 11pt;
+            line-height: 1;
         }
         .subject-grade {
             display: block;
@@ -281,7 +296,6 @@
                     <th class="subject-heading">{{ subject }}</th>
                     {% endfor %}
                     <th class="summary-heading">Total</th>
-                    <th class="summary-heading">Percent</th>
                     <th class="summary-heading">GPA</th>
                     <th class="summary-heading">Grade</th>
                     <th class="summary-heading">Position</th>
@@ -304,7 +318,7 @@
                     <td class="numeric summary-value">{{ result.student.class_roll }}</td>
                     <td class="details">
                         <strong>{{ result.student.full_name }}</strong>
-                        <small>ID: {{ result.student.student_id }} · Father: {{ result.student.father_name }} · Mother: {{ result.student.mother_name }} · Religion: {{ result.student.religion|default:"N/A" }} · Group: {{ result.student.get_group_display|default:"N/A" }}</small>
+                        <small>ID: {{ result.student.student_id }} · Father: {{ result.student.father_name }} · Mother: {{ result.student.mother_name }} · Group: {{ result.student.get_group_display|default:"N/A" }}</small>
                     </td>
                     <td class="numeric summary-value"><span class="summary-scale">{{ result.student.current_class }}</span></td>
                     {% for mark in result.subject_columns %}
@@ -314,11 +328,14 @@
                         <div class="component-marks">
                             {% if mark.show_subjective_mark %}<span class="component-mark"><span class="component-mark-label">Sub</span><strong>{{ mark.subjective_mark|floatformat:0 }}</strong></span>{% endif %}
                             {% if mark.show_objective_mark %}<span class="component-mark"><span class="component-mark-label">Obj</span><strong>{{ mark.objective_mark|floatformat:0 }}</strong></span>{% endif %}
-                            {% if mark.show_practical_mark %}<span class="component-mark"><span class="component-mark-label">Prac</span><strong>{{ mark.practical_mark|floatformat:0 }}</strong></span>{% endif %}
+                            {% if mark.show_practical_mark %}<span class="component-mark"><span class="component-mark-label">Pra</span><strong>{{ mark.practical_mark|floatformat:0 }}</strong></span>{% endif %}
                             {% if mark.show_class_test_mark %}<span class="component-mark"><span class="component-mark-label">CT</span><strong>{{ mark.class_test_mark|floatformat:0 }}</strong></span>{% endif %}
                         </div>
                         {% endif %}
-                        <span class="subject-total">T:{{ mark.total_mark|floatformat:0 }}</span>
+                        <span class="subject-total">
+                            <span class="subject-total-label">T</span>
+                            <strong class="subject-total-value">{{ mark.total_mark|floatformat:0 }}</strong>
+                        </span>
                         {% if mark.combined_pair_start %}
                         <div class="combined-pair-grade">{{ mark.combined_pair_grade }}</div>
                         {% elif not mark.combined_pair_member %}
@@ -328,7 +345,6 @@
                     </td>
                     {% endfor %}
                     <td class="numeric summary-value"><span class="summary-scale">{{ result.total_marks|floatformat:0 }} / {{ result.total_possible_marks|floatformat:0 }}</span></td>
-                    <td class="numeric summary-value"><span class="summary-scale">{{ result.percentage|floatformat:2 }}%</span></td>
                     <td class="numeric summary-value"><span class="summary-scale">{{ result.overall_gpa }}</span></td>
                     <td class="grade summary-value{% if result.overall_grade == 'F' %} failed-cell{% endif %}"><span class="summary-scale">{{ result.overall_grade }}</span></td>
                     <td class="numeric summary-value"><span class="summary-scale">{% if not result.hide_class_ranking %}{{ result.position_display|default:"-" }}{% endif %}</span></td>

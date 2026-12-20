@@ -3316,9 +3316,9 @@ def student_results_summary_pdf_view(request):
                     for subject_name in subject_names
                 ]
 
-            column_weights = [10, 12, 12, 58, 12]
-            column_weights.extend([18] * len(subject_names))
-            column_weights.extend([24, 18, 16, 16, 20])
+            column_weights = [9, 10, 10, 42, 10]
+            column_weights.extend([15] * len(subject_names))
+            column_weights.extend([20, 14, 14, 16])
             total_column_weight = sum(column_weights)
             column_widths = [
                 f'{weight / total_column_weight * 100:.3f}%'
