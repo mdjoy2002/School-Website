@@ -3351,11 +3351,26 @@ def student_results_summary_pdf_view(request):
     if not result_groups:
         raise Http404
 
+    printed_classes = [str(group['class_level']) for group in result_groups]
+    if scope == 'all':
+        if len(printed_classes) == 1:
+            report_title = f"Class {printed_classes[0]} Result Summary - {selected_exam} {exam_year}"
+        elif printed_classes:
+            report_title = (
+                f"Class {printed_classes[0]} to {printed_classes[-1]} "
+                f"Result Summary - {selected_exam} {exam_year}"
+            )
+        else:
+            report_title = f"All Classes Result Summary - {selected_exam} {exam_year}"
+    else:
+        report_title = f"Class {selected_class} Result Summary - {selected_exam} {exam_year}"
+
     context = {
         'result_groups': result_groups,
         'selected_exam': selected_exam,
         'selected_year': exam_year,
         'all_classes': scope == 'all',
+        'report_title': report_title,
         'school_info': SchoolInfo.objects.first(),
     }
     html = get_template('myteacher/student_results_summary_pdf.html').render(context)

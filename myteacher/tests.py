@@ -889,7 +889,7 @@ class StudentResultSummaryPDFTests(TestCase):
             full_mark=Decimal('100.00'),
         )
         Mark.objects.create(
-            student=student,
+            student=self.class_six_student,
             subject=science,
             exam_type='Annual',
             exam_year=2026,
@@ -953,6 +953,7 @@ class StudentResultSummaryPDFTests(TestCase):
             all_html.index(self.class_ten_student.full_name),
         )
         self.assertIn('Student Result Summary', all_html)
+        self.assertIn('<title>Class 6 to 10 Result Summary - Annual 2026</title>', all_html)
         self.assertIn('https://knuhighschool.pythonanywhere.com/', all_html)
 
         class_response = self.client.get(
@@ -961,6 +962,7 @@ class StudentResultSummaryPDFTests(TestCase):
         )
         self.assertEqual(class_response.status_code, 200)
         class_html = class_response.content.decode()
+        self.assertIn('<title>Class 6 Result Summary - Annual 2026</title>', class_html)
         self.assertIn(self.class_six_student.full_name, class_html)
         self.assertNotIn(self.class_seven_student.full_name, class_html)
 
