@@ -1228,6 +1228,7 @@ class StudentResultSummaryPDFTests(TestCase):
         self.assertIn('background: var(--tint);', html)
         self.assertIn('color: var(--green);', html)
         self.assertIn('border: 1.2px solid var(--rule-strong) !important;', html)
+        self.assertIn('min-height: 7mm;', html)
         self.assertIn('.component-marks {', html)
         self.assertIn('.component-mark {', html)
         self.assertIn('.component-mark strong {', html)
