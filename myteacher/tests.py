@@ -1071,7 +1071,7 @@ class StudentResultSummaryPDFTests(TestCase):
         self.assertIn('<span class="subject-total">T:100</span>', report_html)
         self.assertIn('<span class="subject-total">T:50</span>', report_html)
         self.assertIn('class="combined-pair-grade"', report_html)
-        self.assertIn('Grade: A', report_html)
+        self.assertIn('>A</div>', report_html)
 
     def test_summary_report_appends_manual_asr_results_without_position(self):
         batch = ManualASRBatch.objects.create(
@@ -1227,7 +1227,7 @@ class StudentResultSummaryPDFTests(TestCase):
         self.assertIn('.result-table thead th {', html)
         self.assertIn('background: var(--tint);', html)
         self.assertIn('color: var(--green);', html)
-        self.assertIn('.subject-mark { padding: 0 !important;', html)
+        self.assertIn('border: 1.2px solid var(--rule-strong) !important;', html)
         self.assertIn('.component-marks {', html)
         self.assertIn('.component-mark {', html)
         self.assertIn('.component-mark strong {', html)
