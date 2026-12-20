@@ -100,7 +100,7 @@
         .details strong { display: block; font-size: 8.4pt; color: var(--ink); }
         .details small { display: block; margin-top: .3mm; color: var(--muted); line-height: 1.2; font-size: 7pt; }
 
-        .subject-heading { padding: .5mm .2mm !important; font-size: 6.2pt; line-height: 1.1; overflow-wrap: anywhere; }
+        .subject-heading { padding: .5mm .2mm !important; font-size: 7.2pt; line-height: 1.1; overflow-wrap: anywhere; }
 
         /* ---------- Subject mark cell ----------
            top: component marks in one ruled row
@@ -123,22 +123,48 @@
             line-height: 1.05;
         }
         .component-mark + .component-mark { border-left: .5px solid var(--rule); }
-        .component-mark-label { font-size: 5.8pt; font-weight: 400; color: var(--muted); }
-        .component-mark strong { font-size: 8pt; font-weight: 700; white-space: nowrap; }
+        .component-mark-label { font-size: 7pt; font-weight: 700; color: var(--muted); }
+        .component-mark strong { font-size: 10pt; font-weight: 700; white-space: nowrap; }
 
         .subject-total {
             display: block;
             padding: .7mm 0 0;
-            font-size: 9pt;
+            font-size: 10.5pt;
             font-weight: 700;
             color: var(--ink);
         }
         .subject-grade {
             display: block;
             padding: 0 0 .7mm;
-            font-size: 8.5pt;
+            font-size: 10pt;
             font-weight: 700;
             color: var(--green);
+        }
+        .subject-mark.pair-start,
+        .subject-mark.pair-member {
+            position: relative;
+            padding-bottom: 5.5mm !important;
+        }
+        .combined-pair-grade {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: calc(200% + .5px);
+            min-height: 5mm;
+            border-top: .7px solid var(--rule-strong);
+            padding: .8mm 0;
+            background: #fff;
+            color: var(--green);
+            font-size: 10pt;
+            font-weight: 700;
+            z-index: 3;
+        }
+        .subject-mark.pair-member .subject-grade,
+        .subject-mark.pair-member .subject-total {
+            margin-bottom: 0;
+        }
+        .subject-mark.pair-start.failed-cell .combined-pair-grade {
+            color: var(--red);
         }
 
         /* failed subject: colour only, no extra decoration */
@@ -275,7 +301,7 @@
                     </td>
                     <td class="numeric summary-value"><span class="summary-scale">{{ result.student.current_class }}</span></td>
                     {% for mark in result.subject_columns %}
-                    <td class="subject-mark{% if mark.grade == 'F' %} failed-cell{% endif %}">
+                    <td class="subject-mark{% if mark.grade == 'F' %} failed-cell{% endif %}{% if mark.combined_pair_start %} pair-start{% elif mark.combined_pair_member %} pair-member{% endif %}">
                         {% if mark %}
                         {% if mark.show_subjective_mark or mark.show_objective_mark or mark.show_practical_mark or mark.show_class_test_mark %}
                         <div class="component-marks">
@@ -285,8 +311,12 @@
                             {% if mark.show_class_test_mark %}<span class="component-mark"><span class="component-mark-label">CT</span><strong>{{ mark.class_test_mark|floatformat:0 }}</strong></span>{% endif %}
                         </div>
                         {% endif %}
-                        <span class="subject-total">{{ mark.total_mark|floatformat:0 }}</span>
+                        <span class="subject-total">T:{{ mark.total_mark|floatformat:0 }}</span>
+                        {% if mark.combined_pair_start %}
+                        <div class="combined-pair-grade">Grade: {{ mark.combined_pair_grade }}</div>
+                        {% elif not mark.combined_pair_member %}
                         <span class="subject-grade">{{ mark.grade }}</span>
+                        {% endif %}
                         {% endif %}
                     </td>
                     {% endfor %}

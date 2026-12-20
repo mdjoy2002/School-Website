@@ -935,9 +935,9 @@ class StudentResultSummaryPDFTests(TestCase):
             '<span class="component-mark"><span class="component-mark-label">P</span><strong>0</strong></span>',
             all_html,
         )
-        self.assertIn('<span class="subject-total">80</span>', all_html)
+        self.assertIn('<span class="subject-total">T:80</span>', all_html)
         self.assertIn('<span class="subject-grade">A+</span>', all_html)
-        self.assertIn('<span class="subject-total">70</span>', all_html)
+        self.assertIn('<span class="subject-total">T:70</span>', all_html)
         self.assertIn('<span class="subject-grade">A</span>', all_html)
         self.assertLess(
             all_html.index(self.class_six_student.full_name),
@@ -1068,8 +1068,10 @@ class StudentResultSummaryPDFTests(TestCase):
             report_html,
         )
         self.assertIn('<span class="component-mark-label">CT</span><strong>5</strong>', report_html)
-        self.assertIn('<span class="subject-total">100</span>', report_html)
-        self.assertIn('<span class="subject-total">50</span>', report_html)
+        self.assertIn('<span class="subject-total">T:100</span>', report_html)
+        self.assertIn('<span class="subject-total">T:50</span>', report_html)
+        self.assertIn('class="combined-pair-grade"', report_html)
+        self.assertIn('Grade: A', report_html)
 
     def test_summary_report_appends_manual_asr_results_without_position(self):
         batch = ManualASRBatch.objects.create(
@@ -1245,7 +1247,7 @@ class StudentResultSummaryPDFTests(TestCase):
             html,
         )
         self.assertIn('<span class="component-mark-label">CT</span><strong>10</strong>', html)
-        self.assertIn('<span class="subject-total">80</span>', html)
+        self.assertIn('<span class="subject-total">T:80</span>', html)
         self.assertIn('<span class="subject-grade">A+</span>', html)
         self.assertIn('Headmaster', html)
         self.assertIn('<span class="developer">Developed by <a', html)

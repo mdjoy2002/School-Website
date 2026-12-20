@@ -3284,6 +3284,21 @@ def student_results_summary_pdf_view(request):
                             )
                         subject_mark[f'show_{field}'] = show_component
 
+                for subject_mark in result.get('marks', []):
+                    name = str(subject_mark.get('subject_name', '')).strip().casefold()
+                    if 'bangla' in name or 'english' in name:
+                        if '1st' in name:
+                            subject_mark['combined_pair_start'] = True
+                            subject_mark['combined_pair_grade'] = subject_mark.get(
+                                'combined_grade',
+                                subject_mark.get('grade'),
+                            )
+                            subject_mark['combined_pair_language'] = (
+                                'Bangla' if 'bangla' in name else 'English'
+                            )
+                        elif '2nd' in name:
+                            subject_mark['combined_pair_member'] = True
+
             subject_names = []
             for result in results:
                 for subject_mark in result.get('marks', []):
