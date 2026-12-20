@@ -889,7 +889,7 @@ class StudentResultSummaryPDFTests(TestCase):
             full_mark=Decimal('100.00'),
         )
         Mark.objects.create(
-            student=self.class_six_student,
+            student=student,
             subject=science,
             exam_type='Annual',
             exam_year=2026,
@@ -4239,6 +4239,78 @@ class ResultSummarySubjectCodeTests(TestCase):
         self.assertIs(ranked[1], one_failed)
         self.assertIs(ranked[2], two_failed)
         self.assertIs(ranked[3], two_failed_lower_mark)
+
+    def test_bangla_and_english_papers_count_as_single_failed_subjects(self):
+        student = Student.objects.create(
+            photo='',
+            full_name='Combined Language Student',
+            father_name='Father',
+            mother_name='Mother',
+            student_id='6000999',
+            class_roll=99,
+            current_class='6',
+            religion='Islam',
+            group=None,
+        )
+        bangla_first = Subject.objects.create(
+            subject_name='Bangla 1st',
+            subject_code='B101',
+            subject_type='1',
+            religion='None',
+            class_level='6',
+            has_practical=False,
+            full_mark=Decimal('100.00'),
+        )
+        bangla_second = Subject.objects.create(
+            subject_name='Bangla 2nd',
+            subject_code='B102',
+            subject_type='2',
+            religion='None',
+            class_level='6',
+            has_practical=False,
+            full_mark=Decimal('100.00'),
+        )
+        english_first = Subject.objects.create(
+            subject_name='English 1st',
+            subject_code='E101',
+            subject_type='1',
+            religion='None',
+            class_level='6',
+            has_practical=False,
+            full_mark=Decimal('100.00'),
+        )
+        english_second = Subject.objects.create(
+            subject_name='English 2nd',
+            subject_code='E102',
+            subject_type='2',
+            religion='None',
+            class_level='6',
+            has_practical=False,
+            full_mark=Decimal('100.00'),
+        )
+
+        for subject, total in (
+            (bangla_first, Decimal('20.00')),
+            (bangla_second, Decimal('20.00')),
+            (english_first, Decimal('40.00')),
+            (english_second, Decimal('40.00')),
+        ):
+            Mark.objects.create(
+                student=student,
+                subject=subject,
+                exam_type='Annual',
+                exam_year=2026,
+                subjective_mark=total,
+            )
+
+        summary = get_student_result_summary(
+            student,
+            'Annual',
+            '2026',
+        )
+
+        self.assertEqual(summary['failed_subject_count'], 1)
+        self.assertEqual(summary['result_status'], 'Fail')
 
     def test_failed_students_receive_positions_after_passed_students(self):
         subject = Subject.objects.create(

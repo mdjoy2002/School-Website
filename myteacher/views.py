@@ -2007,6 +2007,17 @@ def _finalized_subject_ids_for_class(class_level, exam_type, exam_year=None):
     return set(final_marks.values_list('subject_id', flat=True).distinct())
 
 
+def _get_combined_language_paper_key(subject):
+    subject_name = subject.subject_name.strip().lower()
+    subject_type = subject.subject_type
+    if subject_type in ('1', '2'):
+        if 'bangla' in subject_name:
+            return 'bangla'
+        if 'english' in subject_name:
+            return 'english'
+    return None
+
+
 def _calculate_result_ranking_metrics(student, marks, class_subjects):
     completed_marks = list(marks)
     has_marks = bool(completed_marks)
@@ -2052,11 +2063,9 @@ def _calculate_result_ranking_metrics(student, marks, class_subjects):
                 optional_benefit += gpa_value - Decimal('2.00')
             continue
 
-        if (
-            subject_type in ['1', '2']
-            and ('bangla' in subject_name or 'english' in subject_name)
-        ):
-            grouped_marks.setdefault(subject_name, []).append(mark)
+        combined_key = _get_combined_language_paper_key(mark.subject)
+        if combined_key:
+            grouped_marks.setdefault(combined_key, []).append(mark)
             continue
 
         full_mark = mark.subject.full_mark_value
@@ -2277,13 +2286,11 @@ def get_student_result_summary(student, exam_type, exam_year=None):
             subject_count += 1
             continue
 
-        is_combined_subject = (
-            subject_type in ['1', '2'] and
-            ('bangla' in lower_name or 'english' in lower_name)
-        )
+        combined_key = _get_combined_language_paper_key(mark.subject)
+        is_combined_subject = combined_key is not None
 
         if is_combined_subject:
-            grouped_marks.setdefault(lower_name, []).append(mark)
+            grouped_marks.setdefault(combined_key, []).append(mark)
         else:
             obtained = mark.total_mark
             subject_max = mark.subject.full_mark_value
