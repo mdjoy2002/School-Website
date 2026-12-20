@@ -2995,6 +2995,16 @@ def _format_result_card_plain_text(result_data, exam_type, exam_year, result_pub
     return '\n'.join(lines)
 
 
+def _has_nonzero_result_marks(result_data):
+    subject_marks = result_data.get('marks')
+    if subject_marks:
+        return any(
+            Decimal(str(subject_mark.get('total_mark') or '0')) != Decimal('0.00')
+            for subject_mark in subject_marks
+        )
+    return Decimal(str(result_data.get('total_marks') or '0')) != Decimal('0.00')
+
+
 def student_result_verification_legacy_redirect(request, token):
     target_url = reverse('public_result_card_verify', kwargs={'token': token})
     query_string = request.GET.urlencode()
@@ -3031,7 +3041,7 @@ def student_result_verification_view(request, token):
     result_published = bool(publication and publication.is_published)
 
     result_data = get_student_result_summary(student, exam_type, exam_year)
-    if not result_data['has_marks']:
+    if not result_data['has_marks'] or not _has_nonzero_result_marks(result_data):
         raise Http404
 
     if not result_published or request.GET.get('format') == 'text':
@@ -3209,13 +3219,21 @@ def student_results_view(request):
                 Q(student_id__icontains=search_query)
             )
 
+        summaries_by_student_id = {}
         for student in class_students:
             summary = get_student_result_summary(student, selected_exam, selected_year)
+            if not _has_nonzero_result_marks(summary):
+                continue
             summary['verification_url'] = _result_card_verification_url(
                 request, student, selected_exam, selected_year
             )
             summary['result_published'] = result_published
-            class_summary.append(summary)
+            summaries_by_student_id[student.pk] = summary
+        class_students = class_students.filter(pk__in=summaries_by_student_id)
+        class_summary = [
+            summaries_by_student_id[student.pk]
+            for student in class_students
+        ]
 
         if student_pk and student_pk.isdigit():
             selected_student = get_object_or_404(
@@ -3225,6 +3243,8 @@ def student_results_view(request):
                 id__in=result_student_ids
             )
             student_summary = get_student_result_summary(selected_student, selected_exam, selected_year)
+            if not _has_nonzero_result_marks(student_summary):
+                raise Http404
             student_summary['verification_url'] = _result_card_verification_url(
                 request, selected_student, selected_exam, selected_year
             )
@@ -3252,6 +3272,7 @@ def student_results_view(request):
                         if (
                             entry.result_snapshot
                             and entry.result_snapshot.get('has_marks_entered', True)
+                            and _has_nonzero_result_marks(entry.result_snapshot)
                         )
                     ]
                     results = []
@@ -3327,6 +3348,8 @@ def student_results_pdf_view(request, student_id):
     student = get_object_or_404(Student, id=student_id)
 
     student_summary = get_student_result_summary(student, selected_exam, selected_year)
+    if not student_summary['has_marks'] or not _has_nonzero_result_marks(student_summary):
+        raise Http404
     student_summary['verification_url'] = _result_card_verification_url(
         request, student, selected_exam, selected_year
     )
@@ -3406,9 +3429,7 @@ def student_results_summary_pdf_view(request):
         results = []
         for student in students:
             result = get_student_result_summary(student, selected_exam, exam_year)
-            if not result['has_marks'] or not any(
-                subject_mark['total_mark'] for subject_mark in result['marks']
-            ):
+            if not result['has_marks'] or not _has_nonzero_result_marks(result):
                 continue
             result['photo_available'] = bool(
                 student.photo and student.photo.storage.exists(student.photo.name)
@@ -3563,21 +3584,26 @@ def student_subject_mark_report_view(request):
                 if mark.student_id in eligible_student_ids
             ]
             marked_student_ids = {mark.student_id for mark in subject_marks}
+            finalized_student_ids = {
+                mark.student_id for mark in subject_marks if mark.is_final
+            }
             zero_mark_student_ids = {
                 mark.student_id for mark in subject_marks
-                if mark.total_mark == Decimal('0.00')
+                if mark.is_final and mark.total_mark == Decimal('0.00')
             }
             eligible_count = len(eligible_student_ids)
             entered_count = len(marked_student_ids)
-            missing_count = max(eligible_count - entered_count, 0)
+            finalized_count = len(finalized_student_ids)
+            draft_count = len(marked_student_ids - finalized_student_ids)
+            missing_count = max(eligible_count - finalized_count, 0)
             zero_count = len(zero_mark_student_ids)
 
             if not eligible_count:
                 status = 'No eligible students'
-            elif not entered_count:
-                status = 'No marks entered'
+            elif not finalized_count:
+                status = 'Draft only' if entered_count else 'No marks entered'
             elif missing_count:
-                status = 'Incomplete'
+                status = 'Final submitted (incomplete)'
             elif zero_count == eligible_count:
                 status = 'All marks are 0'
             elif zero_count:
@@ -3591,6 +3617,8 @@ def student_subject_mark_report_view(request):
                 'teachers': ', '.join(sorted(teachers_by_subject[subject.pk])),
                 'eligible_count': eligible_count,
                 'entered_count': entered_count,
+                'finalized_count': finalized_count,
+                'draft_count': draft_count,
                 'missing_count': missing_count,
                 'zero_count': zero_count,
                 'status': status,
@@ -4521,6 +4549,7 @@ def manual_asr_saved_print_view(request, batch_id, student_id=None):
         printable_entries = [
             entry for entry in all_entries
             if entry.result_snapshot.get('has_marks_entered', True)
+            and _has_nonzero_result_marks(entry.result_snapshot)
         ]
         if student_id is not None:
             if not any(entry.pk == student_id for entry in printable_entries):

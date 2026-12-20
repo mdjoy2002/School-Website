@@ -977,6 +977,33 @@ class StudentResultSummaryPDFTests(TestCase):
         self.assertIn(self.class_six_student.full_name, report_html)
         self.assertNotIn(no_exam_student.full_name, report_html)
 
+        result_cards_response = self.client.get(
+            reverse('myteacher:student_results'),
+            {'class_level': '6', 'exam_type': 'Annual', 'exam_year': '2026'},
+        )
+        self.assertEqual(result_cards_response.status_code, 200)
+        self.assertNotIn(no_exam_student.pk, [
+            student.pk for student in result_cards_response.context['class_students']
+        ])
+        self.assertNotIn(
+            no_exam_student.full_name,
+            result_cards_response.content.decode(),
+        )
+
+        card_pdf_response = self.client.get(
+            reverse('myteacher:student_result_pdf', args=[no_exam_student.pk]),
+            {'exam_type': 'Annual', 'exam_year': '2026'},
+        )
+        self.assertEqual(card_pdf_response.status_code, 404)
+        verification_url = _result_card_verification_url(
+            RequestFactory().get('/'),
+            no_exam_student,
+            'Annual',
+            2026,
+        )
+        verification_response = self.client.get(urlsplit(verification_url).path)
+        self.assertEqual(verification_response.status_code, 404)
+
     def test_class_teacher_cannot_download_other_or_all_class_reports(self):
         user = get_user_model().objects.create_user(
             username='class-teacher',
@@ -3284,7 +3311,8 @@ class SubjectMarkCompletionReportTests(TestCase):
         self.assertEqual(rows['MAT7']['teachers'], 'Math Teacher')
         self.assertEqual(rows['MAT7']['entered_count'], 1)
         self.assertEqual(rows['MAT7']['missing_count'], 1)
-        self.assertEqual(rows['MAT7']['status'], 'Incomplete')
+        self.assertEqual(rows['MAT7']['finalized_count'], 1)
+        self.assertEqual(rows['MAT7']['status'], 'Final submitted (incomplete)')
         self.assertEqual(rows['SCI7']['zero_count'], 2)
         self.assertEqual(rows['SCI7']['status'], 'All marks are 0')
         self.assertEqual(rows['HIS7']['entered_count'], 0)
@@ -3303,6 +3331,73 @@ class SubjectMarkCompletionReportTests(TestCase):
             'exam_year': str(self.year),
         })
         self.assertContains(results_page, reverse('myteacher:student_subject_mark_report'))
+
+    def test_teacher_final_submission_updates_subject_status_report(self):
+        teacher = self.create_teacher(
+            'subject-report-final-teacher',
+            'T-SUBJECT-FINAL',
+            'Final Submit Teacher',
+        )
+        subject = self.create_subject('Final Submit Subject', 'FS7')
+        TeacherSubjectAssignment.objects.create(teacher=teacher, subject=subject)
+        students = [
+            self.create_student('7001011', 'Final Submit Student One', 11),
+            self.create_student('7001012', 'Final Submit Student Two', 12),
+        ]
+        post_data = {
+            'class_level': '7',
+            'subject_id': str(subject.pk),
+            'exam_type': 'Annual',
+            'exam_year': str(self.year),
+        }
+        for student in students:
+            post_data.update({
+                f'obj_{student.pk}': '10',
+                f'sub_{student.pk}': '30',
+                f'ct_{student.pk}': '10',
+            })
+
+        self.client.force_login(teacher.user)
+        draft_response = self.client.post(
+            reverse('myteacher:mark_entry'),
+            {**post_data, 'save_draft': '1'},
+        )
+        self.assertEqual(draft_response.status_code, 302)
+
+        self.client.force_login(self.headmaster.user)
+        report_response = self.client.get(reverse('myteacher:student_subject_mark_report'), {
+            'class_level': '7',
+            'exam_type': 'Annual',
+            'exam_year': str(self.year),
+        })
+        draft_row = next(
+            row for row in report_response.context['report_rows']
+            if row['subject'].pk == subject.pk
+        )
+        self.assertEqual(draft_row['status'], 'Draft only')
+        self.assertEqual(draft_row['finalized_count'], 0)
+        self.assertEqual(draft_row['draft_count'], 2)
+
+        self.client.force_login(teacher.user)
+        final_response = self.client.post(
+            reverse('myteacher:mark_entry'),
+            {**post_data, 'final_submit': '1'},
+        )
+        self.assertEqual(final_response.status_code, 302)
+
+        self.client.force_login(self.headmaster.user)
+        report_response = self.client.get(reverse('myteacher:student_subject_mark_report'), {
+            'class_level': '7',
+            'exam_type': 'Annual',
+            'exam_year': str(self.year),
+        })
+        final_row = next(
+            row for row in report_response.context['report_rows']
+            if row['subject'].pk == subject.pk
+        )
+        self.assertEqual(final_row['status'], 'Complete')
+        self.assertEqual(final_row['finalized_count'], 2)
+        self.assertEqual(final_row['draft_count'], 0)
 
     def test_report_supports_all_classes_and_labels_each_subject_class(self):
         class_seven_teacher = self.create_teacher(

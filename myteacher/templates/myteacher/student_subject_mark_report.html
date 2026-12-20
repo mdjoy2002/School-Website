@@ -49,7 +49,8 @@
                 <p class="mt-1 text-sm text-slate-600">Generated {% now "d M Y, h:i A" %}</p>
             </div>
             <p class="mb-4 text-sm text-slate-600">
-                Missing = কোনো mark record নেই। Zero = record আছে, কিন্তু subject-এর total mark 0।
+                Finalized = result card-এর জন্য final submit করা হয়েছে। Draft mark final submission হিসেবে গণ্য হবে না।
+                Missing = final mark record নেই। Zero = final record আছে, কিন্তু subject-এর total mark 0।
                 শিক্ষার্থীর group ও religion অনুযায়ী eligible subject/student গণনা করা হয়েছে।
             </p>
 
@@ -65,6 +66,8 @@
                                 <th class="border border-slate-300 p-3 text-left">Assigned teacher(s)</th>
                                 <th class="border border-slate-300 p-3 text-center">Eligible students</th>
                                 <th class="border border-slate-300 p-3 text-center">Marks entered</th>
+                                <th class="border border-slate-300 p-3 text-center">Finalized</th>
+                                <th class="border border-slate-300 p-3 text-center">Draft</th>
                                 <th class="border border-slate-300 p-3 text-center">Missing</th>
                                 <th class="border border-slate-300 p-3 text-center">Zero marks</th>
                                 <th class="border border-slate-300 p-3 text-left">Status</th>
@@ -72,7 +75,7 @@
                         </thead>
                         <tbody>
                             {% for row in report_rows %}
-                                <tr class="{% if row.status == 'No marks entered' or row.status == 'Incomplete' %}bg-red-200 text-red-950{% elif row.status == 'All marks are 0' %}bg-amber-50{% else %}bg-white{% endif %}">
+                                <tr class="{% if row.status == 'No marks entered' or row.status == 'Draft only' or row.status == 'Final submitted (incomplete)' %}bg-red-200 text-red-950{% elif row.status == 'All marks are 0' %}bg-amber-50{% else %}bg-white{% endif %}">
                                     <td class="border border-slate-300 p-3">{{ forloop.counter }}</td>
                                     <td class="border border-slate-300 p-3">{{ row.class_level }}</td>
                                     <td class="border border-slate-300 p-3 font-semibold">{{ row.subject.subject_name }}</td>
@@ -80,6 +83,8 @@
                                     <td class="border border-slate-300 p-3">{{ row.teachers|default:"-" }}</td>
                                     <td class="border border-slate-300 p-3 text-center">{{ row.eligible_count }}</td>
                                     <td class="border border-slate-300 p-3 text-center">{{ row.entered_count }}</td>
+                                    <td class="border border-slate-300 p-3 text-center">{{ row.finalized_count }}</td>
+                                    <td class="border border-slate-300 p-3 text-center">{{ row.draft_count }}</td>
                                     <td class="border border-slate-300 p-3 text-center">{{ row.missing_count }}</td>
                                     <td class="border border-slate-300 p-3 text-center">{{ row.zero_count }}</td>
                                     <td class="border border-slate-300 p-3 font-semibold">{{ row.status }}</td>
