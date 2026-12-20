@@ -2008,13 +2008,8 @@ def _finalized_subject_ids_for_class(class_level, exam_type, exam_year=None):
 
 
 def _calculate_result_ranking_metrics(student, marks, class_subjects):
-    if not marks:
-        return {
-            'result_status': 'Fail',
-            'overall_gpa': Decimal('0.00'),
-        }
-
     completed_marks = list(marks)
+    has_marks = bool(completed_marks)
     entered_subject_ids = {mark.subject_id for mark in completed_marks}
     for subject in class_subjects:
         if (
@@ -2086,7 +2081,7 @@ def _calculate_result_ranking_metrics(student, marks, class_subjects):
         grade, gpa = calculate_grade_and_gpa(percentage)
         add_compulsory_result(grade, gpa)
 
-    if fail_count:
+    if fail_count or not has_marks:
         overall_gpa = Decimal('0.00')
         result_status = 'Fail'
     else:
@@ -2103,6 +2098,7 @@ def _calculate_result_ranking_metrics(student, marks, class_subjects):
     return {
         'result_status': result_status,
         'overall_gpa': overall_gpa,
+        'failed_subject_count': fail_count,
     }
 
 
@@ -2117,6 +2113,8 @@ def _result_ranking_key(result):
         total_marks = Decimal('0.00')
     return (
         0 if result.get('result_status') == 'Pass' else 1,
+        result.get('failed_subject_count', 0)
+        if result.get('result_status') != 'Pass' else 0,
         -overall_gpa,
         -total_marks,
     )
@@ -2128,6 +2126,7 @@ def _manual_snapshot_ranking_metrics(snapshot, class_level):
         return {
             'result_status': snapshot.get('result_status') or 'Fail',
             'overall_gpa': snapshot.get('overall_gpa') or Decimal('0.00'),
+            'failed_subject_count': 0,
         }
 
     compulsory_gpa_total = Decimal('0.00')
@@ -2162,11 +2161,13 @@ def _manual_snapshot_ranking_metrics(snapshot, class_level):
         return {
             'result_status': snapshot.get('result_status') or 'Fail',
             'overall_gpa': snapshot.get('overall_gpa') or Decimal('0.00'),
+            'failed_subject_count': fail_count,
         }
     if fail_count:
         return {
             'result_status': 'Fail',
             'overall_gpa': Decimal('0.00'),
+            'failed_subject_count': fail_count,
         }
 
     if str(class_level) in ('9', '10') and compulsory_subject_count:
@@ -2180,6 +2181,7 @@ def _manual_snapshot_ranking_metrics(snapshot, class_level):
     return {
         'result_status': 'Pass',
         'overall_gpa': overall_gpa,
+        'failed_subject_count': 0,
     }
 
 
@@ -2607,6 +2609,7 @@ def get_student_result_summary(student, exam_type, exam_year=None):
         'overall_grade': overall_grade,
         'optional_benefit': optional_benefit.quantize(Decimal('0.00')),
         'result_status': result_status,
+        'failed_subject_count': fail_count,
         'has_marks': subject_count > 0,
         'position': position,
         'position_display': get_ordinal_suffix(position) if position else '-',
@@ -2883,6 +2886,7 @@ def _rank_manual_asr_results(
         'total_marks': Decimal(str(result.get('total_marks') or '0')),
         'result_status': result.get('result_status', 'Fail'),
         'overall_gpa': result.get('overall_gpa', Decimal('0.00')),
+        'failed_subject_count': result.get('failed_subject_count', 0),
         'manual_result': result,
     } for result in results)
     ranked_results.sort(key=_result_ranking_key)
@@ -3402,7 +3406,9 @@ def student_results_summary_pdf_view(request):
         results = []
         for student in students:
             result = get_student_result_summary(student, selected_exam, exam_year)
-            if not result['has_marks']:
+            if not result['has_marks'] or not any(
+                subject_mark['total_mark'] for subject_mark in result['marks']
+            ):
                 continue
             result['photo_available'] = bool(
                 student.photo and student.photo.storage.exists(student.photo.name)

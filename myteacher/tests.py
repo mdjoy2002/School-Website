@@ -956,6 +956,27 @@ class StudentResultSummaryPDFTests(TestCase):
         self.assertIn(self.class_six_student.full_name, class_html)
         self.assertNotIn(self.class_seven_student.full_name, class_html)
 
+    def test_summary_report_omits_students_with_zero_marks_in_every_subject(self):
+        no_exam_student = self._create_student(
+            'Did Not Sit Exam', 'NOEXAM6', '6', 2,
+        )
+        Mark.objects.filter(student=no_exam_student).update(
+            objective_mark=Decimal('0.00'),
+            subjective_mark=Decimal('0.00'),
+            class_test_mark=Decimal('0.00'),
+            practical_mark=Decimal('0.00'),
+        )
+
+        response = self.client.get(
+            reverse('myteacher:student_results_summary_pdf'),
+            {'class_level': '6', 'exam_type': 'Annual', 'exam_year': '2026'},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        report_html = response.content.decode()
+        self.assertIn(self.class_six_student.full_name, report_html)
+        self.assertNotIn(no_exam_student.full_name, report_html)
+
     def test_class_teacher_cannot_download_other_or_all_class_reports(self):
         user = get_user_model().objects.create_user(
             username='class-teacher',
@@ -3972,6 +3993,21 @@ class ResultSummarySubjectCodeTests(TestCase):
             group=None,
             religion='Islam',
         )
+        failed_in_more_subjects = Student.objects.create(
+            photo='',
+            full_name='Failed In More Subjects',
+            father_name='Father',
+            mother_name='Mother',
+            student_id='3000003',
+            gender='Male',
+            date_of_birth='2008-01-01',
+            current_class='6',
+            class_roll=3,
+            shift='Day',
+            mobile_num='01700000007',
+            group=None,
+            religion='Islam',
+        )
 
         Mark.objects.create(
             student=passed_student,
@@ -4013,13 +4049,31 @@ class ResultSummarySubjectCodeTests(TestCase):
             class_test_mark=Decimal('0.00'),
             practical_mark=Decimal('0.00'),
         )
+        for subject in (subject, second_subject):
+            Mark.objects.create(
+                student=failed_in_more_subjects,
+                subject=subject,
+                exam_type='Half Yearly',
+                exam_year=2026,
+                objective_mark=Decimal('0.00'),
+                subjective_mark=Decimal('32.00'),
+                class_test_mark=Decimal('0.00'),
+                practical_mark=Decimal('0.00'),
+            )
 
         passed_summary = get_student_result_summary(passed_student, 'Half Yearly', '2026')
         failed_summary = get_student_result_summary(failed_student, 'Half Yearly', '2026')
+        failed_more_summary = get_student_result_summary(
+            failed_in_more_subjects,
+            'Half Yearly',
+            '2026',
+        )
 
         self.assertEqual(passed_summary['position'], 1)
         self.assertEqual(failed_summary['position'], 2)
         self.assertEqual(failed_summary['position_display'], '2nd')
+        self.assertEqual(failed_more_summary['position'], 3)
+        self.assertGreater(failed_summary['total_marks'], failed_more_summary['total_marks'])
         self.assertGreater(failed_summary['total_marks'], passed_summary['total_marks'])
 
     def test_grade_nine_fourth_subject_bonus_precedes_total_marks_for_cards_and_promotion(self):
