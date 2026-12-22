@@ -1279,9 +1279,72 @@ footer {
             footer { padding: 36px 0 18px; }
         }
         @media (max-width: 575px) {
+            .header-top-main { padding: 10px 0; }
             .header-top-main .header-brand-row {
-                grid-template-columns: 68px minmax(0, 1fr) 68px;
-                column-gap: 8px;
+                grid-template-columns: 58px minmax(0, 1fr) 58px;
+                column-gap: 6px;
+                width: 100%;
+            }
+            .header-top-main .header-logo {
+                width: 58px;
+                height: 58px;
+                padding: 2px;
+            }
+            .header-govt-logo {
+                width: 58px;
+                height: 58px;
+            }
+            .header-govt-caption {
+                width: 100%;
+                max-width: 100%;
+                justify-content: center;
+                font-size: 0.52rem;
+                white-space: nowrap;
+            }
+            .header-govt-caption::before,
+            .header-govt-caption::after {
+                width: 10px;
+                margin: 0 3px;
+            }
+            .header-top-main .school-name-bn {
+                font-size: 1.08rem;
+                line-height: 1.25;
+            }
+            .header-top-main .school-name-en {
+                font-size: 0.76rem;
+                line-height: 1.25;
+            }
+            .header-top-main .brand-info p {
+                font-size: 0.58rem;
+                line-height: 1.25;
+            }
+            .header-top-main .col-lg-3 {
+                margin-top: 6px !important;
+            }
+            .header-top-main .col-lg-3 .d-inline-flex {
+                width: 100%;
+                max-width: 340px;
+                gap: 6px !important;
+            }
+            .header-top-main .header-clock {
+                min-height: 46px;
+                padding: 4px 6px;
+                border-radius: 10px;
+            }
+            .header-top-main .header-clock .clock-icon {
+                display: none;
+            }
+            .header-top-main .header-clock .clock-time {
+                font-size: 0.82rem;
+            }
+            .header-top-main .header-clock .clock-label {
+                font-size: 0.58rem;
+                margin-top: 2px;
+            }
+            .header-top-main .login-btn {
+                min-height: 46px;
+                padding: 6px 8px !important;
+                font-size: 0.78rem;
             }
             .school-name-bn { font-size: 1.45rem; }
             .school-name-en { font-size: 1rem; }

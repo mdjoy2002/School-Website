@@ -632,6 +632,7 @@
         display: flex;
         justify-content: center;
         align-items: flex-start;
+        -webkit-overflow-scrolling: touch;
     }
     .rc-result-scale-shell .tc-sheet {
         flex: none;
@@ -749,6 +750,12 @@
         .rc-student-class { display: none; }
         .result-print-card { padding: .6rem; border-radius: 14px; }
         .rc-result-scale-shell { padding: 0; }
+        .result-print-card.main-preview-card {
+            width: 100%;
+            max-width: 100%;
+            overflow: hidden;
+            padding: 8px 4px;
+        }
     }
     @media (prefers-reduced-motion: reduce) {
         .rc-page *, .rc-page *::before, .rc-page *::after { transition: none !important; animation: none !important; }
@@ -899,12 +906,17 @@ function fitResultCardPreview() {
         card.style.transform = '';
         card.style.width = '190mm';
         card.style.maxWidth = '190mm';
-        const cardWidth = card.offsetWidth;
-        const cardHeight = card.offsetHeight;
-        const availableWidth = Math.max(180, shell.clientWidth);
+        card.style.margin = '0';
+        const cardWidth = card.offsetWidth || Math.round(190 * 96 / 25.4);
+        const cardHeight = card.offsetHeight || Math.round(284 * 96 / 25.4);
+        const shellWidth = Math.max(1, shell.clientWidth);
+        const availableWidth = Math.max(1, shellWidth - (window.innerWidth <= 575 ? 12 : 24));
         const scale = cardWidth > 0 ? Math.min(1, availableWidth / cardWidth) : 1;
         card.style.transform = `scale(${scale})`;
+        card.style.transformOrigin = 'top left';
+        shell.style.width = `${availableWidth + (window.innerWidth <= 575 ? 12 : 24)}px`;
         shell.style.height = `${Math.ceil(cardHeight * scale)}px`;
+        shell.style.margin = '0 auto';
     });
 }
 
