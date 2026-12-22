@@ -18,6 +18,11 @@
                         <h2 class="text-xl font-bold text-slate-800">{{ batch.get_action_display }} — Class {{ batch.class_level }}</h2>
                         <p class="mt-1 text-slate-600">{{ batch.exam_name|default:batch.exam_type|default:"Examination" }} {{ batch.exam_year }} · {{ batch.students.count }} student(s)</p>
                         <p class="mt-1 text-sm text-slate-500">Saved {{ batch.created_at|date:"d M Y, h:i A" }}</p>
+                        {% if batch.action == 'result' %}
+                            <p class="mt-1 text-sm {% if batch.compare_database_ranking %}text-emerald-700{% else %}text-slate-500{% endif %}">
+                                Position compare: {% if batch.compare_database_ranking %}On (database included){% else %}Off{% endif %}
+                            </p>
+                        {% endif %}
                     </div>
                     <div class="flex flex-wrap gap-2">
                         {% if batch.action == 'result' %}

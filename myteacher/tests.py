@@ -3119,6 +3119,70 @@ class ManualASRTests(TestCase):
             Decimal('40.00'),
         )
 
+    def test_manual_asr_can_compare_database_students_and_persist_toggle_in_saved_print(self):
+        subject = Subject.objects.create(
+            subject_name='Database Ranking Mathematics',
+            subject_code='DRM7',
+            subject_type='1',
+            religion='None',
+            class_level='7',
+            has_practical=False,
+            full_mark=Decimal('100.00'),
+        )
+        existing_student = Student.objects.create(
+            photo='',
+            full_name='Existing Database Student',
+            father_name='Father',
+            mother_name='Mother',
+            student_id='7000995',
+            gender='Male',
+            current_class='7',
+            class_roll=1,
+            shift='Day',
+            mobile_num='01700000995',
+            religion='Islam',
+        )
+        Mark.objects.create(
+            student=existing_student,
+            subject=subject,
+            exam_type='Annual',
+            exam_year=self.year,
+            subjective_mark=Decimal('40.00'),
+        )
+
+        response = self.client.post(reverse('myteacher:manual_asr'), {
+            'action': 'result',
+            'result_mode': 'all_at_once',
+            'compare_database_ranking': '1',
+            'class_level': '7',
+            'exam_type': 'Annual Exam',
+            'exam_year': str(self.year),
+            'full_name': ['Compared Manual Student'],
+            'student_id': ['MANUAL-595'],
+            'class_roll': ['2'],
+            f'mark_0_{subject.pk}_subjective': '80',
+            f'mark_0_{subject.pk}_objective': '',
+            f'mark_0_{subject.pk}_practical': '',
+            f'mark_0_{subject.pk}_class_test': '',
+        })
+
+        self.assertEqual(response.status_code, 200)
+        result_data = response.context['results'][0]
+        self.assertFalse(result_data['hide_class_ranking'])
+        self.assertEqual(result_data['position_display'], '1st')
+        self.assertEqual(result_data['highest_total_mark_in_class'], Decimal('80.00'))
+
+        batch = ManualASRBatch.objects.get(action='result')
+        self.assertTrue(batch.compare_database_ranking)
+        saved_response = self.client.get(reverse(
+            'myteacher:manual_asr_saved_print',
+            args=[batch.pk],
+        ))
+        self.assertEqual(saved_response.status_code, 200)
+        self.assertContains(saved_response, 'Position')
+        self.assertContains(saved_response, '1st')
+        self.assertContains(saved_response, 'Highest Total in Class')
+
     def test_manual_asr_hides_rank_and_database_students_keep_gpa_ranking(self):
         half_mark_subject = Subject.objects.create(
             subject_name='Ranking Subject One',

@@ -390,6 +390,10 @@ class ManualASRBatch(models.Model):
     exam_type = models.CharField(max_length=50, blank=True)
     exam_name = models.CharField(max_length=100, blank=True)
     exam_year = models.PositiveIntegerField()
+    compare_database_ranking = models.BooleanField(
+        default=False,
+        verbose_name='Compare with database students for position',
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):

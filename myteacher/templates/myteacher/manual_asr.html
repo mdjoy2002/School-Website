@@ -105,6 +105,16 @@
                 <input type="hidden" name="routine_religion" value="{{ selected_religion }}">
                 <input type="hidden" name="result_mode" value="{{ result_mode }}">
 
+                {% if action == 'result' and result_mode == 'all_at_once' %}
+                <label class="mb-4 flex items-center gap-3 rounded-lg border border-indigo-200 bg-indigo-50 p-4 text-sm font-semibold text-indigo-900">
+                    <input type="checkbox" name="compare_database_ranking" value="1" {% if compare_database_ranking %}checked{% endif %} class="h-5 w-5 rounded border-indigo-300 text-indigo-700">
+                    <span>
+                        Database-এর existing studentদের সঙ্গে compare করে position দেখান
+                        <span class="block font-normal text-indigo-700">Off থাকলে এখনকার manual result behavior বজায় থাকবে এবং position/Highest Total লুকানো থাকবে।</span>
+                    </span>
+                </label>
+                {% endif %}
+
                 {% if result_mode == 'teacher_entry' %}
                 <div class="mb-4 rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900">
                     নাম ও class roll দিয়ে শিক্ষার্থী যোগ করুন। Class 9/10-এর ক্ষেত্রে সঠিক group নির্বাচন করুন; religion না বদলালে Islam ধরা হবে। এরপর সংশ্লিষ্ট class/subject-এ assigned শিক্ষকরা Mark Entry থেকে নম্বর দিতে পারবেন। নতুন রেকর্ডে student login বন্ধ থাকবে।

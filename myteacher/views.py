@@ -3645,6 +3645,12 @@ def _manual_asr_context(request, action):
     ).strip()
     if religion not in dict(Student.RELIGION_CHOICES):
         religion = ''
+    compare_database_ranking = get_value('compare_database_ranking', '').strip().lower() in (
+        '1',
+        'true',
+        'yes',
+        'on',
+    )
 
     routines = ExamRoutine.objects.none()
     subjects = Subject.objects.none()
@@ -3732,6 +3738,7 @@ def _manual_asr_context(request, action):
         'selected_year': exam_year,
         'selected_group': group,
         'selected_religion': religion,
+        'compare_database_ranking': compare_database_ranking,
         'routines': routines,
         'subjects': subjects,
         'loaded': bool(class_level),
@@ -4020,6 +4027,7 @@ def manual_asr_view(request):
                 exam_type=context['selected_exam'],
                 exam_name=exam_name,
                 exam_year=int(context['selected_year']),
+                compare_database_ranking=bool(context['compare_database_ranking']),
             )
             saved_students = [
                 ManualASRStudent.objects.create(
@@ -4118,7 +4126,11 @@ def manual_asr_view(request):
                 )
                 result_data['student'].student_id = entry.student_id
                 result_data['student'].class_roll = entry.roll_no
-                results.append(_hide_manual_result_ranking(result_data))
+                results.append(
+                    result_data
+                    if batch.compare_database_ranking
+                    else _hide_manual_result_ranking(result_data)
+                )
             for entry, result_data, student_marks in zip(
                 marked_entries,
                 results,
@@ -4290,6 +4302,10 @@ def manual_asr_saved_edit_view(request, batch_id):
         names = request.POST.getlist('full_name')
         student_ids = request.POST.getlist('student_id')
         roll_numbers = request.POST.getlist('class_roll')
+        compare_database_ranking = request.POST.get(
+            'compare_database_ranking',
+            '',
+        ).strip().lower() in ('1', 'true', 'yes', 'on')
         if not (
             len(names) == len(entries)
             and len(student_ids) == len(entries)
@@ -4320,6 +4336,8 @@ def manual_asr_saved_edit_view(request, batch_id):
 
         result_exam_type = _manual_asr_mark_exam_type(batch.exam_type) or batch.exam_type
         with transaction.atomic():
+            batch.compare_database_ranking = compare_database_ranking
+            batch.save(update_fields=['compare_database_ranking'])
             temporary_students = []
             marked_entries = []
             marked_student_marks = []
@@ -4370,7 +4388,11 @@ def manual_asr_saved_edit_view(request, batch_id):
                 )
                 result_data['student'].student_id = entry.student_id
                 result_data['student'].class_roll = entry.roll_no
-                results.append(_hide_manual_result_ranking(result_data))
+                results.append(
+                    result_data
+                    if batch.compare_database_ranking
+                    else _hide_manual_result_ranking(result_data)
+                )
             for entry, result_data, student_marks in zip(
                 marked_entries,
                 results,
@@ -4433,9 +4455,9 @@ def manual_asr_saved_print_view(request, batch_id, student_id=None):
 
         all_results = []
         for entry in printable_entries:
-            result_data = _hide_manual_result_ranking(
-                dict(entry.result_snapshot)
-            )
+            result_data = dict(entry.result_snapshot)
+            if not batch.compare_database_ranking:
+                result_data = _hide_manual_result_ranking(result_data)
             result_data['student'] = _manual_asr_result_student(
                 entry,
                 batch,

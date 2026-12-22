@@ -16,6 +16,13 @@
 
     <form method="post" class="space-y-5">
         {% csrf_token %}
+        <label class="flex items-center gap-3 rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-sm font-semibold text-indigo-900">
+            <input type="checkbox" name="compare_database_ranking" value="1" {% if batch.compare_database_ranking %}checked{% endif %} class="h-5 w-5 rounded border-indigo-300 text-indigo-700">
+            <span>
+                Database-এর existing studentদের সঙ্গে compare করে position দেখান
+                <span class="block font-normal text-indigo-700">Off থাকলে position এবং Highest Total in Class লুকানো থাকবে।</span>
+            </span>
+        </label>
         {% for edit_entry in edit_entries %}
             <section class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
                 <h2 class="mb-4 text-xl font-bold text-slate-800">Student #{{ forloop.counter }}</h2>
