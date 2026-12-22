@@ -3355,14 +3355,19 @@ def student_results_summary_pdf_view(request):
             results.append(result)
         results.sort(key=lambda result: (
             result['position'] if result['position'] else 999999,
-            result['student'].class_roll,
+            int(result['student'].class_roll)
+            if str(result['student'].class_roll).isdigit()
+            else 999999,
             result['student'].full_name,
         ))
+        on_entries = []
+        on_results = []
+        off_entries = []
+        off_results = []
+        ranking_batch = None
         for batch in manual_result_batches.filter(
             class_level=class_level,
         ).order_by('-created_at', '-pk').prefetch_related('students'):
-            batch_entries = []
-            batch_results = []
             for entry in batch.students.all():
                 snapshot = entry.result_snapshot
                 if (
@@ -3383,15 +3388,29 @@ def student_results_summary_pdf_view(request):
                         result['student'].photo.name
                     )
                 )
-                batch_entries.append(entry)
-                batch_results.append(result)
+                if batch.compare_database_ranking:
+                    ranking_batch = ranking_batch or batch
+                    on_entries.append(entry)
+                    on_results.append(result)
+                else:
+                    off_entries.append(entry)
+                    off_results.append(result)
+        if ranking_batch:
             _apply_manual_database_ranking(
-                batch,
-                batch_entries,
-                batch_results,
+                ranking_batch,
+                on_entries,
+                on_results,
                 selected_exam,
             )
-            results.extend(batch_results)
+        if off_entries:
+            _apply_manual_database_ranking(
+                ranking_batch or manual_result_batches.filter(class_level=class_level).first(),
+                off_entries,
+                off_results,
+                selected_exam,
+            )
+        results.extend(on_results)
+        results.extend(off_results)
         results.sort(key=lambda result: (
             result['position'] if result.get('position') else 999999,
             int(result['student'].class_roll)

@@ -47,7 +47,12 @@ from myteacher.views import (
     pisa,
     render_to_pdf,
 )
-from students.models import ManualASRBatch, Student, StudentResultPublication
+from students.models import (
+    ManualASRBatch,
+    ManualASRStudent,
+    Student,
+    StudentResultPublication,
+)
 
 
 class StaffPortalTests(TestCase):
@@ -3193,6 +3198,237 @@ class ManualASRTests(TestCase):
         self.assertEqual(summary_response.status_code, 200)
         self.assertContains(summary_response, 'Compared Manual Student')
         self.assertContains(summary_response, '1st')
+
+        edit_response = self.client.post(reverse(
+            'myteacher:manual_asr_saved_edit',
+            args=[batch.pk],
+        ), {
+            'full_name': ['Compared Manual Student'],
+            'student_id': ['MANUAL-595'],
+            'class_roll': ['2'],
+            f'mark_0_{subject.pk}_subjective': '80',
+            f'mark_0_{subject.pk}_objective': '',
+            f'mark_0_{subject.pk}_practical': '',
+            f'mark_0_{subject.pk}_class_test': '',
+        })
+        self.assertEqual(edit_response.status_code, 302)
+
+        batch.refresh_from_db()
+        entry = batch.students.get()
+        self.assertFalse(batch.compare_database_ranking)
+        self.assertTrue(entry.result_snapshot['hide_class_ranking'])
+        self.assertNotIn('position_display', entry.result_snapshot)
+        self.assertNotIn('highest_total_mark_in_class', entry.result_snapshot)
+
+        saved_response = self.client.get(reverse(
+            'myteacher:manual_asr_saved_print',
+            args=[batch.pk],
+        ))
+        self.assertNotContains(saved_response, 'Position')
+        self.assertNotContains(saved_response, 'Highest Total in Class')
+
+    def test_result_summary_compares_all_manual_batches_with_database_in_one_ranking(self):
+        subject = Subject.objects.create(
+            subject_name='Combined Summary Ranking',
+            subject_code='CSR7',
+            subject_type='1',
+            religion='None',
+            class_level='7',
+            has_practical=False,
+            full_mark=Decimal('100.00'),
+        )
+        existing_student = Student.objects.create(
+            photo='',
+            full_name='Existing Summary Student',
+            father_name='Father',
+            mother_name='Mother',
+            student_id='7000996',
+            gender='Male',
+            current_class='7',
+            class_roll=1,
+            shift='Day',
+            mobile_num='01700000996',
+            religion='Islam',
+        )
+        Mark.objects.create(
+            student=existing_student,
+            subject=subject,
+            exam_type='Annual',
+            exam_year=self.year,
+            subjective_mark=Decimal('60.00'),
+        )
+
+        batch_one = ManualASRBatch.objects.create(
+            action='result',
+            class_level='7',
+            exam_type='Annual Exam',
+            exam_name='Annual Exam',
+            exam_year=self.year,
+            compare_database_ranking=True,
+        )
+        ManualASRStudent.objects.create(
+            batch=batch_one,
+            position=1,
+            full_name='Manual Summary Second',
+            student_id='MANUAL-596',
+            roll_no='2',
+            result_snapshot={
+                'has_marks_entered': True,
+                'hide_class_ranking': False,
+                'result_status': 'Pass',
+                'overall_gpa': '4.00',
+                'failed_subject_count': 0,
+                'total_marks': '70.00',
+                'total_possible_marks': '100.00',
+                'marks': [{
+                    'subject_name': subject.subject_name,
+                    'subject_code': subject.subject_code,
+                    'total_mark': '70.00',
+                    'grade': 'A',
+                }],
+            },
+        )
+
+        batch_two = ManualASRBatch.objects.create(
+            action='result',
+            class_level='7',
+            exam_type='Annual Exam',
+            exam_name='Annual Exam',
+            exam_year=self.year,
+            compare_database_ranking=True,
+        )
+        ManualASRStudent.objects.create(
+            batch=batch_two,
+            position=1,
+            full_name='Manual Summary First',
+            student_id='MANUAL-597',
+            roll_no='3',
+            result_snapshot={
+                'has_marks_entered': True,
+                'hide_class_ranking': False,
+                'result_status': 'Pass',
+                'overall_gpa': '5.00',
+                'failed_subject_count': 0,
+                'total_marks': '80.00',
+                'total_possible_marks': '100.00',
+                'marks': [{
+                    'subject_name': subject.subject_name,
+                    'subject_code': subject.subject_code,
+                    'total_mark': '80.00',
+                    'grade': 'A+',
+                }],
+            },
+        )
+
+        summary_response = self.client.get(reverse(
+            'myteacher:student_results_summary_pdf',
+        ), {
+            'class_level': '7',
+            'exam_type': 'Annual',
+            'exam_year': str(self.year),
+        })
+        self.assertEqual(summary_response.status_code, 200)
+        self.assertContains(summary_response, 'Manual Summary First')
+        self.assertContains(summary_response, 'Manual Summary Second')
+        content = summary_response.content.decode()
+        self.assertLess(
+            content.index('Manual Summary First'),
+            content.index('Manual Summary Second'),
+        )
+
+    def test_manual_asr_off_keeps_existing_database_ranking_without_manual_student(self):
+        subject = Subject.objects.create(
+            subject_name='Existing Only Ranking Mathematics',
+            subject_code='EOR7',
+            subject_type='1',
+            religion='None',
+            class_level='7',
+            has_practical=False,
+            full_mark=Decimal('100.00'),
+        )
+        first_student = Student.objects.create(
+            photo='',
+            full_name='Existing Ranking First',
+            father_name='Father',
+            mother_name='Mother',
+            student_id='7000997',
+            gender='Male',
+            current_class='7',
+            class_roll=1,
+            shift='Day',
+            mobile_num='01700000997',
+            religion='Islam',
+        )
+        second_student = Student.objects.create(
+            photo='',
+            full_name='Existing Ranking Second',
+            father_name='Father',
+            mother_name='Mother',
+            student_id='7000998',
+            gender='Male',
+            current_class='7',
+            class_roll=2,
+            shift='Day',
+            mobile_num='01700000998',
+            religion='Islam',
+        )
+        Mark.objects.create(
+            student=first_student,
+            subject=subject,
+            exam_type='Annual',
+            exam_year=self.year,
+            subjective_mark=Decimal('90.00'),
+        )
+        Mark.objects.create(
+            student=second_student,
+            subject=subject,
+            exam_type='Annual',
+            exam_year=self.year,
+            subjective_mark=Decimal('70.00'),
+        )
+
+        manual_response = self.client.post(reverse('myteacher:manual_asr'), {
+            'action': 'result',
+            'result_mode': 'all_at_once',
+            'class_level': '7',
+            'exam_type': 'Annual Exam',
+            'exam_year': str(self.year),
+            'full_name': ['Excluded Manual Student'],
+            'student_id': ['MANUAL-598'],
+            'class_roll': ['3'],
+            f'mark_0_{subject.pk}_subjective': '100',
+            f'mark_0_{subject.pk}_objective': '',
+            f'mark_0_{subject.pk}_practical': '',
+            f'mark_0_{subject.pk}_class_test': '',
+        })
+        manual_result = manual_response.context['results'][0]
+        self.assertTrue(manual_result['hide_class_ranking'])
+        self.assertNotIn('position_display', manual_result)
+        self.assertNotIn('highest_total_mark_in_class', manual_result)
+
+        first_result = get_student_result_summary(first_student, 'Annual', self.year)
+        second_result = get_student_result_summary(second_student, 'Annual', self.year)
+        self.assertEqual(first_result['position_display'], '1st')
+        self.assertEqual(second_result['position_display'], '2nd')
+
+        batch = ManualASRBatch.objects.get(action='result')
+        self.assertFalse(batch.compare_database_ranking)
+        entry = batch.students.get()
+        self.assertTrue(entry.result_snapshot['hide_class_ranking'])
+        self.assertNotIn('position_display', entry.result_snapshot)
+        self.assertNotIn('highest_total_mark_in_class', entry.result_snapshot)
+
+        summary_response = self.client.get(reverse(
+            'myteacher:student_results_summary_pdf',
+        ), {
+            'class_level': '7',
+            'exam_type': 'Annual',
+            'exam_year': str(self.year),
+        })
+        self.assertEqual(summary_response.status_code, 200)
+        self.assertContains(summary_response, 'EXISTING RANKING FIRST')
+        self.assertContains(summary_response, 'EXISTING RANKING SECOND')
+        self.assertNotContains(summary_response, 'EXCLUDED MANUAL STUDENT')
 
     def test_manual_asr_hides_rank_and_database_students_keep_gpa_ranking(self):
         half_mark_subject = Subject.objects.create(
