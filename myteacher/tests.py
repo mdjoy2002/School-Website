@@ -754,6 +754,22 @@ class StudentResultPDFTests(TestCase):
             group=None,
             religion='Islam',
         )
+        subject = Subject.objects.create(
+            subject_name='Print Test Mathematics',
+            subject_code='PTM',
+            subject_type='1',
+            religion='None',
+            class_level='6',
+            has_practical=False,
+            full_mark=Decimal('100.00'),
+        )
+        Mark.objects.create(
+            student=student,
+            subject=subject,
+            exam_type='Annual',
+            exam_year=2026,
+            subjective_mark=Decimal('70.00'),
+        )
         self.client.force_login(user)
 
         response = self.client.get(
@@ -769,6 +785,17 @@ class StudentResultPDFTests(TestCase):
         self.assertNotIn('pdf-wrapper', html)
         self.assertIn('onclick="window.print()"', html)
         self.assertIn('প্রিন্ট / PDF হিসেবে সংরক্ষণ', html)
+        self.assertIn('PDF Download', html)
+
+        pdf_response = self.client.get(
+            reverse('myteacher:student_result_pdf', args=[student.pk]),
+            {'exam_type': 'Annual', 'exam_year': '2026', 'format': 'pdf'},
+        )
+        self.assertEqual(pdf_response.status_code, 200)
+        self.assertEqual(pdf_response['Content-Type'], 'application/pdf')
+        pdf_bytes = b''.join(pdf_response.streaming_content)
+        self.assertGreater(len(pdf_bytes), 1000)
+        self.assertTrue(pdf_bytes.startswith(b'%PDF'))
 
     def test_result_card_pdf_renders_without_invalid_table_row_heights(self):
         if pisa is None:

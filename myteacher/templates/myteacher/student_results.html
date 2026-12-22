@@ -238,8 +238,11 @@
                     </div>
                     <div class="rc-actions">
                         {% if can_download %}
-                        <a href="{% url 'myteacher:student_result_pdf' result_data.student.id %}?exam_type={{ selected_exam }}&exam_year={{ selected_year }}" class="btn btn-gradient-danger rc-pill-btn">
-                            <i class="fas fa-print me-1"></i> প্রিন্ট / PDF হিসেবে সংরক্ষণ
+                        <a href="{% url 'myteacher:student_result_pdf' result_data.student.id %}?exam_type={{ selected_exam|urlencode }}&exam_year={{ selected_year|urlencode }}&format=html" target="_blank" class="btn btn-gradient-danger rc-pill-btn">
+                            <i class="fas fa-print me-1"></i>প্রিন্ট
+                        </a>
+                        <a href="{% url 'myteacher:student_result_pdf' result_data.student.id %}?exam_type={{ selected_exam|urlencode }}&exam_year={{ selected_year|urlencode }}&format=pdf" class="btn btn-gradient-info rc-pill-btn">
+                            <i class="fas fa-file-pdf me-1"></i>PDF Download
                         </a>
                         {% else %}
                         <button class="btn rc-btn-disabled rc-pill-btn" disabled title="অনুমতি নেই">
@@ -922,19 +925,18 @@ function fitResultCardPreview() {
         card.style.width = '190mm';
         card.style.maxWidth = '190mm';
         card.style.margin = '0 auto';
-        const cardRect = card.getBoundingClientRect();
-        const cardWidth = cardRect.width || Math.round(190 * 96 / 25.4);
+        const cardWidth = card.offsetWidth || Math.round(190 * 96 / 25.4);
         const shellWidth = Math.max(1, shell.clientWidth);
         const availableWidth = Math.max(1, shellWidth - (window.innerWidth <= 575 ? 8 : 16));
         const scale = cardWidth > 0 ? Math.min(1, availableWidth / cardWidth) : 1;
-        card.style.zoom = String(scale);
         card.style.transform = 'none';
         card.style.transformOrigin = 'top center';
         card.style.margin = '0 auto';
+        card.style.zoom = String(scale);
         shell.style.margin = '0 auto';
         shell.style.width = '100%';
         requestAnimationFrame(() => {
-            shell.style.height = `${Math.ceil(card.getBoundingClientRect().height)}px`;
+            shell.style.height = `${Math.ceil(card.offsetHeight * scale)}px`;
         });
     });
 }

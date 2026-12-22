@@ -28,7 +28,8 @@
                         {% if batch.action == 'result' %}
                             <a href="{% url 'myteacher:manual_asr_saved_edit' batch.id %}" class="rounded-lg bg-indigo-700 px-4 py-2 font-semibold text-white">Edit / Save again</a>
                         {% endif %}
-                        <a href="{% url 'myteacher:manual_asr_saved_print' batch.id %}" class="rounded-lg bg-emerald-700 px-4 py-2 font-semibold text-white">Print / Download batch</a>
+                        <a href="{% url 'myteacher:manual_asr_saved_print' batch.id %}" target="_blank" class="rounded-lg bg-slate-700 px-4 py-2 font-semibold text-white">Print batch</a>
+                        <a href="{% url 'myteacher:manual_asr_saved_print' batch.id %}?format=pdf" class="rounded-lg bg-emerald-700 px-4 py-2 font-semibold text-white">Download PDF</a>
                     </div>
                 </div>
 
@@ -40,7 +41,8 @@
                                 {% if student.student_id %}<span class="ml-2 text-sm text-slate-500">ID: {{ student.student_id }}</span>{% endif %}
                                 <span class="ml-2 text-sm text-slate-500">Roll: {{ student.roll_no|default:"-" }}</span>
                             </div>
-                            <a href="{% url 'myteacher:manual_asr_saved_student_print' batch.id student.id %}" class="rounded-lg border border-indigo-300 px-4 py-2 text-sm font-semibold text-indigo-700">Print this student</a>
+                            <a href="{% url 'myteacher:manual_asr_saved_student_print' batch.id student.id %}" target="_blank" class="rounded-lg border border-indigo-300 px-4 py-2 text-sm font-semibold text-indigo-700">Print this student</a>
+                            <a href="{% url 'myteacher:manual_asr_saved_student_print' batch.id student.id %}?format=pdf" class="rounded-lg border border-emerald-300 px-4 py-2 text-sm font-semibold text-emerald-700">Download PDF</a>
                         </div>
                     {% endfor %}
                 </div>

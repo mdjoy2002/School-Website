@@ -48,6 +48,23 @@
             font: inherit;
             cursor: pointer;
         }
+        @media screen {
+            .print-collection {
+                width: 100%;
+                max-width: 100%;
+                overflow: hidden;
+            }
+            .print-card-item {
+                width: 100%;
+                display: flex;
+                justify-content: center;
+                align-items: flex-start;
+            }
+        }
+        @media screen and (max-width:575.98px) {
+            .print-toolbar { position: sticky; top: 0; z-index: 20; background: #fff; }
+            .print-card-item { padding: 4px; }
+        }
 
         /* =====================================================
            3. PRINT LAYOUT
@@ -94,11 +111,34 @@
 
     <div class="print-toolbar no-print">
         <button type="button" onclick="window.print()">প্রিন্ট / PDF হিসেবে সংরক্ষণ</button>
+        <a href="?format=pdf" style="display:inline-block;margin-left:8px;padding:9px 16px;border-radius:6px;color:#124734;background:#fff;border:1px solid #124734;font-weight:700;text-decoration:none;">PDF Download</a>
     </div>
     <div id="print-collection" class="result-print-card print-collection">
         <div class="print-card-item" data-student-id="{{ result_data.student.id }}">
             {% include 'myteacher/result_card_display.html' %}
         </div>
+        <script>
+        (function () {
+            function fitMobileCard() {
+                if (window.matchMedia('print').matches) return;
+                var card = document.querySelector('.print-card-item .tc-sheet');
+                var item = document.querySelector('.print-card-item');
+                if (!card || !item) return;
+                card.style.width = '190mm';
+                card.style.maxWidth = '190mm';
+                card.style.zoom = '1';
+                var cardWidth = card.offsetWidth || Math.round(190 * 96 / 25.4);
+                var available = Math.max(180, window.innerWidth - 24);
+                var scale = Math.min(1, available / cardWidth);
+                card.style.zoom = String(scale);
+                card.style.margin = '0 auto';
+                item.style.height = Math.ceil(card.offsetHeight * scale) + 'px';
+            }
+            window.addEventListener('load', fitMobileCard);
+            window.addEventListener('resize', fitMobileCard);
+            fitMobileCard();
+        })();
+        </script>
     </div>
 
 </body>

@@ -2733,6 +2733,49 @@ def jsc_certificate_print_view(request, student_id):
     })
 
 
+def _generate_browser_pdf(template_src, context_dict, print_background=True):
+    try:
+        template = get_template(template_src)
+        html = template.render(context_dict)
+
+        def embed_static_assets(source):
+            for static_match in re.findall(r'/static/[^\'")\s]+', source):
+                relative_path = static_match.lstrip('/').removeprefix('static/')
+                relative_path = unquote(relative_path)
+                resolved = finders.find(relative_path)
+                if isinstance(resolved, (list, tuple)):
+                    resolved = resolved[0] if resolved else None
+                if resolved and os.path.isfile(resolved):
+                    content_type = mimetypes.guess_type(resolved)[0] or 'application/octet-stream'
+                    with open(resolved, 'rb') as asset_file:
+                        data_uri = (
+                            f"data:{content_type};base64,"
+                            f"{base64.b64encode(asset_file.read()).decode('ascii')}"
+                        )
+                    source = source.replace(static_match, data_uri)
+            return source
+
+        html = embed_static_assets(html)
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(headless=True)
+            page = browser.new_page()
+            page.set_content(html, wait_until='networkidle')
+            page.wait_for_timeout(1200)
+            page.emulate_media(media='print')
+            pdf_bytes = page.pdf(
+                format='A4',
+                print_background=print_background,
+                prefer_css_page_size=True,
+                margin={'top': '6mm', 'right': '6mm', 'bottom': '6mm', 'left': '6mm'},
+            )
+            browser.close()
+            if pdf_bytes:
+                return pdf_bytes
+    except Exception:
+        return None
+
+
 def render_to_pdf(template_src, context_dict):
     if pisa is None:
         return None
@@ -3663,6 +3706,19 @@ def student_results_pdf_view(request, student_id):
         'selected_exam': selected_exam,
         'selected_year': selected_year,
     }
+    if request.GET.get('format', '').strip().lower() == 'pdf':
+        pdf_bytes = _generate_browser_pdf(
+            'myteacher/result_card_print_pdf.html',
+            context,
+        )
+        if pdf_bytes is None:
+            return HttpResponse('PDF তৈরি করা যায়নি। Print / Save as PDF option ব্যবহার করুন।', status=500)
+        return FileResponse(
+            BytesIO(pdf_bytes),
+            as_attachment=True,
+            filename=f"result-card-{student.student_id or student.pk}.pdf",
+            content_type='application/pdf',
+        )
     html = get_template('myteacher/result_card_print_pdf.html').render(context)
     return HttpResponse(html, content_type='text/html; charset=utf-8')
 
@@ -5007,6 +5063,24 @@ def manual_asr_saved_print_view(request, batch_id, student_id=None):
         selected_entry_ids = {entry.pk for entry in entries}
         results = [result for entry, result in zip(printable_entries, all_results)
                    if entry.pk in selected_entry_ids]
+        if request.GET.get('format', '').strip().lower() == 'pdf':
+            pdf_bytes = _generate_browser_pdf(
+                'myteacher/manual_asr_result.html',
+                {
+                    'results': results,
+                    'selected_exam': batch.exam_name or batch.exam_type or 'Examination',
+                    'selected_year': batch.exam_year,
+                    'saved_batch': batch,
+                },
+            )
+            if pdf_bytes is None:
+                return HttpResponse('PDF তৈরি করা যায়নি।', status=500)
+            return FileResponse(
+                BytesIO(pdf_bytes),
+                as_attachment=True,
+                filename=f"manual-asr-result-{batch.pk}.pdf",
+                content_type='application/pdf',
+            )
         return render(request, 'myteacher/manual_asr_result.html', {
             'results': results,
             'selected_exam': batch.exam_name or batch.exam_type or 'Examination',
