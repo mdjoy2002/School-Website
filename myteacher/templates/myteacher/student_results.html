@@ -808,6 +808,15 @@
         }
         .rc-result-scale-shell .tc-sheet {
             transform: none !important;
+            zoom: 1 !important;
+            margin: 0 auto !important;
+        }
+        .print-collection .tc-sheet,
+        #print-collection .tc-sheet {
+            zoom: 1 !important;
+            transform: none !important;
+            width: 198mm !important;
+            max-width: 198mm !important;
             margin: 0 auto !important;
         }
         .result-print-card {
@@ -897,13 +906,22 @@ function printSelectedResultCards() {
     if (wrapper.children.length > 0) {
         document.body.classList.add('printing-active');
         document.body.appendChild(wrapper);
+        const cleanupPrintWrapper = function () {
+            wrapper.remove();
+            document.body.classList.remove('printing-active');
+            fitResultCardPreview();
+        };
+        window.removeEventListener('afterprint', window.__resultCardAfterPrintCleanup);
+        window.__resultCardAfterPrintCleanup = cleanupPrintWrapper;
+        window.addEventListener('afterprint', cleanupPrintWrapper, { once: true });
         setTimeout(() => {
             window.print();
-            setTimeout(() => {
-                wrapper.remove();
-                document.body.classList.remove('printing-active');
-            }, 400);
         }, 250);
+        setTimeout(() => {
+            if (document.body.classList.contains('printing-active')) {
+                cleanupPrintWrapper();
+            }
+        }, 30000);
         return;
     }
 

@@ -715,6 +715,8 @@ class TeacherPortalFooterTests(TestCase):
         self.assertIn('rc-theme-toggle', html)
         self.assertIn('rc-result-scale-shell', html)
         self.assertIn('fitResultCardPreview', html)
+        self.assertIn('__resultCardAfterPrintCleanup', html)
+        self.assertIn('.print-collection .tc-sheet', html)
         self.assertIn('@media (max-width: 991.98px)', html)
         self.assertIn('@media (max-width: 575.98px)', html)
         self.assertIn('tel:01736712955', html)
