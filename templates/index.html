@@ -621,6 +621,21 @@ footer {
             gap: 10px;
             margin-left: auto;
         }
+        .header-govt-logo-mobile { display: none; }
+        .header-contact-strip {
+            width: 100%;
+            background: #0f8a63;
+            color: #fff;
+            text-align: center;
+            padding: 5px 10px;
+            font-size: 0.82rem;
+            font-weight: 700;
+            line-height: 1.25;
+        }
+        .header-contact-strip a {
+            color: inherit;
+            text-decoration: none;
+        }
         .header-logo:hover { transform: none; }
         .header-top-main .school-name-bn {
             margin: 0 0 2px;
@@ -1281,43 +1296,46 @@ footer {
         @media (max-width: 575px) {
             .header-top-main { padding: 10px 0; }
             .header-top-main .header-brand-row {
-                grid-template-columns: 58px minmax(0, 1fr) 58px;
-                column-gap: 6px;
+                display: grid;
+                grid-template-columns: minmax(0, 1fr);
                 width: 100%;
+                row-gap: 8px;
             }
-            .header-top-main .header-logo {
-                width: 58px;
-                height: 58px;
-                padding: 2px;
+            .header-top-main .header-brand-row .header-logo {
+                grid-column: 1;
+                grid-row: 1;
+                justify-self: center;
+                width: 86px;
+                height: 86px;
             }
-            .header-govt-logo {
-                width: 58px;
-                height: 58px;
+            .header-top-main .header-brand-row .brand-info {
+                grid-column: 1;
+                grid-row: 2;
+                width: 100%;
+                text-align: center !important;
+            }
+            .header-top-main .header-brand-row .brand-info p,
+            .header-top-main .header-brand-row .school-name-bn,
+            .header-top-main .header-brand-row .school-name-en {
+                text-align: center !important;
             }
             .header-govt-caption {
-                width: 100%;
-                max-width: 100%;
-                justify-content: center;
-                font-size: 0.52rem;
-                white-space: nowrap;
+                margin: 0 auto 4px;
             }
-            .header-govt-caption::before,
-            .header-govt-caption::after {
-                width: 10px;
-                margin: 0 3px;
+            .header-govt-logo-mobile {
+                display: block;
+                width: 76px;
+                height: 76px;
+                object-fit: contain;
+                margin: 8px auto 0;
             }
-            .header-top-main .school-name-bn {
-                font-size: 1.08rem;
-                line-height: 1.25;
-            }
-            .header-top-main .school-name-en {
-                font-size: 0.76rem;
-                line-height: 1.25;
-            }
+            .header-top-main .school-name-bn { font-size: 1.25rem; line-height: 1.25; }
+            .header-top-main .school-name-en { font-size: 0.82rem; line-height: 1.25; }
             .header-top-main .brand-info p {
-                font-size: 0.58rem;
-                line-height: 1.25;
+                font-size: 0.68rem;
+                line-height: 1.35;
             }
+            .header-top-main .col-lg-3 .header-brand-logos { display: none; }
             .header-top-main .col-lg-3 {
                 margin-top: 6px !important;
             }
@@ -1397,6 +1415,9 @@ footer {
 <body class="d-flex flex-column min-vh-100 site-page-background">
 
     <div class="site-sticky-header">
+        <div class="header-contact-strip">
+            <a href="tel:+8801306117407"><i class="fas fa-phone-alt me-1" aria-hidden="true"></i>0130911709</a>
+        </div>
         <header class="header-top-main">
         <div class="container">
             <div class="row align-items-center">
@@ -1408,6 +1429,7 @@ footer {
                         <h2 class="school-name-en fw-semibold">Khondokar Naser Uddin High School</h2>
                         <p class="mb-0 text-primary fw-bold mt-1"><i class="fas fa-map-marker-alt"></i> বয়রা, খুলনা | স্থাপিত: ১৯৯৪ | EIIN: ১১৭৪০৭</p>
                         <p class="mb-0 text-primary fw-bold mt-1"><i class="fas fa-location-dot"></i> হাজী ফয়েজ উদ্দিন ক্রস রোড, পোস্টঃ জিপিও-৯০০০, থানাঃ সোনাডাঙ্গা, জেলাঃ খুলনা।</p>
+                        <img src="{% static 'images/govt logo 2.png' %}" alt="Government of Bangladesh" class="header-govt-logo-mobile">
                     </div>
                 </div>
                 <div class="col-lg-3 col-md-4 text-center text-md-end mt-3 mt-md-0">
