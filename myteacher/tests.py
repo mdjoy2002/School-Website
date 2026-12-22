@@ -3336,6 +3336,13 @@ class ManualASRTests(TestCase):
             content.index('Manual Summary Second'),
         )
 
+        existing_result = get_student_result_summary(
+            existing_student,
+            'Annual',
+            self.year,
+        )
+        self.assertEqual(existing_result['position_display'], '3rd')
+
     def test_manual_asr_off_keeps_existing_database_ranking_without_manual_student(self):
         subject = Subject.objects.create(
             subject_name='Existing Only Ranking Mathematics',

@@ -2138,6 +2138,48 @@ def _result_ranking_key(result):
     )
 
 
+def _manual_ranking_candidates(class_level, exam_type, exam_year):
+    exam_labels = [
+        label
+        for label in ('Half Yearly', 'Annual Exam', 'Pre Test Exam', 'Test Exam')
+        if _manual_asr_mark_exam_type(label) == exam_type
+    ]
+    candidates = []
+    batches = ManualASRBatch.objects.filter(
+        action='result',
+        compare_database_ranking=True,
+        class_level=str(class_level),
+        exam_year=int(exam_year),
+        exam_type__in=exam_labels,
+    ).prefetch_related('students')
+    for batch in batches:
+        for entry in batch.students.all():
+            snapshot = entry.result_snapshot
+            if (
+                not snapshot
+                or not snapshot.get('has_marks_entered', True)
+                or not _has_nonzero_result_marks(snapshot)
+            ):
+                continue
+            candidate_student = SimpleNamespace(
+                pk=None,
+                full_name=entry.full_name,
+                class_roll=entry.roll_no,
+                current_class=batch.class_level,
+                group=entry.group,
+                manual_asr=True,
+            )
+            candidates.append({
+                'student': candidate_student,
+                'total_marks': Decimal(str(snapshot.get('total_marks') or '0')),
+                'overall_gpa': Decimal(str(snapshot.get('overall_gpa') or '0')),
+                'result_status': snapshot.get('result_status') or 'Fail',
+                'failed_subject_count': int(snapshot.get('failed_subject_count') or 0),
+                'has_marks': True,
+            })
+    return candidates
+
+
 def get_student_result_summary(student, exam_type, exam_year=None):
     marks = Mark.objects.filter(
         student=student,
@@ -2526,6 +2568,20 @@ def get_student_result_summary(student, exam_type, exam_year=None):
             **candidate_metrics,
             'has_marks': candidate_has_marks,
         })
+
+    for manual_candidate in _manual_ranking_candidates(
+        student.current_class,
+        exam_type,
+        exam_year,
+    ):
+        manual_student = manual_candidate['student']
+        manual_group = manual_student.group or None
+        if group_value is not None:
+            if manual_group != group_value:
+                continue
+        elif manual_group:
+            continue
+        ranked_results.append(manual_candidate)
 
     ranked_results.sort(key=_result_ranking_key)
 
@@ -3172,6 +3228,13 @@ def student_results_view(request):
                     exam_type__in=manual_exam_labels,
                     exam_year=int(selected_year),
                 ).prefetch_related('students')
+                on_entries = []
+                on_results = []
+                off_entries = []
+                off_results = []
+                on_items = []
+                off_items = []
+                ranking_batch = None
                 for batch in batches:
                     entries = [
                         entry for entry in batch.students.all()
@@ -3183,26 +3246,56 @@ def student_results_view(request):
                     ]
                     results = []
                     for entry in entries:
-                        result_data = _hide_manual_result_ranking(
-                            dict(entry.result_snapshot)
-                        )
+                        result_data = dict(entry.result_snapshot)
                         result_data['student'] = _manual_asr_result_student(
                             entry,
                             batch,
                             _manual_asr_restore_routines(entry.routine_snapshot),
                         )
                         results.append(result_data)
-                    for entry, result_data in zip(entries, results):
-                        if search_query and not (
-                            search_query.casefold() in entry.full_name.casefold()
-                            or search_query.casefold() in entry.student_id.casefold()
-                        ):
-                            continue
-                        manual_result_entries.append({
-                            'batch': batch,
-                            'student': entry,
-                            'result': result_data,
-                        })
+                    if batch.compare_database_ranking:
+                        ranking_batch = ranking_batch or batch
+                        on_entries.extend(entries)
+                        on_results.extend(results)
+                        on_items.extend(
+                            (entry, result_data, batch)
+                            for entry, result_data in zip(entries, results)
+                        )
+                    else:
+                        off_entries.extend(entries)
+                        off_results.extend(results)
+                        off_items.extend(
+                            (entry, result_data, batch)
+                            for entry, result_data in zip(entries, results)
+                        )
+                if ranking_batch:
+                    _apply_manual_database_ranking(
+                        ranking_batch,
+                        on_entries,
+                        on_results,
+                        selected_exam,
+                    )
+                if off_entries:
+                    _apply_manual_database_ranking(
+                        ranking_batch or manual_result_batches.filter(
+                            class_level=selected_class
+                        ).first(),
+                        off_entries,
+                        off_results,
+                        selected_exam,
+                    )
+                combined = on_items + off_items
+                for entry, result_data, item_batch in combined:
+                    if search_query and not (
+                        search_query.casefold() in entry.full_name.casefold()
+                        or search_query.casefold() in entry.student_id.casefold()
+                    ):
+                        continue
+                    manual_result_entries.append({
+                        'batch': item_batch,
+                        'student': entry,
+                        'result': result_data,
+                    })
                 manual_result_entries.sort(
                     key=lambda item: item['batch'].created_at,
                     reverse=True,
