@@ -3183,6 +3183,17 @@ class ManualASRTests(TestCase):
         self.assertContains(saved_response, '1st')
         self.assertContains(saved_response, 'Highest Total in Class')
 
+        summary_response = self.client.get(reverse(
+            'myteacher:student_results_summary_pdf',
+        ), {
+            'class_level': '7',
+            'exam_type': 'Annual',
+            'exam_year': str(self.year),
+        })
+        self.assertEqual(summary_response.status_code, 200)
+        self.assertContains(summary_response, 'Compared Manual Student')
+        self.assertContains(summary_response, '1st')
+
     def test_manual_asr_hides_rank_and_database_students_keep_gpa_ranking(self):
         half_mark_subject = Subject.objects.create(
             subject_name='Ranking Subject One',

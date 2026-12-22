@@ -2730,6 +2730,110 @@ def _hide_manual_result_ranking(result_data):
     return result_data
 
 
+def _manual_ordinal_suffix(value):
+    if value is None:
+        return '-'
+    if 10 <= value % 100 <= 20:
+        suffix = 'th'
+    else:
+        suffix = {1: 'st', 2: 'nd', 3: 'rd'}.get(value % 10, 'th')
+    return f'{value}{suffix}'
+
+
+def _apply_manual_database_ranking(batch, entries, result_datas, exam_type, excluded_student_ids=None):
+    if not batch.compare_database_ranking:
+        for result_data in result_datas:
+            _hide_manual_result_ranking(result_data)
+        return result_datas
+
+    excluded_student_ids = set(excluded_student_ids or [])
+
+    grouped_manual = {}
+    for entry, result_data in zip(entries, result_datas):
+        group_value = entry.group or None
+        grouped_manual.setdefault(group_value, []).append((entry, result_data))
+
+    for group_value, manual_pairs in grouped_manual.items():
+        existing_students = Student.objects.filter(current_class=batch.class_level)
+        if excluded_student_ids:
+            existing_students = existing_students.exclude(pk__in=excluded_student_ids)
+        if group_value is not None:
+            existing_students = existing_students.filter(group=group_value)
+        else:
+            existing_students = existing_students.filter(Q(group__isnull=True) | Q(group=''))
+
+        candidates = []
+        for existing_student in existing_students:
+            existing_result = get_student_result_summary(
+                existing_student,
+                exam_type,
+                batch.exam_year,
+            )
+            if existing_result.get('has_marks'):
+                candidates.append(existing_result)
+        candidates.extend(result_data for _, result_data in manual_pairs)
+        candidates.sort(key=_result_ranking_key)
+        manual_result_ids = {id(result_data) for _, result_data in manual_pairs}
+
+        previous_key = None
+        current_position = 0
+        for candidate in candidates:
+            ranking_key = _result_ranking_key(candidate)
+            if previous_key is None or ranking_key != previous_key:
+                current_position += 1
+                previous_key = ranking_key
+            if id(candidate) in manual_result_ids:
+                manual_position = current_position
+                entry = next(
+                    entry
+                    for entry, result_data in manual_pairs
+                    if result_data is candidate
+                )
+                candidate['position'] = manual_position
+                candidate['position_display'] = _manual_ordinal_suffix(manual_position)
+                candidate['hide_class_ranking'] = False
+
+        highest_total = max(
+            (
+                Decimal(str(candidate.get('total_marks') or '0'))
+                for candidate in candidates
+            ),
+            default=Decimal('0.00'),
+        )
+        highest_scorers = []
+        for candidate in candidates:
+            candidate_student = candidate.get('student')
+            candidate_total = Decimal(str(candidate.get('total_marks') or '0'))
+            if candidate_student and candidate_total == highest_total:
+                manual_entry = next(
+                    (
+                        entry for entry, manual_result in manual_pairs
+                        if manual_result is candidate
+                    ),
+                    None,
+                )
+                if manual_entry is not None:
+                    highest_scorers.append({
+                        'full_name': manual_entry.full_name,
+                        'class_roll': manual_entry.roll_no,
+                    })
+                else:
+                    highest_scorers.append({
+                        'full_name': candidate_student.full_name,
+                        'class_roll': candidate_student.class_roll,
+                    })
+
+        for entry, result_data in manual_pairs:
+            result_data['highest_total_mark_in_class'] = highest_total
+            result_data['highest_scorers'] = highest_scorers
+            result_data['highest_total_scope'] = (
+                f"Class {batch.class_level}"
+                + (f" · {group_value} group" if group_value else '')
+            )
+
+    return result_datas
+
+
 def _format_result_card_plain_text(result_data, exam_type, exam_year, result_published):
     student = result_data['student']
     lines = [
@@ -3257,6 +3361,8 @@ def student_results_summary_pdf_view(request):
         for batch in manual_result_batches.filter(
             class_level=class_level,
         ).order_by('-created_at', '-pk').prefetch_related('students'):
+            batch_entries = []
+            batch_results = []
             for entry in batch.students.all():
                 snapshot = entry.result_snapshot
                 if (
@@ -3265,7 +3371,7 @@ def student_results_summary_pdf_view(request):
                     or not _has_nonzero_result_marks(snapshot)
                 ):
                     continue
-                result = _hide_manual_result_ranking(dict(snapshot))
+                result = dict(snapshot)
                 result['student'] = _manual_asr_result_student(
                     entry,
                     batch,
@@ -3277,7 +3383,22 @@ def student_results_summary_pdf_view(request):
                         result['student'].photo.name
                     )
                 )
-                results.append(result)
+                batch_entries.append(entry)
+                batch_results.append(result)
+            _apply_manual_database_ranking(
+                batch,
+                batch_entries,
+                batch_results,
+                selected_exam,
+            )
+            results.extend(batch_results)
+        results.sort(key=lambda result: (
+            result['position'] if result.get('position') else 999999,
+            int(result['student'].class_roll)
+            if str(result['student'].class_roll).isdigit()
+            else 999999,
+            result['student'].full_name,
+        ))
 
         if results:
             component_fields = (
@@ -4126,11 +4247,14 @@ def manual_asr_view(request):
                 )
                 result_data['student'].student_id = entry.student_id
                 result_data['student'].class_roll = entry.roll_no
-                results.append(
-                    result_data
-                    if batch.compare_database_ranking
-                    else _hide_manual_result_ranking(result_data)
-                )
+                results.append(result_data)
+            _apply_manual_database_ranking(
+                batch,
+                marked_entries,
+                results,
+                result_exam_type,
+                excluded_student_ids=[student.pk for student in temporary_students],
+            )
             for entry, result_data, student_marks in zip(
                 marked_entries,
                 results,
@@ -4388,11 +4512,14 @@ def manual_asr_saved_edit_view(request, batch_id):
                 )
                 result_data['student'].student_id = entry.student_id
                 result_data['student'].class_roll = entry.roll_no
-                results.append(
-                    result_data
-                    if batch.compare_database_ranking
-                    else _hide_manual_result_ranking(result_data)
-                )
+                results.append(result_data)
+            _apply_manual_database_ranking(
+                batch,
+                marked_entries,
+                results,
+                result_exam_type,
+                excluded_student_ids=[student.pk for student in temporary_students],
+            )
             for entry, result_data, student_marks in zip(
                 marked_entries,
                 results,
@@ -4456,14 +4583,18 @@ def manual_asr_saved_print_view(request, batch_id, student_id=None):
         all_results = []
         for entry in printable_entries:
             result_data = dict(entry.result_snapshot)
-            if not batch.compare_database_ranking:
-                result_data = _hide_manual_result_ranking(result_data)
             result_data['student'] = _manual_asr_result_student(
                 entry,
                 batch,
                 _manual_asr_restore_routines(entry.routine_snapshot),
             )
             all_results.append(result_data)
+        _apply_manual_database_ranking(
+            batch,
+            printable_entries,
+            all_results,
+            _manual_asr_mark_exam_type(batch.exam_type) or batch.exam_type,
+        )
         selected_entry_ids = {entry.pk for entry in entries}
         results = [result for entry, result in zip(printable_entries, all_results)
                    if entry.pk in selected_entry_ids]
