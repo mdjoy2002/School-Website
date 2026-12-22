@@ -13,7 +13,8 @@ from .models import (
 )
 from students.models import StudentAdmitCard, StudentResultPublication
 from sms_management.access import user_can_access_sms
-from django.http import Http404, HttpResponse, HttpResponseBadRequest, HttpResponseForbidden
+from django.http import Http404, HttpResponse, HttpResponseBadRequest, HttpResponseForbidden, FileResponse
+from django.core.files.base import ContentFile
 from django.template.loader import get_template
 from django.urls import reverse
 from django.db.models import Case, IntegerField, Max, Q, Value, When
@@ -22,13 +23,17 @@ from django.conf import settings
 from django.contrib.staticfiles import finders
 from django.utils import timezone
 from django.utils._os import safe_join
-from main_app.models import Notice, SchoolInfo, Staff as SchoolStaff
+from main_app.models import Notice, SchoolInfo, SchoolPad, Staff as SchoolStaff
 from decimal import Decimal, InvalidOperation
 from io import BytesIO
 from types import SimpleNamespace
 import datetime
 import os
 import secrets
+import re
+from pathlib import Path
+import base64
+import mimetypes
 from urllib.parse import unquote, urlparse
 
 from django.contrib import messages
@@ -53,6 +58,18 @@ try:
     from xhtml2pdf import pisa
 except ImportError:  # pragma: no cover - environment fallback
     pisa = None
+
+try:
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
+    KALPURUSH_FONT = os.path.join(settings.BASE_DIR, 'static', 'fonts', 'Kalpurush-v0.258.ttf')
+    if os.path.isfile(KALPURUSH_FONT):
+        try:
+            pdfmetrics.registerFont(TTFont('Kalpurush', KALPURUSH_FONT))
+        except Exception:
+            pass
+except Exception:
+    pass
 
 
 def calculate_grade_and_gpa(score):
@@ -2747,6 +2764,286 @@ def _pdf_link_callback(uri, rel):
             return resolved
 
     return uri
+
+
+def _school_pad_allowed(request):
+    teacher = getattr(request.user, 'teacher', None)
+    return is_head_or_admin(teacher, request.user)
+
+
+def _school_pad_context(pad=None):
+    school_info = SchoolInfo.objects.first()
+    return {
+        'pad': pad,
+        'school_info': school_info,
+        'logo_url': '/static/images/pad%20logo.png',
+        'show_signature': True,
+    }
+
+
+def _generate_school_pad_pdf(pad, context=None):
+    template = get_template('myteacher/school_pad_pdf.html')
+    html = template.render(context or _school_pad_context(pad))
+
+    for static_url in re.findall(r'(?:src|href)="(/static/[^"]+)"', html):
+        relative_path = unquote(urlparse(static_url).path).lstrip('/').removeprefix('static/')
+        resolved = finders.find(relative_path)
+        if isinstance(resolved, (list, tuple)):
+            resolved = resolved[0] if resolved else None
+        if resolved and os.path.isfile(resolved):
+            with open(resolved, 'rb') as asset_file:
+                asset_bytes = asset_file.read()
+            content_type = mimetypes.guess_type(resolved)[0] or 'application/octet-stream'
+            data_uri = f"data:{content_type};base64,{base64.b64encode(asset_bytes).decode('ascii')}"
+            html = html.replace(static_url, data_uri)
+
+    try:
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(headless=True)
+            page = browser.new_page()
+            page.set_content(html, wait_until='networkidle')
+            page.emulate_media(media='print')
+            pdf_bytes = page.pdf(
+                format='A4',
+                print_background=True,
+                prefer_css_page_size=True,
+                margin={'top': '0', 'right': '0', 'bottom': '0', 'left': '0'},
+            )
+            browser.close()
+            if pdf_bytes:
+                return pdf_bytes
+    except Exception:
+        pass
+
+    return render_to_pdf(
+        'myteacher/school_pad_pdf.html',
+        context or _school_pad_context(pad),
+    )
+
+
+def _save_school_pad_pdf(pad):
+    pdf_bytes = _generate_school_pad_pdf(pad)
+    if pdf_bytes is None:
+        return False
+    filename = f"school-pad-{pad.pk}-{timezone.localdate().isoformat()}.pdf"
+    pad.pdf_file.save(filename, ContentFile(pdf_bytes), save=True)
+    return True
+
+
+def _sync_school_pad_notice_pdf(pad):
+    if not pad or not pad.published_notice:
+        return
+    pdf_bytes = _generate_school_pad_pdf(pad)
+    if pdf_bytes is None:
+        return
+    notice = pad.published_notice
+    notice.file.save(
+        f"notice-school-pad-{pad.pk}.pdf",
+        ContentFile(pdf_bytes),
+        save=True,
+    )
+
+
+@login_required
+def school_pad_view(request, pad_id=None):
+    if not _school_pad_allowed(request):
+        return HttpResponseForbidden("Only headmaster or assistant headmaster can manage School Pad.")
+
+    pad = get_object_or_404(SchoolPad, pk=pad_id) if pad_id else None
+    if request.method == 'POST':
+        action = request.POST.get('action', 'save')
+        if action == 'delete' and pad:
+            pad.delete()
+            messages.success(request, 'School Pad deleted.')
+            return redirect('myteacher:school_pad')
+
+        title = request.POST.get('title', '').strip()
+        body = request.POST.get('body', '').strip()
+        if not title:
+            return render(request, 'myteacher/school_pad.html', {
+                **_school_pad_context(pad),
+                'error': 'School Pad-এর title লিখুন।',
+            })
+        if not body:
+            return render(request, 'myteacher/school_pad.html', {
+                **_school_pad_context(pad),
+                'error': 'School Pad-এর বিবরণ লিখুন।',
+            })
+
+        raw_date = request.POST.get('pad_date', '').strip()
+        pad_date = None
+        if raw_date:
+            try:
+                pad_date = datetime.date.fromisoformat(raw_date)
+            except ValueError:
+                pad_date = None
+
+        values = {
+            'title': title,
+            'department': request.POST.get('department', '').strip(),
+            'memo_number': request.POST.get('memo_number', '').strip(),
+            'pad_date': pad_date,
+            'recipient': request.POST.get('recipient', '').strip(),
+            'subject': request.POST.get('subject', '').strip(),
+            'body': body,
+            'headmaster_name': request.POST.get(
+                'headmaster_name',
+                'মোঃ সেলিম সরদার',
+            ).strip(),
+            'show_on_ticker': request.POST.get('show_on_ticker') == '1',
+            'show_on_dashboard': request.POST.get('show_on_dashboard') == '1',
+            'is_new': request.POST.get('is_new') == '1',
+        }
+        if pad:
+            for field, value in values.items():
+                setattr(pad, field, value)
+            pad.save()
+        else:
+            pad = SchoolPad.objects.create(created_by=request.user, **values)
+
+        if not _save_school_pad_pdf(pad):
+            context = _school_pad_context(pad)
+            context['error'] = 'PDF generate করা যায়নি। xhtml2pdf installation বা template যাচাই করুন।'
+            return render(request, 'myteacher/school_pad.html', context)
+
+        if action == 'publish':
+            notice_values = {
+                'title': pad.subject or pad.title,
+                'description': pad.body,
+                'show_on_ticker': pad.show_on_ticker,
+                'show_on_dashboard': pad.show_on_dashboard,
+                'is_new': pad.is_new,
+                'is_active': True,
+            }
+            pad.pdf_file.open('rb')
+            pad.pdf_file.seek(0)
+            published_pdf = pad.pdf_file.read()
+            if pad.published_notice:
+                notice = pad.published_notice
+                for field, value in notice_values.items():
+                    setattr(notice, field, value)
+                notice.save()
+                notice.file.save(
+                    f"notice-school-pad-{pad.pk}.pdf",
+                    ContentFile(published_pdf),
+                    save=True,
+                )
+            else:
+                notice = Notice.objects.create(**notice_values)
+                notice.file.save(
+                    f"notice-school-pad-{pad.pk}.pdf",
+                    ContentFile(published_pdf),
+                    save=True,
+                )
+                pad.published_notice = notice
+                pad.save(update_fields=['published_notice'])
+            _sync_school_pad_notice_pdf(pad)
+            messages.success(request, 'School Pad PDF তৈরি এবং নোটিশ বোর্ডে publish করা হয়েছে।')
+        else:
+            messages.success(request, 'School Pad save এবং PDF তৈরি করা হয়েছে।')
+
+        return redirect('myteacher:school_pad_edit', pad_id=pad.pk)
+
+    pads = SchoolPad.objects.select_related('published_notice').all()
+    context = _school_pad_context(pad)
+    context['pads'] = pads
+    if pad is None:
+        context['pad'] = SchoolPad(
+            title='',
+            department='',
+            memo_number='',
+            pad_date=None,
+            recipient='',
+            subject='',
+            body='',
+            headmaster_name='মোঃ সেলিম সরদার',
+            show_on_dashboard=True,
+            is_new=True,
+        )
+    return render(request, 'myteacher/school_pad.html', context)
+
+
+@login_required
+def school_pad_preview_view(request, pad_id):
+    if not _school_pad_allowed(request):
+        return HttpResponseForbidden("Only headmaster or assistant headmaster can view School Pad.")
+    pad = get_object_or_404(SchoolPad, pk=pad_id)
+    return render(request, 'myteacher/school_pad_pdf.html', _school_pad_context(pad))
+
+
+@login_required
+@require_POST
+def school_pad_live_pdf_view(request):
+    if not _school_pad_allowed(request):
+        return HttpResponseForbidden("Only headmaster or assistant headmaster can download School Pad.")
+
+    raw_date = request.POST.get('pad_date', '').strip()
+    pad_date = None
+    if raw_date:
+        try:
+            pad_date = datetime.date.fromisoformat(raw_date)
+        except ValueError:
+            pad_date = None
+
+    pad = SchoolPad(
+        title=request.POST.get('title', '').strip(),
+        memo_number=request.POST.get('memo_number', '').strip(),
+        pad_date=pad_date,
+        body=request.POST.get('body', '').strip(),
+        headmaster_name=request.POST.get('headmaster_name', '').strip() or 'মোঃ সেলিম সরদার',
+    )
+    pdf_bytes = _generate_school_pad_pdf(pad)
+    if pdf_bytes is None:
+        return HttpResponse('PDF generate করা যায়নি।', status=500)
+    return FileResponse(
+        BytesIO(pdf_bytes),
+        as_attachment=True,
+        filename='school-pad.pdf',
+        content_type='application/pdf',
+    )
+
+
+@login_required
+def school_pad_blank_pdf_view(request):
+    if not _school_pad_allowed(request):
+        return HttpResponseForbidden("Only headmaster or assistant headmaster can download blank School Pad.")
+    pad = SchoolPad(
+        title='',
+        memo_number='',
+        pad_date=None,
+        body='',
+        headmaster_name='মোঃ সেলিম সরদার',
+    )
+    include_signature = request.GET.get('include_signature', '1') not in ('0', 'false', 'no', 'off')
+    context = _school_pad_context(pad)
+    context['show_signature'] = include_signature
+    pdf_bytes = _generate_school_pad_pdf(pad, context=context)
+    if pdf_bytes is None:
+        return HttpResponse('Blank PDF generate করা যায়নি।', status=500)
+    return FileResponse(
+        BytesIO(pdf_bytes),
+        as_attachment=True,
+        filename='blank-school-pad.pdf',
+        content_type='application/pdf',
+    )
+
+
+@login_required
+def school_pad_pdf_view(request, pad_id):
+    if not _school_pad_allowed(request):
+        return HttpResponseForbidden("Only headmaster or assistant headmaster can download School Pad.")
+    pad = get_object_or_404(SchoolPad, pk=pad_id)
+    if not pad.pdf_file or not pad.pdf_file.storage.exists(pad.pdf_file.name):
+        if not _save_school_pad_pdf(pad):
+            return HttpResponse('PDF generate করা যায়নি।', status=500)
+    pad.pdf_file.open('rb')
+    return FileResponse(
+        pad.pdf_file,
+        as_attachment=True,
+        filename=f"school-pad-{pad.pk}.pdf",
+        content_type='application/pdf',
+    )
 
 
 _RESULT_CARD_SIGNER = TimestampSigner(salt='myteacher.result-card')

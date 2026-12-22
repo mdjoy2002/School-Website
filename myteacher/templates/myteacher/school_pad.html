@@ -1,0 +1,240 @@
+{% extends 'myteacher/base.html' %}
+{% load static %}
+
+{% block content %}
+<style>
+    .pad-scroll { overflow: auto; padding: 8mm 0; background: #e2e8f0; }
+    .pad-scroll .sp-layout { box-shadow: 0 4px 24px rgba(15,23,42,.15); }
+    .pad-scroll .sp-actions { display: none; }
+    /* printer কিনারায় ছাপতে পারে না, তাই border ভেতরে রাখা হলো */
+    div.sp-layout { padding: 14mm 16mm; }
+    .sp-layout > .sp-frame-outer { top: 6mm; right: 6mm; bottom: 6mm; left: 6mm; }
+    .sp-layout > .sp-frame-inner { top: 8.5mm; right: 8.5mm; bottom: 8.5mm; left: 8.5mm; }
+    .sp-layout > .sp-watermark { top: 125mm; }
+    #print-root { display: none; }
+    .school-pad-shell { width: 100%; max-width: 72rem; }
+    .school-pad-editor-grid { align-items: start; }
+    .school-pad-toolbar { display: flex; flex-wrap: wrap; gap: 10px; }
+    .school-pad-toolbar > * { min-height: 44px; }
+    .pad-scroll { width: 100%; max-width: 100%; -webkit-overflow-scrolling: touch; overscroll-behavior-inline: contain; }
+    #pad { max-width: none; }
+    @media (max-width: 1023px) {
+        .school-pad-editor-grid { grid-template-columns: minmax(0, 1fr) !important; }
+        .school-pad-saved-list { max-height: none; }
+    }
+    @media (max-width: 767px) {
+        .school-pad-shell { padding-left: 12px; padding-right: 12px; }
+        .school-pad-header { align-items: flex-start !important; }
+        .school-pad-header h1 { font-size: 1.65rem; }
+        .school-pad-header p { font-size: 0.875rem; }
+        .school-pad-editor-grid form,
+        .school-pad-saved-list { border-radius: 14px; }
+        .school-pad-toolbar { display: grid; grid-template-columns: minmax(0, 1fr); }
+        .school-pad-toolbar > * { width: 100%; justify-content: center; text-align: center; }
+        .pad-scroll { margin-left: calc(50% - 50vw); margin-right: calc(50% - 50vw); padding: 10px 8px; }
+        #pad-form input,
+        #pad-form textarea,
+        #pad-form select { font-size: 16px; }
+    }
+    @media (max-width: 479px) {
+        .school-pad-shell { padding-left: 8px; padding-right: 8px; }
+        .school-pad-header { gap: 10px; }
+        .school-pad-header h1 { font-size: 1.45rem; }
+        .school-pad-header a { width: 100%; text-align: center; }
+        #pad-form { padding: 14px; }
+        .pad-scroll { padding: 6px 4px; }
+    }
+    @media print {
+        @page { size: A4 portrait; margin: 0; }
+        html, body { width: 210mm; height: auto !important; margin: 0 !important; padding: 0 !important; background: #fff !important; }
+        body > *:not(#print-root) { display: none !important; }
+        #print-root { display: block; }
+        #print-root #pad { zoom: 1 !important; width: 210mm; min-height: 295mm; margin: 0; box-shadow: none;
+            overflow: visible; background: transparent; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+        /* fixed হওয়ায় প্রতিটি পাতায় border আসবে */
+        #print-root #pad > .sp-frame { position: fixed; right: auto; bottom: auto; box-sizing: border-box;
+            -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        #print-root #pad > .sp-frame-outer { top: 6mm; left: 6mm; width: 198mm; height: 284mm; }
+        #print-root #pad > .sp-frame-inner { top: 8.5mm; left: 8.5mm; width: 193mm; height: 279mm; }
+    }
+</style>
+
+<div class="school-pad-shell mx-auto px-4 pb-10">
+    <div class="school-pad-header mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div>
+            <h1 class="text-3xl font-bold text-slate-900">School Pad</h1>
+            <p class="mt-2 text-slate-600">নোটিশ বা অফিসিয়াল পত্র লিখুন, নিচে preview দেখে download অথবা publish করুন।</p>
+        </div>
+        <a href="{% url 'myteacher:school_pad' %}" class="rounded-lg bg-slate-700 px-5 py-3 font-semibold text-white">New Pad</a>
+    </div>
+
+    {% if error %}
+        <div class="mb-5 rounded-lg border border-red-200 bg-red-50 p-4 text-red-700">{{ error }}</div>
+    {% endif %}
+
+    <div class="school-pad-editor-grid grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <form id="pad-form" method="post" class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+            {% csrf_token %}
+            <label class="block text-sm font-semibold text-slate-700">শিরোনাম
+                <input name="title" maxlength="200" required value="{{ pad.title }}" class="mt-1 w-full rounded-lg border p-3" placeholder="যেমন: নোটিশ">
+            </label>
+
+            <div class="mt-4 grid gap-4 md:grid-cols-2">
+                <label class="text-sm font-semibold text-slate-700">স্মারক নম্বর
+                    <input name="memo_number" maxlength="100" value="{{ pad.memo_number }}" class="mt-1 w-full rounded-lg border p-3" placeholder="খঃনাঃউঃমাঃবিঃ/ এর পরের অংশ">
+                </label>
+                <label class="text-sm font-semibold text-slate-700">তারিখ
+                    <input type="date" name="pad_date" value="{{ pad.pad_date|date:'Y-m-d' }}" class="mt-1 w-full rounded-lg border p-3">
+                </label>
+            </div>
+
+            <label class="mt-4 block text-sm font-semibold text-slate-700">বিবরণ
+                <textarea name="body" required rows="12" class="mt-1 w-full rounded-lg border p-3" placeholder="এখানে সম্পূর্ণ লেখা লিখুন...">{{ pad.body }}</textarea>
+            </label>
+
+            <label class="mt-4 block text-sm font-semibold text-slate-700">প্রধান শিক্ষকের নাম
+                <input name="headmaster_name" maxlength="150" value="{{ pad.headmaster_name|default:'মোঃ সেলিম সরদার' }}" class="mt-1 w-full rounded-lg border p-3" placeholder="নাম লিখুন">
+            </label>
+
+            <div class="mt-5 grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 md:grid-cols-3">
+                <label class="flex items-center gap-2 text-sm font-semibold text-slate-700">
+                    <input type="checkbox" name="show_on_dashboard" value="1" {% if pad.show_on_dashboard or not pad.pk %}checked{% endif %}> নোটিশ বোর্ডে দেখান
+                </label>
+                <label class="flex items-center gap-2 text-sm font-semibold text-slate-700">
+                    <input type="checkbox" name="show_on_ticker" value="1" {% if pad.show_on_ticker %}checked{% endif %}> নিউজ টিকারে দেখান
+                </label>
+                <label class="flex items-center gap-2 text-sm font-semibold text-slate-700">
+                    <input type="checkbox" name="is_new" value="1" {% if pad.is_new or not pad.pk %}checked{% endif %}> New badge
+                </label>
+            </div>
+
+            <div class="school-pad-toolbar mt-6 flex flex-wrap gap-3">
+                <button name="action" value="save" type="submit" class="rounded-lg bg-slate-800 px-5 py-3 font-bold text-white">Save Pad</button>
+                <button name="action" value="publish" type="submit" class="rounded-lg bg-emerald-700 px-5 py-3 font-bold text-white">Save & Publish Notice</button>
+                {% if pad.pk %}
+                    <a id="download-btn" href="{% url 'myteacher:school_pad_pdf' pad.pk %}" class="rounded-lg border border-red-300 px-5 py-3 font-bold text-red-700">Download PDF</a>
+                {% else %}
+                    <button type="button" id="download-btn" class="rounded-lg border border-red-300 px-5 py-3 font-bold text-red-700">Download PDF</button>
+                {% endif %}
+                <div class="flex items-center gap-2 rounded-lg border border-amber-300 px-3 py-2">
+                    <input type="checkbox" id="blank-signature-option" checked>
+                    <label for="blank-signature-option" class="text-sm font-semibold text-amber-900">Blank Pad-এ signature block রাখুন</label>
+                </div>
+                <a id="blank-pad-download" href="{% url 'myteacher:school_pad_blank_pdf' %}?include_signature=1" class="rounded-lg border border-amber-400 px-5 py-3 font-bold text-amber-800">Download Blank Pad PDF</a>
+                <button type="button" id="print-btn" class="rounded-lg border border-indigo-300 px-5 py-3 font-bold text-indigo-700">Print</button>
+                {% if pad.pk %}
+                    <button name="action" value="delete" type="submit" formnovalidate class="rounded-lg border border-red-300 px-5 py-3 font-bold text-red-700" onclick="return confirm('এই School Pad delete করবেন?')">Delete</button>
+                {% endif %}
+            </div>
+        </form>
+
+        <aside class="school-pad-saved-list rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
+            <h2 class="mb-3 text-lg font-bold text-slate-800">Saved Pads</h2>
+            <div class="space-y-3">
+                {% for item in pads %}
+                    <a href="{% url 'myteacher:school_pad_edit' item.pk %}" class="block rounded-xl border p-3 hover:bg-slate-50">
+                        <div class="font-bold text-slate-800">{{ item.title }}</div>
+                        <div class="mt-1 text-xs text-slate-500">{{ item.pad_date|date:"d/m/Y" }}{% if item.published_notice %} · Published{% endif %}</div>
+                    </a>
+                {% empty %}
+                    <p class="text-sm text-slate-500">কোনো saved pad নেই।</p>
+                {% endfor %}
+            </div>
+        </aside>
+    </div>
+
+    <div class="pad-scroll mt-8" id="pad-wrap">
+        {% include 'myteacher/school_pad_layout.html' with preview_live=True %}
+    </div>
+</div>
+
+<script>
+(function () {
+    const form = document.getElementById('pad-form');
+    const pad = document.getElementById('pad');
+    const wrap = document.getElementById('pad-wrap');
+    const $ = id => document.getElementById(id);
+
+    function render() {
+        const f = form.elements;
+        const d = f.pad_date.value;
+        $('v-memo').textContent = f.memo_number.value || '………………';
+        if (d) {
+            const englishDate = d.split('-').reverse().join('/');
+            $('v-date').textContent = englishDate.replace(/\d/g, digit => '০১২৩৪৫৬৭৮৯'[digit]);
+        } else {
+            $('v-date').textContent = '……/……/……';
+        }
+        $('v-title').textContent = f.title.value;
+        $('v-title-row').hidden = !f.title.value.trim();
+        $('v-body').textContent = f.body.value;
+        $('v-head').textContent = f.headmaster_name.value || 'মোঃ সেলিম সরদার';
+    }
+
+    function fit() {
+        pad.style.zoom = 1;
+        const availableWidth = Math.max(280, wrap.clientWidth - 16);
+        pad.style.zoom = Math.min(1, availableWidth / pad.offsetWidth);
+        pad.style.transformOrigin = 'top left';
+        wrap.style.minHeight = Math.ceil(pad.offsetHeight * pad.zoom) + 'px';
+    }
+
+    form.addEventListener('input', render);
+    const blankSignatureOption = $('blank-signature-option');
+    const blankPadDownload = $('blank-pad-download');
+    blankSignatureOption?.addEventListener('change', () => {
+        blankPadDownload.href = "{% url 'myteacher:school_pad_blank_pdf' %}?include_signature=" + (blankSignatureOption.checked ? '1' : '0');
+    });
+    window.addEventListener('beforeprint', () => {
+        $('print-root')?.remove();
+        const root = document.createElement('div');
+        root.id = 'print-root';
+        const printPad = pad.cloneNode(true);
+        printPad.style.zoom = 1;
+        printPad.style.transform = 'none';
+        root.appendChild(printPad);
+        document.body.appendChild(root);
+    });
+    window.addEventListener('afterprint', () => $('print-root')?.remove());
+    const downloadButton = $('download-btn');
+    if (downloadButton && downloadButton.tagName === 'BUTTON') {
+        downloadButton.addEventListener('click', async () => {
+            downloadButton.disabled = true;
+            try {
+                const formData = new FormData(form);
+                formData.delete('action');
+                const response = await fetch("{% url 'myteacher:school_pad_live_pdf' %}", {
+                    method: 'POST',
+                    body: formData,
+                    headers: {
+                        'X-CSRFToken': form.querySelector('[name=csrfmiddlewaretoken]').value,
+                    },
+                });
+                if (!response.ok) throw new Error('PDF generation failed');
+                const blob = await response.blob();
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = 'school-pad.pdf';
+                document.body.appendChild(link);
+                link.click();
+                link.remove();
+                URL.revokeObjectURL(url);
+            } catch (error) {
+                alert('PDF তৈরি করা যায়নি। আবার চেষ্টা করুন।');
+            } finally {
+                downloadButton.disabled = false;
+            }
+        });
+    }
+    $('print-btn').addEventListener('click', () => document.fonts.ready.then(() => window.print()));
+    window.addEventListener('resize', fit);
+    if ('ResizeObserver' in window) {
+        new ResizeObserver(() => fit()).observe(wrap);
+    }
+
+    render();
+    fit();
+})();
+</script>
+{% endblock %}

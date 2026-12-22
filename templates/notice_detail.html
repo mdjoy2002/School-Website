@@ -118,7 +118,7 @@
 
             <div class="border-top pt-4">
                 <h2 class="h5 fw-bold mb-3">নোটিশ ফাইল</h2>
-                <iframe src="{{ notice.file.url }}" class="notice-file-preview" title="{{ notice.title }}"></iframe>
+                <iframe src="{% url 'notice_preview' notice.pk %}" class="notice-file-preview" title="{{ notice.title }}"></iframe>
                 <p class="text-muted small mt-2 mb-0">ফাইলটি এখানে দেখা না গেলে “নোটিশ ডাউনলোড” বাটনে ক্লিক করুন।</p>
             </div>
 

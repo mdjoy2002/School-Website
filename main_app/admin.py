@@ -12,7 +12,7 @@ from django.utils.html import format_html
 from .admission_pdf import admission_pdf_download_filename, ensure_admission_pdf, generate_admission_pdf
 from .models import (
 
-    Notice, TickerNews, Slider, EntryPopupImage, SchoolInfo, LeadershipProfile, CommitteeMember, AboutImage, Teacher,
+    Notice, TickerNews, Slider, EntryPopupImage, SchoolInfo, SchoolPad, LeadershipProfile, CommitteeMember, AboutImage, Teacher,
 
     Notice, TickerNews, Slider, SchoolInfo, AboutImage, Teacher, 
 
@@ -103,6 +103,13 @@ class NoticeAdmin(admin.ModelAdmin):
     list_editable = ('show_on_ticker', 'show_on_dashboard', 'is_new', 'is_active')
     list_filter = ('show_on_ticker', 'show_on_dashboard', 'is_active', 'created_at')
     search_fields = ('title',)
+
+
+@admin.register(SchoolPad)
+class SchoolPadAdmin(admin.ModelAdmin):
+    list_display = ('title', 'memo_number', 'pad_date', 'published_notice', 'updated_at')
+    list_filter = ('pad_date', 'show_on_dashboard', 'show_on_ticker', 'is_new')
+    search_fields = ('title', 'memo_number', 'subject', 'body')
 
 @admin.register(TickerNews)
 class TickerNewsAdmin(admin.ModelAdmin):

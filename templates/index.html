@@ -557,6 +557,27 @@ footer {
         }
         .header-top-main .container { position: relative; z-index: 1; max-width: 1320px; }
         .header-top-main .row { row-gap: 14px; }
+        .header-top-main .header-brand-row {
+            display: grid;
+            grid-template-columns: 96px minmax(0, 1fr) 96px;
+            align-items: center;
+            column-gap: 16px;
+        }
+        .header-top-main .header-brand-row .header-logo {
+            grid-column: 1;
+            justify-self: start;
+            margin: 0 !important;
+        }
+        .header-top-main .header-brand-row .brand-info {
+            grid-column: 2;
+            width: 100%;
+            text-align: left;
+        }
+        .header-top-main .header-brand-row .header-brand-logos {
+            grid-column: 3;
+            justify-self: end;
+            margin: 0;
+        }
         .header-top-main .header-logo {
             width: 100px;
             height: 100px;
@@ -564,6 +585,41 @@ footer {
             border: 2px solid #e8c66d;
             background: #fff;
             box-shadow: 0 0 0 4px rgba(255, 255, 255, .10), 0 9px 22px rgba(0, 0, 0, .24) !important;
+        }
+        .header-govt-logo {
+            width: 96px;
+            height: 96px;
+            object-fit: contain;
+            flex: 0 0 auto;
+            filter: drop-shadow(0 5px 10px rgba(0, 0, 0, .20));
+        }
+        .header-govt-caption {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: max-content;
+            max-width: 100%;
+            margin: 0 auto 4px;
+            color: #f0d27d;
+            font-size: 0.78rem;
+            font-weight: 800;
+            line-height: 1.2;
+            border-bottom: 1px solid rgba(240, 210, 125, .72);
+        }
+        .header-govt-caption::before,
+        .header-govt-caption::after {
+            content: "";
+            width: 46px;
+            height: 2px;
+            margin: 0 9px;
+            background: #d6a32a;
+        }
+        .header-brand-logos {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 10px;
+            margin-left: auto;
         }
         .header-logo:hover { transform: none; }
         .header-top-main .school-name-bn {
@@ -765,16 +821,36 @@ footer {
         }
         .gallery-overlay-title {
             z-index: 2;
-            padding: 72px 24px 28px;
-            background: linear-gradient(transparent, rgba(13, 35, 58, 0.78));
-            text-align: left;
+            width: fit-content;
+            max-width: calc(100% - 48px);
+            left: 50%;
+            right: auto;
+            bottom: 18px;
+            margin: 0;
+            padding: 12px 20px;
+            background: transparent;
+            border: 1.5px solid rgba(240, 210, 125, 0.98);
+            border-radius: 6px;
+            transform: translateX(-50%);
+            text-align: center;
+            box-shadow:
+                0 0 0 1px rgba(255, 255, 255, 0.14) inset,
+                0 8px 22px rgba(0, 0, 0, 0.22);
         }
         .gallery-overlay-title h2 {
-            width: min(100%, 1200px);
+            width: auto;
             max-width: 100%;
-            margin: 0 auto !important;
+            margin: 0 !important;
             font-size: clamp(1.35rem, 3vw, 2.4rem);
-            text-shadow: 0 2px 12px rgba(0, 0, 0, 0.3);
+            line-height: 1.25;
+            color: #fff2b8 !important;
+            text-shadow:
+                0 1px 2px rgba(0, 0, 0, 0.95),
+                0 2px 8px rgba(0, 0, 0, 0.72);
+        }
+        .slider-caption-accent {
+            color: #ff9e62;
+            font-weight: 800;
         }
         .slider-caption-cursor {
             display: inline-block;
@@ -1112,7 +1188,32 @@ footer {
                 flex: 0 0 100%;
                 max-width: 100%;
             }
+            .header-top-main .header-brand-row {
+                grid-template-columns: 82px minmax(0, 1fr) 82px;
+                column-gap: 10px;
+            }
+            .header-top-main .header-brand-row .brand-info,
+            .header-top-main .header-brand-row .brand-info p,
+            .header-top-main .header-brand-row .school-name-bn,
+            .header-top-main .header-brand-row .school-name-en {
+                text-align: left !important;
+            }
+            .header-govt-caption {
+                margin-left: 0;
+                margin-right: auto;
+            }
             .header-logo { width: 82px; height: 82px; margin-right: 0 !important; }
+            .header-govt-logo { width: 76px; height: 76px; }
+            .header-brand-logos { justify-content: center; width: 100%; margin: 0 0 4px; }
+            .header-govt-caption {
+                font-size: 0.68rem;
+                margin-bottom: 2px;
+            }
+            .header-govt-caption::before,
+            .header-govt-caption::after {
+                width: 22px;
+                margin: 0 5px;
+            }
             .brand-info p { font-size: 0.76rem; }
             .header-clock { min-width: 0; }
             .header-top-main .col-lg-3 .d-inline-flex {
@@ -1144,7 +1245,11 @@ footer {
                 padding: 0 14px !important;
             }
             .auto-gallery-slider .carousel-item img { height: clamp(190px, 52vw, 320px) !important; }
-            .gallery-overlay-title { padding: 48px 16px 16px; }
+            .gallery-overlay-title {
+                max-width: calc(100% - 24px);
+                bottom: 10px;
+                padding: 8px 12px;
+            }
             .gallery-overlay-title h2 {
                 font-size: clamp(1.05rem, 4vw, 1.5rem);
                 line-height: 1.4;
@@ -1174,7 +1279,10 @@ footer {
             footer { padding: 36px 0 18px; }
         }
         @media (max-width: 575px) {
-            .header-top-main .col-lg-9 { flex-direction: column !important; }
+            .header-top-main .header-brand-row {
+                grid-template-columns: 68px minmax(0, 1fr) 68px;
+                column-gap: 8px;
+            }
             .school-name-bn { font-size: 1.45rem; }
             .school-name-en { font-size: 1rem; }
             .brand-info p { font-size: 0.86rem; }
@@ -1183,7 +1291,11 @@ footer {
             .auto-gallery-slider .carousel-item img { height: clamp(180px, 58vw, 260px) !important; }
             .auto-gallery-slider .carousel-control-prev,
             .auto-gallery-slider .carousel-control-next { width: 12%; }
-            .gallery-overlay-title { padding: 40px 13px 12px; }
+            .gallery-overlay-title {
+                max-width: calc(100% - 16px);
+                bottom: 8px;
+                padding: 7px 10px;
+            }
             .gallery-overlay-title h2 { font-size: clamp(1rem, 4.5vw, 1.25rem); }
             .notice-board-header .btn { padding: 6px 10px !important; font-size: 0.75rem; }
             .notice-board-header { align-items: flex-start !important; gap: 10px; }
@@ -1225,9 +1337,10 @@ footer {
         <header class="header-top-main">
         <div class="container">
             <div class="row align-items-center">
-                <div class="col-lg-9 col-md-8 d-flex align-items-center text-center text-md-start flex-column flex-md-row">
+                <div class="col-lg-9 col-md-8 header-brand-row d-flex align-items-center text-center text-md-start flex-column flex-md-row">
                     <img src="{% static 'images/logo.png' %}" alt="Logo" class="header-logo rounded-circle shadow mb-3 mb-md-0 me-md-4">
                     <div class="brand-info">
+                        <div class="header-govt-caption">গণপ্রজাতন্ত্রী বাংলাদেশ সরকার</div>
                         <h1 class="school-name-bn fw-bold">খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়</h1>
                         <h2 class="school-name-en fw-semibold">Khondokar Naser Uddin High School</h2>
                         <p class="mb-0 text-primary fw-bold mt-1"><i class="fas fa-map-marker-alt"></i> বয়রা, খুলনা | স্থাপিত: ১৯৯৪ | EIIN: ১১৭৪০৭</p>
@@ -1236,6 +1349,9 @@ footer {
                 </div>
                 <div class="col-lg-3 col-md-4 text-center text-md-end mt-3 mt-md-0">
                     <div class="d-inline-flex align-items-center justify-content-center justify-content-md-end gap-3 flex-wrap">
+                    <div class="header-brand-logos">
+                        <img src="{% static 'images/govt logo 2.png' %}" alt="Government of Bangladesh" class="header-govt-logo">
+                    </div>
                     <div class="header-clock" id="headerClock">
                         <span class="clock-icon"><i class="fas fa-clock"></i></span>
                         <span class="clock-time">Loading...</span>
@@ -1622,6 +1738,35 @@ footer {
                     : Array.from(text);
             }
 
+            function escapeCaptionHtml(value) {
+                return String(value)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#039;');
+            }
+
+            function renderCaptionText(textElement, typedText, fullText) {
+                const accentMatch = fullText.match(/^(.+?)\s*\(([^()]*)\)\s*$/);
+                if (!accentMatch) {
+                    textElement.textContent = typedText;
+                    return;
+                }
+
+                const baseText = accentMatch[1].trim();
+                const accentText = '(' + accentMatch[2].trim() + ')';
+                let baseTyped = typedText;
+                let accentTyped = '';
+                if (typedText.length > baseText.length) {
+                    baseTyped = typedText.slice(0, baseText.length);
+                    accentTyped = typedText.slice(baseText.length);
+                }
+                textElement.innerHTML =
+                    '<span>' + escapeCaptionHtml(baseTyped) + '</span>' +
+                    (accentTyped ? '<span class="slider-caption-accent">' + escapeCaptionHtml(accentTyped) + '</span>' : '');
+            }
+
             homepageSlider.querySelectorAll('.gallery-overlay-title h2').forEach(function(caption) {
                 const text = caption.querySelector('.slider-caption-text');
                 if (!text) return;
@@ -1648,7 +1793,7 @@ footer {
 
                 caption.setAttribute('aria-label', fullText);
                 if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-                    text.textContent = fullText;
+                    renderCaptionText(text, fullText, fullText);
                     return;
                 }
 
@@ -1658,6 +1803,7 @@ footer {
                 captionTimer = window.setInterval(function() {
                     text.textContent += segments[index];
                     index += 1;
+                    renderCaptionText(text, text.textContent, fullText);
                     if (index >= segments.length) {
                         window.clearInterval(captionTimer);
                         captionTimer = null;

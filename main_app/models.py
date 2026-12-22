@@ -11,7 +11,7 @@ class Notice(CompressedUploadMixin, models.Model):
     title = models.CharField(max_length=200, verbose_name="নোটিশের শিরোনাম")
     description = models.TextField(verbose_name="বিস্তারিত", blank=True, null=True)
     file = models.FileField(upload_to='notices/', verbose_name="পিডিএফ ফাইল (PDF)")
-    PDF_FIELDS = ['file']
+    PDF_FIELDS = []
     
     show_on_ticker = models.BooleanField(default=False, verbose_name="নিউজ টিকারে (সর্বশেষ) দেখাবে?")
     show_on_dashboard = models.BooleanField(default=False, verbose_name="হোমপেজ নোটিশ বোর্ডে দেখাবে?")
@@ -25,6 +25,68 @@ class Notice(CompressedUploadMixin, models.Model):
     class Meta:
         verbose_name_plural = "১. নোটিশ বোর্ড"
         ordering = ['-created_at']
+
+
+class SchoolPad(models.Model):
+    title = models.CharField(max_length=200, verbose_name="পদ/শিরোনাম")
+    department = models.CharField(max_length=150, blank=True, verbose_name="শাখা")
+    memo_number = models.CharField(max_length=100, blank=True, verbose_name="স্মারক নম্বর")
+    pad_date = models.DateField(
+        null=True,
+        blank=True,
+        default=None,
+        verbose_name="তারিখ",
+    )
+
+    @property
+    def bangla_pad_date(self):
+        if not self.pad_date:
+            return ''
+        english = self.pad_date.strftime('%d/%m/%Y')
+        return english.translate(str.maketrans('0123456789', '০১২৩৪৫৬৭৮৯'))
+    recipient = models.CharField(max_length=150, blank=True, verbose_name="প্রতি")
+    subject = models.CharField(max_length=250, blank=True, verbose_name="বিষয়")
+    body = models.TextField(verbose_name="School Pad-এর বিবরণ")
+    headmaster_name = models.CharField(
+        max_length=150,
+        blank=True,
+        default='মোঃ সেলিম সরদার',
+        verbose_name="প্রধান শিক্ষকের নাম",
+    )
+    headmaster_signature = models.ImageField(
+        upload_to='school_pad_signatures/',
+        blank=True,
+        verbose_name="প্রধান শিক্ষকের স্বাক্ষর",
+    )
+    pdf_file = models.FileField(upload_to='school_pads/', blank=True, verbose_name="Generated PDF")
+    published_notice = models.OneToOneField(
+        Notice,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='school_pad',
+        verbose_name="Published Notice",
+    )
+    show_on_ticker = models.BooleanField(default=False, verbose_name="নিউজ টিকারে দেখাবে")
+    show_on_dashboard = models.BooleanField(default=True, verbose_name="নোটিশ বোর্ডে দেখাবে")
+    is_new = models.BooleanField(default=True, verbose_name="নতুন নোটিশ")
+    created_by = models.ForeignKey(
+        'auth.User',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='school_pads',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return self.title or self.subject or f'School Pad #{self.pk}'
+
+    class Meta:
+        verbose_name = "School Pad"
+        verbose_name_plural = "School Pads"
+        ordering = ['-updated_at', '-created_at']
 
 # ২. টিকার নিউজ
 class TickerNews(models.Model):

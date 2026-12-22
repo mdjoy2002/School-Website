@@ -1,0 +1,31 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ pad.title|default:"School Pad" }}</title>
+    <style>
+        @page { size: A4 portrait; margin: 0; }
+        body { margin: 0; padding: 12px 0; background: #e2e8f0; font-family: "Kalpurush", "Times New Roman", serif; color: #111; }
+        @media print {
+            body { padding: 0; background: #fff; }
+        }
+    </style>
+</head>
+<body>
+    {% include 'myteacher/school_pad_layout.html' %}
+
+    <script>
+    (function () {
+        const pad = document.getElementById('pad');
+        function fit() {
+            pad.style.zoom = 1;
+            pad.style.zoom = Math.min(1, document.documentElement.clientWidth / pad.offsetWidth);
+        }
+        window.addEventListener('resize', fit);
+        fit();
+    })();
+    </script>
+</body>
+</html>

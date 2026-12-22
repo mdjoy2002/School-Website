@@ -1,0 +1,164 @@
+{% load static %}
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+Bengali:wght@400;600;700;800&family=Tinos:wght@400;700&display=swap" rel="stylesheet">
+<style>
+    .sp-actions { text-align: center; margin: 0 0 12px; }
+    .sp-actions button { padding: 10px 22px; border: 0; border-radius: 8px; background: #0b2a5b; color: #fff; font-weight: 700; cursor: pointer; }
+    .sp-actions button:disabled { opacity: .6; cursor: wait; }
+    .sp-layout { position: relative; isolation: isolate; width: 210mm; min-height: 297mm; box-sizing: border-box; margin: 0 auto;
+        padding: 14mm 16mm; background: #fff; color: #111; overflow: hidden;
+        font-family: "Kalpurush", "Tinos", "Noto Serif Bengali", serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .sp-layout p, .sp-layout h2, .sp-layout h3 { margin: 0; }
+    .sp-frame { position: absolute; pointer-events: none; }
+    .sp-govt-logo { position: absolute; right: 10mm; top: 10mm; width: 18mm; height: 18mm; object-fit: contain; z-index: 2; }
+    .sp-frame-outer { top: 6mm; right: 6mm; bottom: 6mm; left: 6mm; border: 2px solid #0b2a5b; }
+    .sp-frame-inner { top: 8.5mm; right: 8.5mm; bottom: 8.5mm; left: 8.5mm; border: 1px solid #b8913a; }
+    .sp-watermark { position: absolute; left: 47.5mm; top: 125mm; width: 115mm; height: auto; opacity: .055; z-index: -1; pointer-events: none; }
+    .sp-bismillah { text-align: center; color: #0f6b4f; font-size: 12pt; }
+    .sp-motto { width: 100%; display: table; table-layout: fixed; padding: 1mm 4mm 0; color: #0f6b4f; font-size: 11pt; font-weight: bold; }
+    .sp-motto span { display: table-cell; text-align: center; }
+    .sp-layout .sp-name-bn { text-align: center; color: #0b2a5b; font-size: 26pt; font-weight: 800; line-height: 1.35; white-space: nowrap; margin-top: 2mm; }
+    .sp-layout .sp-name-en { text-align: center; color: #0f6b4f; font-size: 19pt; font-weight: 700; line-height: 1.2; margin-bottom: 2mm; }
+    .sp-contact-wrap { position: relative; min-height: 30mm; text-align: center; font-size: 10.5pt; line-height: 1.45; font-weight: 600; padding: 0 31mm; }
+    .sp-contact-wrap img { position: absolute; left: 0; top: 1mm; width: 29mm; height: auto; }
+    .sp-contact-wrap a { color: #0b2a5b; text-decoration: none; }
+    .sp-codes { width: 100%; display: table; table-layout: fixed; margin-top: 2mm; padding: 1.5mm 4mm; background: #0b2a5b; color: #fff; font-size: 10.5pt; font-weight: bold; }
+    .sp-codes span { display: table-cell; }
+    .sp-codes span:last-child { text-align: right; }
+    .sp-rule { height: 1mm; margin-top: 1mm; background: #b8913a; }
+    .sp-ref { width: 100%; display: table; table-layout: fixed; padding: 3mm 1mm 2mm; border-bottom: 1px dashed #94a3b8; color: #0b2a5b; font-size: 10.5pt; font-weight: bold; }
+    .sp-ref > span { display: table-cell; }
+    .sp-ref > span:last-child { text-align: right; }
+    .sp-layout .sp-title { text-align: center; color: #0b2a5b; margin-top: 9mm; font-size: 16pt; font-weight: 800; }
+    .sp-title span { display: inline-block; border-bottom: 3px double #b8913a; padding: 0 8mm 1mm; }
+    .sp-body { min-height: 95mm; margin-top: 7mm; padding: 0 2mm; white-space: pre-wrap; overflow-wrap: anywhere; text-align: justify; font-size: 12.5pt; line-height: 1.85; }
+    .sp-sign { width: 60mm; margin: 10mm 2mm 2mm auto; text-align: center; font-size: 11pt; break-inside: avoid; }
+    .sp-sign-space { height: 12mm; display: flex; align-items: flex-end; justify-content: center; }
+    .sp-sign-space img { max-height: 11mm; max-width: 40mm; }
+    .sp-sign-line { border-top: 1.5px solid #0b2a5b; color: #0b2a5b; padding-top: 1mm; font-weight: bold; line-height: 1.45; }
+    .sp-layout [hidden] { display: none !important; }
+    @media print {
+        @page { size: A4 portrait; margin: 0; }
+        .sp-actions { display: none !important; }
+        .sp-layout { zoom: 1 !important; min-height: 295mm; margin: 0; box-shadow: none; overflow: visible; background: transparent;
+            -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+        .sp-layout > .sp-watermark {
+            position: fixed;
+            left: 47.5mm;
+            top: 101mm;
+            width: 115mm;
+            height: auto;
+            z-index: 0;
+            opacity: .055;
+        }
+        /* fixed হওয়ায় প্রতিটি পাতায় border আসবে */
+        .sp-layout > .sp-frame { position: fixed; right: auto; bottom: auto; box-sizing: border-box; }
+        .sp-layout > .sp-frame-outer { top: 6mm; left: 6mm; width: 198mm; height: 284mm; }
+        .sp-layout > .sp-frame-inner { top: 8.5mm; left: 8.5mm; width: 193mm; height: 279mm; }
+    }
+</style>
+
+<div class="sp-actions">
+    <button type="button" id="sp-download">Download PDF</button>
+</div>
+
+<div class="sp-layout" id="pad" data-year="{% now 'Y' %}">
+    <div class="sp-frame sp-frame-outer"></div>
+    <div class="sp-frame sp-frame-inner"></div>
+    <img class="sp-govt-logo" src="{% static 'images/govt logo.png' %}" alt="Government of Bangladesh">
+    <img class="sp-watermark" src="{% static 'images/pad logo.png' %}" alt="">
+    <p class="sp-bismillah">বিসমিল্লাহির রহমানির রহিম</p>
+    <div class="sp-motto"><span>শিক্ষা</span><span>শান্তি</span><span>প্রগতি</span></div>
+    <h2 class="sp-name-bn">খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়</h2>
+    <h3 class="sp-name-en">Khondoker Naser Uddin High School</h3>
+    <div class="sp-contact-wrap">
+        <img src="{% static 'images/pad logo.png' %}" alt="বিদ্যালয়ের লোগো">
+        <p>হাজী ফয়েজ উদ্দীন ক্রস রোড</p>
+        <p>পোস্টঃ জিপিও-৯০০০, থানাঃ সোনাডাঙ্গা, জেলাঃ খুলনা</p>
+        <p>Email: <a href="mailto:knuhighschool1994@gmail.com">knuhighschool1994@gmail.com</a></p>
+        <p>Website: <a href="https://knuhighschool.pythonanywhere.com/">www.knuhighschool.pythonanywhere.com/</a></p>
+        <p>মোবাঃ ০১৩০৯১১৭৪০৭, ০১৭১৪৯৩৯১২২</p>
+    </div>
+    <div class="sp-codes"><span>বিদ্যালয় কোডঃ ৩৫৭৪</span><span>EIIN: ১১৭৪০৭</span></div>
+    <div class="sp-rule"></div>
+    <div class="sp-ref">
+        <span>স্মারক নং- খঃনাঃউঃমাঃবিঃ/ <span id="v-memo">{{ pad.memo_number|default:"………………" }}</span></span>
+        <span>তারিখঃ <span id="v-date">{{ pad.bangla_pad_date|default:"……/……/……" }}</span></span>
+    </div>
+    {% if pad.title or preview_live %}
+    <p class="sp-title" id="v-title-row"><span id="v-title">{{ pad.title }}</span></p>
+    {% endif %}
+    <div class="sp-body" id="v-body">{{ pad.body }}</div>
+    {% if show_signature or preview_live %}
+    <div class="sp-sign">
+        <div class="sp-sign-space">
+            <img id="v-sign" src="{% if pad.headmaster_signature %}{{ pad.headmaster_signature.url }}{% else %}{% static 'images/sign-cropped.png' %}{% endif %}" alt="Headmaster Signature">
+        </div>
+        <div class="sp-sign-line">
+            <p id="v-head">{{ pad.headmaster_name|default:"মোঃ সেলিম সরদার" }}</p>
+            <p>প্রধান শিক্ষক</p>
+            <p>খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়</p>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+(function () {
+    const button = document.getElementById('sp-download');
+
+    async function downloadPad() {
+        button.disabled = true;
+        const holder = document.createElement('div');
+        holder.style.cssText = 'position:absolute;left:-10000px;top:0';
+        const copy = document.getElementById('pad').cloneNode(true);
+        copy.style.zoom = 1;
+        copy.style.margin = 0;
+        copy.style.boxShadow = 'none';
+        copy.querySelectorAll('.sp-frame').forEach(frame => frame.remove());
+        copy.querySelectorAll('.sp-govt-logo').forEach(logo => {
+            logo.style.width = '18mm';
+            logo.style.height = '18mm';
+            logo.style.right = '10mm';
+            logo.style.top = '10mm';
+            logo.style.objectFit = 'contain';
+        });
+        holder.appendChild(copy);
+        document.body.appendChild(holder);
+        try {
+            await document.fonts.ready;
+            await Promise.all([...copy.querySelectorAll('img')].map(img => img.decode().catch(() => {})));
+            const pageHeight = copy.offsetWidth * 297 / 210;
+            const pages = Math.max(1, Math.ceil((copy.offsetHeight - 8) / pageHeight));
+            const pdf = new jspdf.jsPDF({ unit: 'mm', format: 'a4', compress: true });
+            for (let i = 0; i < pages; i++) {
+                // প্রতিটি পাতা আলাদা করে HD (প্রায় 380 DPI) render হয়
+                const canvas = await html2canvas(copy, {
+                    scale: 4, y: i * pageHeight, height: pageHeight,
+                    useCORS: true, backgroundColor: '#ffffff', windowWidth: 1200, logging: false
+                });
+                if (i) pdf.addPage();
+                // PNG lossless, তাই লেখা ঘোলা হয় না
+                pdf.addImage(canvas.toDataURL('image/png'), 'PNG', 0, 0, 210, 297, undefined, 'FAST');
+                canvas.width = canvas.height = 0;
+                // border প্রতিটি পাতায় আলাদা করে আঁকা হয়
+                pdf.setDrawColor(11, 42, 91).setLineWidth(0.53).rect(6, 6, 198, 285);
+                pdf.setDrawColor(184, 145, 58).setLineWidth(0.26).rect(8.5, 8.5, 193, 280);
+            }
+            pdf.save('school-pad-{{ pad.pk|default:"new" }}.pdf');
+        } catch (error) {
+            console.error(error);
+            alert('PDF তৈরি করা যায়নি। আবার চেষ্টা করুন।');
+        } finally {
+            holder.remove();
+            button.disabled = false;
+        }
+    }
+
+    button.addEventListener('click', downloadPad);
+    if (new URLSearchParams(location.search).get('download') === '1') {
+        window.addEventListener('load', downloadPad);
+    }
+})();
+</script>

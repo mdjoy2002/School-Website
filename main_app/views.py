@@ -143,12 +143,35 @@ def all_notices_view(request):
 
 def notice_detail_view(request, notice_id):
     notice = get_object_or_404(Notice, id=notice_id, is_active=True)
+    if hasattr(notice, 'school_pad') and notice.school_pad:
+        from myteacher.views import _sync_school_pad_notice_pdf
+        _sync_school_pad_notice_pdf(notice.school_pad)
+        notice.refresh_from_db()
     return render(request, 'notice_detail.html', {'notice': notice})
 
 
 def notice_download_view(request, notice_id):
     notice = get_object_or_404(Notice, id=notice_id, is_active=True)
+    if hasattr(notice, 'school_pad') and notice.school_pad:
+        from myteacher.views import _sync_school_pad_notice_pdf
+        _sync_school_pad_notice_pdf(notice.school_pad)
+        notice.refresh_from_db()
     return _pdf_download_response(notice.file)
+
+
+def notice_preview_view(request, notice_id):
+    notice = get_object_or_404(Notice, id=notice_id, is_active=True)
+    if hasattr(notice, 'school_pad') and notice.school_pad:
+        from myteacher.views import _sync_school_pad_notice_pdf
+        _sync_school_pad_notice_pdf(notice.school_pad)
+        notice.refresh_from_db()
+    if not notice.file or not notice.file.storage.exists(notice.file.name):
+        raise Http404
+    return FileResponse(
+        notice.file.open('rb'),
+        as_attachment=False,
+        content_type='application/pdf',
+    )
 
 
 def _pdf_download_response(file_field):

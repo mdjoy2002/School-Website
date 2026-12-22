@@ -94,6 +94,7 @@ urlpatterns = [
     path('notices/', views.all_notices_view, name='all_notices'), # সকল নোটিশ টেবিল পেজের রুট
     path('notices/<int:notice_id>/', views.notice_detail_view, name='notice_detail'),
     path('notices/<int:notice_id>/download/', views.notice_download_view, name='notice_download'),
+    path('notices/<int:notice_id>/preview/', views.notice_preview_view, name='notice_preview'),
     path('pdf/exam-routine/<int:routine_id>/download/', views.exam_routine_download_view, name='exam_routine_download'),
     path('pdf/student-corner/<int:item_id>/download/', views.student_corner_pdf_download_view, name='student_corner_pdf_download'),
     path('pdf/admission/<int:item_id>/download/', views.admission_pdf_download_view, name='admission_pdf_download'),

@@ -1,4 +1,5 @@
 from io import BytesIO
+import PyPDF2
 from decimal import Decimal
 from types import SimpleNamespace
 import datetime
@@ -20,7 +21,7 @@ from PIL import Image
 
 from django.contrib import admin
 
-from main_app.models import Teacher as SchoolStaffRecord
+from main_app.models import Notice, SchoolPad, Teacher as SchoolStaffRecord
 from main_app.admin import StaffAdminForm
 from myteacher.admin import (
     ExamRoutineAdminForm,
@@ -710,6 +711,12 @@ class TeacherPortalFooterTests(TestCase):
         self.assertIn('class="rc-layout"', html)
         self.assertIn('class="rc-filter-column"', html)
         self.assertIn('class="rc-preview-column"', html)
+        self.assertIn('id="teacherThemeToggle"', html)
+        self.assertIn('rc-theme-toggle', html)
+        self.assertIn('rc-result-scale-shell', html)
+        self.assertIn('fitResultCardPreview', html)
+        self.assertIn('@media (max-width: 991.98px)', html)
+        self.assertIn('@media (max-width: 575.98px)', html)
         self.assertIn('tel:01736712955', html)
         self.assertIn('mailto:mdimtiazsarderjoy@gmail.com', html)
         self.assertIn('Md Imtiaz Sarder Joy', html)
@@ -3666,6 +3673,99 @@ class ManualASRTests(TestCase):
         self.assertContains(result_cards, 'Initially Unmarked Student')
         self.assertNotContains(result_cards, 'Position:')
         self.assertNotContains(result_cards, 'Highest Total in Class')
+
+    def test_school_pad_save_preview_pdf_download_and_publish(self):
+        editor_page = self.client.get(reverse('myteacher:school_pad'))
+        self.assertEqual(editor_page.status_code, 200)
+        self.assertContains(editor_page, 'school-pad-shell')
+        self.assertContains(editor_page, 'school-pad-editor-grid')
+        self.assertContains(editor_page, '@media (max-width: 767px)')
+
+        response = self.client.post(reverse('myteacher:school_pad'), {
+            'action': 'publish',
+            'title': 'Emergency Notice',
+            'department': 'প্রশাসনিক শাখা',
+            'memo_number': 'KNNUHS/NOTICE/2026/01',
+            'pad_date': '2026-12-23',
+            'recipient': 'সকল অভিভাবক ও শিক্ষার্থী',
+            'subject': 'অভিভাবক সমাবেশ',
+            'body': 'আগামীকাল সকাল ১০টায় অভিভাবক সমাবেশ অনুষ্ঠিত হবে।',
+            'show_on_dashboard': '1',
+            'show_on_ticker': '1',
+            'is_new': '1',
+        })
+        if response.status_code == 200:
+            self.fail(response.context.get('error') or 'School Pad PDF generation failed')
+        self.assertEqual(response.status_code, 302)
+
+        pad = SchoolPad.objects.get(title='Emergency Notice')
+        self.assertTrue(pad.pdf_file.name)
+        self.assertTrue(pad.published_notice)
+        self.assertEqual(pad.published_notice.title, 'অভিভাবক সমাবেশ')
+        self.assertTrue(pad.published_notice.show_on_dashboard)
+        self.assertTrue(pad.published_notice.show_on_ticker)
+        self.assertTrue(pad.published_notice.is_new)
+        self.assertEqual(Notice.objects.filter(pk=pad.published_notice.pk).count(), 1)
+        self.assertTrue(pad.published_notice.file.storage.exists(pad.published_notice.file.name))
+        with pad.published_notice.file.open('rb') as notice_pdf:
+            notice_pdf.seek(0)
+            pdf_bytes = notice_pdf.read()
+        self.assertGreater(len(pdf_bytes), 1000)
+        self.assertTrue(pdf_bytes.startswith(b'%PDF'))
+
+        preview = self.client.get(reverse('myteacher:school_pad_preview', args=[pad.pk]))
+        self.assertEqual(preview.status_code, 200)
+        self.assertContains(preview, 'Emergency Notice')
+        self.assertContains(preview, '/static/images/pad%20logo.png')
+        self.assertContains(preview, '/static/images/sign-cropped.png')
+
+        pdf = self.client.get(reverse('myteacher:school_pad_pdf', args=[pad.pk]))
+        self.assertEqual(pdf.status_code, 200)
+        self.assertEqual(pdf['Content-Type'], 'application/pdf')
+        pdf_reader = PyPDF2.PdfReader(BytesIO(b''.join(pdf.streaming_content)))
+        self.assertEqual(len(pdf_reader.pages), 1)
+        pdf_text = pdf_reader.pages[0].extract_text() or ''
+        self.assertIn('Emergency Notice', pdf_text)
+
+        live_pdf = self.client.post(
+            reverse('myteacher:school_pad_live_pdf'),
+            {
+                'title': 'Live Government Logo Test',
+                'memo_number': 'LIVE-1',
+                'pad_date': '2026-12-23',
+                'body': 'Live PDF body',
+                'headmaster_name': 'MD. SALIM SARDER',
+            },
+        )
+        self.assertEqual(live_pdf.status_code, 200)
+        self.assertEqual(live_pdf['Content-Type'], 'application/pdf')
+
+        notice_preview = self.client.get(reverse(
+            'notice_preview',
+            args=[pad.published_notice.pk],
+        ))
+        self.assertEqual(notice_preview.status_code, 200)
+        self.assertEqual(notice_preview['Content-Type'], 'application/pdf')
+        self.assertNotIn('attachment', notice_preview.get('Content-Disposition', ''))
+
+        blank_pdf = self.client.get(reverse('myteacher:school_pad_blank_pdf'))
+        self.assertEqual(blank_pdf.status_code, 200)
+        self.assertEqual(blank_pdf['Content-Type'], 'application/pdf')
+        blank_bytes = b''.join(blank_pdf.streaming_content)
+        blank_reader = PyPDF2.PdfReader(BytesIO(blank_bytes))
+        self.assertEqual(len(blank_reader.pages), 1)
+        blank_text = blank_reader.pages[0].extract_text() or ''
+        self.assertTrue(blank_text)
+        self.assertEqual(SchoolPad().headmaster_name, 'মোঃ সেলিম সরদার')
+
+        blank_without_signature = self.client.get(
+            reverse('myteacher:school_pad_blank_pdf'),
+            {'include_signature': '0'},
+        )
+        self.assertEqual(blank_without_signature.status_code, 200)
+        blank_without_bytes = b''.join(blank_without_signature.streaming_content)
+        blank_without_reader = PyPDF2.PdfReader(BytesIO(blank_without_bytes))
+        self.assertEqual(len(blank_without_reader.pages), 1)
 
     def test_non_head_teacher_cannot_open_manual_asr(self):
         user = get_user_model().objects.create_user(

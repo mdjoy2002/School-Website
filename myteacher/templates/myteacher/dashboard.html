@@ -491,6 +491,11 @@
                         <span class="td-action-text">Testimonial Generator</span>
                         <i class="fas fa-chevron-right td-chev"></i>
                     </a>
+                    <a href="{% url 'myteacher:school_pad' %}" class="td-action td-a-info">
+                        <span class="td-action-icon"><i class="fas fa-file-lines"></i></span>
+                        <span class="td-action-text">School Pad</span>
+                        <i class="fas fa-chevron-right td-chev"></i>
+                    </a>
                     {% endif %}
                     {% if can_view_student_credentials %}
                     <a href="{% url 'student_credentials' %}" class="td-action td-a-warning">

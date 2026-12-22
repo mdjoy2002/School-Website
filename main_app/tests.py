@@ -53,6 +53,13 @@ class VisitorTrackingTests(TestCase):
     def setUp(self):
         cache.clear()
 
+    def test_homepage_header_includes_government_logo(self):
+        response = self.client.get(reverse('home'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'govt')
+        self.assertContains(response, 'header-govt-logo')
+
     def test_contact_page_phone_numbers_are_clickable(self):
         response = self.client.get(reverse('contact'))
 
@@ -1314,7 +1321,10 @@ class NoticeLinkTests(TestCase):
             response,
             f'href="{reverse("notice_download", args=[notice.pk])}"',
         )
-        self.assertContains(response, notice.file.url)
+        self.assertContains(
+            response,
+            f'src="{reverse("notice_preview", args=[notice.pk])}"',
+        )
 
     def test_notice_download_returns_file_as_attachment(self):
         notice = self.create_notice()
@@ -1399,6 +1409,17 @@ class NoticeLinkTests(TestCase):
         self.assertContains(response, 'সাধারণ নোটিশ')
         self.assertNotContains(response, 'বোর্ডে দেখাবে না')
         self.assertEqual(response.content.decode().count('NEW</span>'), 1)
+
+    def test_homepage_slider_uses_translucent_highlight_caption_style(self):
+        response = self.client.get(reverse('home'))
+
+        self.assertEqual(response.status_code, 200)
+        content = response.content.decode()
+        self.assertIn('.gallery-overlay-title', content)
+        self.assertIn('width: fit-content', content)
+        self.assertIn('transform: translateX(-50%)', content)
+        self.assertIn('.slider-caption-accent', content)
+        self.assertIn('renderCaptionText', content)
 
     def test_homepage_clock_uses_twelve_hour_time_with_period(self):
         response = self.client.get(reverse('home'))

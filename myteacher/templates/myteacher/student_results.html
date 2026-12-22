@@ -259,7 +259,9 @@
                 {% endif %}
 
                 <div class="result-print-card main-preview-card border-0">
-                    {% include 'myteacher/result_card_display.html' %}
+                    <div class="rc-result-scale-shell">
+                        {% include 'myteacher/result_card_display.html' %}
+                    </div>
                 </div>
 
                 {% if class_summary %}
@@ -623,6 +625,19 @@
         box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .6);
     }
     .result-print-card h4, .result-print-card h2, .result-print-card h3 { color: #111827; }
+    .rc-result-scale-shell {
+        width: 100%;
+        max-width: 100%;
+        overflow: hidden;
+        display: flex;
+        justify-content: center;
+        align-items: flex-start;
+    }
+    .rc-result-scale-shell .tc-sheet {
+        flex: none;
+        transform-origin: top left;
+        margin: 0;
+    }
     .result-print-card table th { background: #eef2ff; color: #1d4ed8; }
     .result-print-card table td { color: #334155; }
     .print-card-item { display: none !important; }
@@ -689,6 +704,30 @@
     .rc-footer-note { margin: 0; font-size: .84rem; line-height: 1.55; color: rgba(255, 255, 255, .8); }
     .rc-footer-note i { margin-right: 6px; color: var(--rc-gold-2); }
     .rc-footer-bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 18px; padding: 11px 26px; font-size: .76rem; background: rgba(0, 0, 0, .25); color: rgba(255, 255, 255, .7); }
+    .rc-theme-control { display: inline-flex; align-items: center; }
+    .rc-theme-toggle {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        min-height: 38px;
+        padding: 8px 14px;
+        border: 1px solid rgba(232, 199, 119, .45);
+        border-radius: 999px;
+        background: rgba(255, 255, 255, .10);
+        color: #fff;
+        font-size: .82rem;
+        font-weight: 700;
+        cursor: pointer;
+    }
+    .rc-theme-toggle:hover {
+        background: #e8c777;
+        color: #082a1f;
+    }
+    .rc-theme-toggle:focus-visible {
+        outline: 3px solid #e8c777;
+        outline-offset: 3px;
+    }
     @media (min-width: 768px) {
         .rc-footer-main { flex-direction: row; align-items: flex-start; justify-content: space-between; }
         .rc-footer-brand { flex: 1 1 30%; }
@@ -709,6 +748,7 @@
         .rc-footer-bar { justify-content: center; text-align: center; }
         .rc-student-class { display: none; }
         .result-print-card { padding: .6rem; border-radius: 14px; }
+        .rc-result-scale-shell { padding: 0; }
     }
     @media (prefers-reduced-motion: reduce) {
         .rc-page *, .rc-page *::before, .rc-page *::after { transition: none !important; animation: none !important; }
@@ -736,6 +776,16 @@
             margin: 0 auto !important;
             background: white !important;
             padding: 0 !important;
+        }
+        .rc-result-scale-shell {
+            width: 100% !important;
+            height: auto !important;
+            overflow: visible !important;
+            display: block !important;
+        }
+        .rc-result-scale-shell .tc-sheet {
+            transform: none !important;
+            margin: 0 auto !important;
         }
         .result-print-card {
             position: static !important;
@@ -837,7 +887,37 @@ function printSelectedResultCards() {
     window.print();
 }
 
-document.addEventListener('DOMContentLoaded', updatePrintSelectionState);
+function fitResultCardPreview() {
+    document.querySelectorAll('.rc-result-scale-shell').forEach((shell) => {
+        const card = shell.querySelector('.tc-sheet');
+        if (!card) return;
+        if (window.matchMedia('print').matches) {
+            card.style.transform = '';
+            shell.style.height = '';
+            return;
+        }
+        card.style.transform = '';
+        card.style.width = '190mm';
+        card.style.maxWidth = '190mm';
+        const cardWidth = card.offsetWidth;
+        const cardHeight = card.offsetHeight;
+        const availableWidth = Math.max(180, shell.clientWidth);
+        const scale = cardWidth > 0 ? Math.min(1, availableWidth / cardWidth) : 1;
+        card.style.transform = `scale(${scale})`;
+        shell.style.height = `${Math.ceil(cardHeight * scale)}px`;
+    });
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    updatePrintSelectionState();
+    fitResultCardPreview();
+});
+window.addEventListener('resize', fitResultCardPreview);
+if ('ResizeObserver' in window) {
+    document.querySelectorAll('.rc-result-scale-shell').forEach((shell) => {
+        new ResizeObserver(fitResultCardPreview).observe(shell);
+    });
+}
 </script>
 {% endblock %}
 
@@ -860,6 +940,12 @@ document.addEventListener('DOMContentLoaded', updatePrintSelectionState);
     </div>
     {% include 'includes/visitor_footer_stats.html' %}
     <div class="rc-footer-bar">
+        <span class="rc-theme-control">
+            <button type="button" class="rc-theme-toggle" id="teacherThemeToggle" aria-label="Switch to dark mode" aria-pressed="false">
+                <i class="fas fa-moon" aria-hidden="true"></i>
+                <span>Dark mode</span>
+            </button>
+        </span>
         <span>ফলাফল কার্ড ম্যানেজমেন্ট &nbsp;|&nbsp; &copy; {% now "Y" %} Khondokar Naser Uddin High School</span>
         <span>Designed &amp; Developed by <a href="https://www.facebook.com/mdimtiaz.joy.50" target="_blank" rel="noopener noreferrer">Md Imtiaz Sarder Joy · Facebook</a></span>
     </div>
