@@ -559,7 +559,7 @@ footer {
         .header-top-main .row { row-gap: 14px; }
         .header-top-main .header-brand-row {
             display: grid;
-            grid-template-columns: 96px minmax(0, 1fr) 96px;
+            grid-template-columns: 96px minmax(0, 1fr);
             align-items: center;
             column-gap: 16px;
         }
@@ -573,11 +573,6 @@ footer {
             width: 100%;
             text-align: left;
         }
-        .header-top-main .header-brand-row .header-brand-logos {
-            grid-column: 3;
-            justify-self: end;
-            margin: 0;
-        }
         .header-top-main .header-logo {
             width: 100px;
             height: 100px;
@@ -585,13 +580,6 @@ footer {
             border: 2px solid #e8c66d;
             background: #fff;
             box-shadow: 0 0 0 4px rgba(255, 255, 255, .10), 0 9px 22px rgba(0, 0, 0, .24) !important;
-        }
-        .header-govt-logo {
-            width: 96px;
-            height: 96px;
-            object-fit: contain;
-            flex: 0 0 auto;
-            filter: drop-shadow(0 5px 10px rgba(0, 0, 0, .20));
         }
         .header-govt-caption {
             display: flex;
@@ -614,14 +602,6 @@ footer {
             margin: 0 9px;
             background: #d6a32a;
         }
-        .header-brand-logos {
-            display: flex;
-            align-items: center;
-            justify-content: flex-end;
-            gap: 10px;
-            margin-left: auto;
-        }
-        .header-govt-logo-mobile { display: none; }
         .header-contact-strip {
             width: 100%;
             background: linear-gradient(90deg, #fff4ca 0%, #f5d98a 50%, #fff4ca 100%);
@@ -1207,7 +1187,7 @@ footer {
                 max-width: 100%;
             }
             .header-top-main .header-brand-row {
-                grid-template-columns: 82px minmax(0, 1fr) 82px;
+                grid-template-columns: 82px minmax(0, 1fr);
                 column-gap: 10px;
             }
             .header-top-main .header-brand-row .brand-info,
@@ -1221,8 +1201,6 @@ footer {
                 margin-right: auto;
             }
             .header-logo { width: 82px; height: 82px; margin-right: 0 !important; }
-            .header-govt-logo { width: 76px; height: 76px; }
-            .header-brand-logos { justify-content: center; width: 100%; margin: 0 0 4px; }
             .header-govt-caption {
                 font-size: 0.68rem;
                 margin-bottom: 2px;
@@ -1336,20 +1314,12 @@ footer {
             .header-govt-caption {
                 margin: 0 auto 4px;
             }
-            .header-govt-logo-mobile {
-                display: block;
-                width: 76px;
-                height: 76px;
-                object-fit: contain;
-                margin: 8px auto 0;
-            }
             .header-top-main .school-name-bn { font-size: 1.25rem; line-height: 1.25; }
             .header-top-main .school-name-en { font-size: 0.82rem; line-height: 1.25; }
             .header-top-main .brand-info p {
                 font-size: 0.68rem;
                 line-height: 1.35;
             }
-            .header-top-main .col-lg-3 .header-brand-logos { display: none; }
             .header-top-main .col-lg-3 {
                 margin-top: 6px !important;
             }
@@ -1440,19 +1410,15 @@ footer {
                 <div class="col-lg-9 col-md-8 header-brand-row d-flex align-items-center text-center text-md-start flex-column flex-md-row">
                     <img src="{% static 'images/logo.png' %}" alt="Logo" class="header-logo rounded-circle shadow mb-3 mb-md-0 me-md-4">
                     <div class="brand-info">
-                        <div class="header-govt-caption">গণপ্রজাতন্ত্রী বাংলাদেশ সরকার</div>
+                        <div class="header-govt-caption">মাধ্যমিক ও উচ্চমাধ্যমিক শিক্ষা বোর্ড, যশোর কর্তৃক অনুমোদিত ও এম.পি.ও ভুক্ত</div>
                         <h1 class="school-name-bn fw-bold">খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়</h1>
                         <h2 class="school-name-en fw-semibold">Khondokar Naser Uddin High School</h2>
                         <p class="mb-0 text-primary fw-bold mt-1"><i class="fas fa-map-marker-alt"></i> বয়রা, খুলনা | স্থাপিত: ১৯৯৪ | EIIN: ১১৭৪০৭</p>
-                        <p class="mb-0 text-primary fw-bold mt-1"><i class="fas fa-location-dot"></i> হাজী ফয়েজ উদ্দিন ক্রস রোড, পোস্টঃ জিপিও-৯০০০, থানাঃ সোনাডাঙ্গা, জেলাঃ খুলনা।</p>
-                        <img src="{% static 'images/govt logo 2.png' %}" alt="Government of Bangladesh" class="header-govt-logo-mobile">
+                        <p class="mb-0 text-primary fw-bold mt-1"><i class="fas fa-location-dot"></i> হাজী ফয়েজ উদ্দিন ক্রস রোড, পোস্টঃ জিপিও-৯০০০, থানাঃ সোনাডাঙ্গা, জেলাঃ খুলনা, বিভাগঃ খুলনা</p>
                     </div>
                 </div>
                 <div class="col-lg-3 col-md-4 text-center text-md-end mt-3 mt-md-0">
                     <div class="d-inline-flex align-items-center justify-content-center justify-content-md-end gap-3 flex-wrap">
-                    <div class="header-brand-logos">
-                        <img src="{% static 'images/govt logo 2.png' %}" alt="Government of Bangladesh" class="header-govt-logo">
-                    </div>
                     <div class="header-clock" id="headerClock">
                         <span class="clock-icon"><i class="fas fa-clock"></i></span>
                         <span class="clock-time">Loading...</span>

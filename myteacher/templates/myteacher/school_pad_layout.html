@@ -9,7 +9,6 @@
         font-family: "Kalpurush", "Tinos", "Noto Serif Bengali", serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     .sp-layout p, .sp-layout h2, .sp-layout h3 { margin: 0; }
     .sp-frame { position: absolute; pointer-events: none; }
-    .sp-govt-logo { position: absolute; right: 10mm; top: 10mm; width: 18mm; height: 18mm; object-fit: contain; z-index: 2; }
     .sp-frame-outer { top: 6mm; right: 6mm; bottom: 6mm; left: 6mm; border: 2px solid #0b2a5b; }
     .sp-frame-inner { top: 8.5mm; right: 8.5mm; bottom: 8.5mm; left: 8.5mm; border: 1px solid #b8913a; }
     .sp-watermark { position: absolute; left: 47.5mm; top: 125mm; width: 115mm; height: auto; opacity: .055; z-index: -1; pointer-events: none; }
@@ -64,7 +63,6 @@
 <div class="sp-layout" id="pad" data-year="{% now 'Y' %}">
     <div class="sp-frame sp-frame-outer"></div>
     <div class="sp-frame sp-frame-inner"></div>
-    <img class="sp-govt-logo" src="{% static 'images/govt logo.png' %}" alt="Government of Bangladesh">
     <img class="sp-watermark" src="{% static 'images/pad logo.png' %}" alt="">
     <p class="sp-bismillah">বিসমিল্লাহির রহমানির রহিম</p>
     <div class="sp-motto"><span>শিক্ষা</span><span>শান্তি</span><span>প্রগতি</span></div>
@@ -117,13 +115,6 @@
         copy.style.margin = 0;
         copy.style.boxShadow = 'none';
         copy.querySelectorAll('.sp-frame').forEach(frame => frame.remove());
-        copy.querySelectorAll('.sp-govt-logo').forEach(logo => {
-            logo.style.width = '18mm';
-            logo.style.height = '18mm';
-            logo.style.right = '10mm';
-            logo.style.top = '10mm';
-            logo.style.objectFit = 'contain';
-        });
         holder.appendChild(copy);
         document.body.appendChild(holder);
         try {
