@@ -2827,6 +2827,115 @@ def _school_pad_context(pad=None):
     }
 
 
+def _render_school_pad_reportlab(pad, context=None):
+    try:
+        from reportlab.lib.colors import HexColor
+        from reportlab.lib.pagesizes import A4
+        from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+        from reportlab.lib.units import mm
+        from reportlab.pdfgen import canvas
+        from reportlab.platypus import Paragraph
+        from reportlab.pdfbase import pdfmetrics
+        from reportlab.pdfbase.ttfonts import TTFont
+        from reportlab.lib.utils import ImageReader
+    except Exception:
+        return None
+
+    font_path = finders.find('fonts/Kalpurush-v0.258.ttf')
+    font_name = 'Helvetica'
+    if font_path and os.path.isfile(font_path):
+        try:
+            pdfmetrics.registerFont(TTFont('Kalpurush', font_path))
+            font_name = 'Kalpurush'
+        except Exception:
+            pass
+
+    result = BytesIO()
+    pdf = canvas.Canvas(result, pagesize=A4)
+    width, height = A4
+    navy = HexColor('#0b2a5b')
+    gold = HexColor('#b8913a')
+    green = HexColor('#0f6b4f')
+
+    pdf.setFillColor(HexColor('#ffffff'))
+    pdf.setStrokeColor(navy)
+    pdf.rect(6 * mm, 6 * mm, width - 12 * mm, height - 12 * mm, fill=1, stroke=1)
+    pdf.setStrokeColor(gold)
+    pdf.rect(8.5 * mm, 8.5 * mm, width - 17 * mm, height - 17 * mm, fill=0, stroke=1)
+
+    logo_path = finders.find('images/pad logo.png')
+    if logo_path and os.path.isfile(logo_path):
+        try:
+            pdf.drawImage(ImageReader(logo_path), 18 * mm, height - 50 * mm, width=30 * mm, height=30 * mm, preserveAspectRatio=True, mask='auto')
+        except Exception:
+            pass
+
+    pdf.setFillColor(navy)
+    pdf.setFont(font_name, 19)
+    pdf.drawCentredString(width / 2, height - 30 * mm, 'খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়')
+    pdf.setFillColor(green)
+    pdf.setFont(font_name, 12)
+    pdf.drawCentredString(width / 2, height - 38 * mm, 'Khondoker Naser Uddin High School')
+    pdf.drawCentredString(width / 2, height - 45 * mm, 'হাজী ফয়েজ উদ্দীন ক্রস রোড')
+    pdf.drawCentredString(width / 2, height - 50 * mm, 'পোস্টঃ জিপিও-৯০০০, থানাঃ সোনাডাঙ্গা, জেলাঃ খুলনা')
+
+    pdf.setFillColor(navy)
+    pdf.setFont(font_name, 11)
+    memo = pad.memo_number or '………………'
+    date_text = pad.bangla_pad_date or '……/……/……'
+    pdf.drawString(18 * mm, height - 68 * mm, f'স্মারক নং- খঃনাঃউঃমাঃবিঃ/ {memo}')
+    pdf.drawRightString(width - 18 * mm, height - 68 * mm, f'তারিখঃ {date_text}')
+
+    pdf.setStrokeColor(gold)
+    pdf.line(18 * mm, height - 72 * mm, width - 18 * mm, height - 72 * mm)
+    pdf.setFillColor(navy)
+    pdf.setFont(font_name, 15)
+    pdf.drawCentredString(width / 2, height - 86 * mm, pad.title or '')
+
+    body_style = ParagraphStyle(
+        name='SchoolPadBody',
+        fontName=font_name,
+        fontSize=11.5,
+        leading=18,
+        alignment=4,
+        textColor=HexColor('#111111'),
+    )
+    body_text = (pad.body or '').replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;').replace('\n', '<br/>')
+    body = Paragraph(body_text, body_style)
+    body.wrapOn(pdf, width - 36 * mm, 120 * mm)
+    body.drawOn(pdf, 18 * mm, height - 205 * mm)
+
+    show_signature = not context or context.get('show_signature', True)
+    if show_signature:
+        sign_y = 48 * mm
+        if pad.headmaster_signature:
+            signature_path = safe_join(settings.MEDIA_ROOT, pad.headmaster_signature.name)
+            if os.path.isfile(signature_path):
+                try:
+                    pdf.drawImage(ImageReader(signature_path), width - 70 * mm, sign_y + 15 * mm, width=45 * mm, height=18 * mm, preserveAspectRatio=True, mask='auto')
+                except Exception:
+                    pass
+        elif os.path.isfile(finders.find('images/sign-cropped.png') or ''):
+            try:
+                pdf.drawImage(ImageReader(finders.find('images/sign-cropped.png')), width - 70 * mm, sign_y + 15 * mm, width=45 * mm, height=18 * mm, preserveAspectRatio=True, mask='auto')
+            except Exception:
+                pass
+        pdf.setStrokeColor(navy)
+        pdf.line(width - 78 * mm, sign_y + 12 * mm, width - 18 * mm, sign_y + 12 * mm)
+        pdf.setFillColor(navy)
+        pdf.setFont(font_name, 10)
+        pdf.drawCentredString(width - 48 * mm, sign_y + 6 * mm, pad.headmaster_name or 'মোঃ সেলিম সরদার')
+        pdf.drawCentredString(width - 48 * mm, sign_y, 'প্রধান শিক্ষক')
+        pdf.drawCentredString(width - 48 * mm, sign_y - 6 * mm, 'খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়')
+
+    pdf.showPage()
+    pdf.save()
+    pdf_bytes = result.getvalue()
+    if pdf_bytes.startswith(b'%PDF'):
+        return pdf_bytes
+    return None
+
+
 def _generate_school_pad_pdf(pad, context=None):
     template = get_template('myteacher/school_pad_pdf.html')
     html = template.render(context or _school_pad_context(pad))
@@ -2880,6 +2989,10 @@ def _generate_school_pad_pdf(pad, context=None):
                 return pdf_bytes
     except Exception:
         pass
+
+    reportlab_bytes = _render_school_pad_reportlab(pad, context)
+    if reportlab_bytes:
+        return reportlab_bytes
 
     if pisa is None:
         return None

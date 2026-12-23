@@ -3705,7 +3705,8 @@ class ManualASRTests(TestCase):
         self.assertNotContains(result_cards, 'Highest Total in Class')
 
     @override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
-    def test_school_pad_save_preview_pdf_download_and_publish(self):
+    @patch('playwright.sync_api.sync_playwright', side_effect=RuntimeError('Browser unavailable'))
+    def test_school_pad_save_preview_pdf_download_and_publish(self, mock_sync_playwright):
         SchoolStaffRecord.objects.create(
             name='Notice Email Teacher',
             teacher_type='TEACHER',

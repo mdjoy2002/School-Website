@@ -167,11 +167,13 @@ def notice_preview_view(request, notice_id):
         notice.refresh_from_db()
     if not notice.file or not notice.file.storage.exists(notice.file.name):
         raise Http404
-    return FileResponse(
+    response = FileResponse(
         notice.file.open('rb'),
         as_attachment=False,
         content_type='application/pdf',
     )
+    response['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
+    return response
 
 
 def _pdf_download_response(file_field):
@@ -185,7 +187,7 @@ def _pdf_download_response(file_field):
     )
     response.block_size = 64 * 1024
     response['Content-Length'] = str(file_field.size)
-    response['Cache-Control'] = 'public, max-age=86400'
+    response['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
     response['Accept-Ranges'] = 'bytes'
     return response
 
