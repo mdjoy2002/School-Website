@@ -2872,40 +2872,40 @@ def _render_school_pad_reportlab(pad, context=None):
 
     pdf.setFillColor(navy)
     pdf.setFont(font_name, 19)
-    pdf.drawCentredString(width / 2, height - 30 * mm, 'খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়', direction='LTR', shaping=True)
+    pdf.drawCentredString(width / 2, height - 30 * mm, 'খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়')
     pdf.setFillColor(green)
     pdf.setFont(font_name, 12)
-    pdf.drawCentredString(width / 2, height - 38 * mm, 'Khondoker Naser Uddin High School', shaping=True)
+    pdf.drawCentredString(width / 2, height - 38 * mm, 'Khondoker Naser Uddin High School')
     pdf.setFont(font_name, 10)
-    pdf.drawCentredString(width / 2, height - 43 * mm, 'বিসমিল্লাহির রহমানির রহিম', direction='LTR', shaping=True)
-    pdf.drawCentredString(width / 2, height - 47 * mm, 'শিক্ষা   •   শান্তি   •   প্রগতি', direction='LTR', shaping=True)
-    pdf.drawCentredString(width / 2, height - 51 * mm, 'হাজী ফয়েজ উদ্দীন ক্রস রোড', direction='LTR', shaping=True)
-    pdf.drawCentredString(width / 2, height - 56 * mm, 'পোস্টঃ জিপিও-৯০০০, থানাঃ সোনাডাঙ্গা, জেলাঃ খুলনা', direction='LTR', shaping=True)
+    pdf.drawCentredString(width / 2, height - 43 * mm, 'বিসমিল্লাহির রহমানির রহিম')
+    pdf.drawCentredString(width / 2, height - 47 * mm, 'শিক্ষা   •   শান্তি   •   প্রগতি')
+    pdf.drawCentredString(width / 2, height - 51 * mm, 'হাজী ফয়েজ উদ্দীন ক্রস রোড')
+    pdf.drawCentredString(width / 2, height - 56 * mm, 'পোস্টঃ জিপিও-৯০০০, থানাঃ সোনাডাঙ্গা, জেলাঃ খুলনা')
     pdf.setFillColor(navy)
     pdf.rect(18 * mm, height - 64 * mm, width - 36 * mm, 6 * mm, fill=1, stroke=0)
     pdf.setFillColor(HexColor('#ffffff'))
     pdf.setFont(font_name, 9.5)
-    pdf.drawString(20 * mm, height - 62 * mm, 'বিদ্যালয় কোডঃ ৩৫৭৪', direction='LTR', shaping=True)
-    pdf.drawRightString(width - 20 * mm, height - 62 * mm, 'EIIN: ১১৭৪০৭', shaping=True)
+    pdf.drawString(20 * mm, height - 62 * mm, 'বিদ্যালয় কোডঃ ৩৫৭৪')
+    pdf.drawRightString(width - 20 * mm, height - 62 * mm, 'EIIN: ১১৭৪০৭')
 
     pdf.setFillColor(navy)
     pdf.setFont(font_name, 11)
     memo = pad.memo_number or '………………'
     date_text = pad.bangla_pad_date or '……/……/……'
-    pdf.drawString(18 * mm, height - 68 * mm, f'স্মারক নং- খঃনাঃউঃমাঃবিঃ/ {memo}', direction='LTR', shaping=True)
-    pdf.drawRightString(width - 18 * mm, height - 68 * mm, f'তারিখঃ {date_text}', direction='LTR', shaping=True)
+    pdf.drawString(18 * mm, height - 68 * mm, f'স্মারক নং- খঃনাঃউঃমাঃবিঃ/ {memo}')
+    pdf.drawRightString(width - 18 * mm, height - 68 * mm, f'তারিখঃ {date_text}')
 
     pdf.setStrokeColor(gold)
     pdf.line(18 * mm, height - 72 * mm, width - 18 * mm, height - 72 * mm)
     pdf.setFillColor(navy)
     if pad.recipient:
         pdf.setFont(font_name, 10)
-        pdf.drawString(18 * mm, height - 78 * mm, f'প্রতি: {pad.recipient}', direction='LTR', shaping=True)
+        pdf.drawString(18 * mm, height - 78 * mm, f'প্রতি: {pad.recipient}')
     if pad.subject:
         pdf.setFont(font_name, 10)
-        pdf.drawRightString(width - 18 * mm, height - 78 * mm, f'বিষয়: {pad.subject}', direction='LTR', shaping=True)
+        pdf.drawRightString(width - 18 * mm, height - 78 * mm, f'বিষয়: {pad.subject}')
     pdf.setFont(font_name, 15)
-    pdf.drawCentredString(width / 2, height - 86 * mm, pad.title or '', direction='LTR', shaping=True)
+    pdf.drawCentredString(width / 2, height - 86 * mm, pad.title or '')
 
     body_style = ParagraphStyle(
         name='SchoolPadBody',
@@ -2941,9 +2941,9 @@ def _render_school_pad_reportlab(pad, context=None):
         pdf.line(width - 78 * mm, sign_y + 12 * mm, width - 18 * mm, sign_y + 12 * mm)
         pdf.setFillColor(navy)
         pdf.setFont(font_name, 10)
-        pdf.drawCentredString(width - 48 * mm, sign_y + 6 * mm, pad.headmaster_name or 'মোঃ সেলিম সরদার', direction='LTR', shaping=True)
-        pdf.drawCentredString(width - 48 * mm, sign_y, 'প্রধান শিক্ষক', direction='LTR', shaping=True)
-        pdf.drawCentredString(width - 48 * mm, sign_y - 6 * mm, 'খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়', direction='LTR', shaping=True)
+        pdf.drawCentredString(width - 48 * mm, sign_y + 6 * mm, pad.headmaster_name or 'মোঃ সেলিম সরদার')
+        pdf.drawCentredString(width - 48 * mm, sign_y, 'প্রধান শিক্ষক')
+        pdf.drawCentredString(width - 48 * mm, sign_y - 6 * mm, 'খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়')
 
     pdf.showPage()
     pdf.save()
