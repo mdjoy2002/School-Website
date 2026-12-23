@@ -10,6 +10,7 @@ from unittest.mock import patch
 from django.contrib.messages.storage.fallback import FallbackStorage
 from django.contrib.auth.models import AnonymousUser
 from django.contrib.staticfiles import finders
+from django.core import mail
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.signing import TimestampSigner
@@ -3703,7 +3704,15 @@ class ManualASRTests(TestCase):
         self.assertNotContains(result_cards, 'Position:')
         self.assertNotContains(result_cards, 'Highest Total in Class')
 
+    @override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
     def test_school_pad_save_preview_pdf_download_and_publish(self):
+        SchoolStaffRecord.objects.create(
+            name='Notice Email Teacher',
+            teacher_type='TEACHER',
+            designation='Assistant Teacher',
+            email='notice-teacher@example.com',
+            image='',
+        )
         editor_page = self.client.get(reverse('myteacher:school_pad'))
         self.assertEqual(editor_page.status_code, 200)
         self.assertContains(editor_page, 'school-pad-shell')
@@ -3734,6 +3743,14 @@ class ManualASRTests(TestCase):
         self.assertTrue(pad.published_notice.show_on_dashboard)
         self.assertTrue(pad.published_notice.show_on_ticker)
         self.assertTrue(pad.published_notice.is_new)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn('notice-teacher@example.com', mail.outbox[0].to)
+        self.assertIn('অভিভাবক সমাবেশ', mail.outbox[0].subject)
+        self.assertIn(reverse('notice_detail', args=[pad.published_notice.pk]), mail.outbox[0].body)
+        self.assertTrue(any(
+            content_type == 'text/html'
+            for content, content_type in mail.outbox[0].alternatives
+        ))
         self.assertEqual(Notice.objects.filter(pk=pad.published_notice.pk).count(), 1)
         self.assertTrue(pad.published_notice.file.storage.exists(pad.published_notice.file.name))
         with pad.published_notice.file.open('rb') as notice_pdf:

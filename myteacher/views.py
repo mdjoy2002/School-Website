@@ -6,6 +6,8 @@ from django.views.decorators.http import require_POST
 
 from django.core.signing import BadSignature, SignatureExpired, TimestampSigner
 from django.contrib import messages
+from django.core.mail import EmailMultiAlternatives
+from email.mime.image import MIMEImage
 from django.shortcuts import render, redirect, get_object_or_404
 from .models import (
     Student, TeacherSubjectAssignment, Mark, Subject, ExamRoutine,
@@ -22,8 +24,9 @@ from django.db import transaction
 from django.conf import settings
 from django.contrib.staticfiles import finders
 from django.utils import timezone
+from django.utils.html import escape
 from django.utils._os import safe_join
-from main_app.models import Notice, SchoolInfo, SchoolPad, Staff as SchoolStaff
+from main_app.models import Notice, SchoolInfo, SchoolPad, Staff as SchoolStaff, Teacher as SchoolStaffRecord
 from decimal import Decimal, InvalidOperation
 from io import BytesIO
 from types import SimpleNamespace
@@ -2888,6 +2891,114 @@ def _sync_school_pad_notice_pdf(pad):
     )
 
 
+def _send_school_pad_notice_email(request, notice):
+    recipients = set()
+    for email in SchoolStaffRecord.objects.exclude(email__isnull=True).exclude(email='').values_list('email', flat=True):
+        recipients.add(email.strip().lower())
+    for email in Teacher.objects.exclude(email__isnull=True).exclude(email='').values_list('email', flat=True):
+        recipients.add(email.strip().lower())
+
+    if not recipients:
+        return 0
+
+    notice_url = request.build_absolute_uri(reverse('notice_detail', args=[notice.pk]))
+    headline = escape(notice.title)
+    description = escape(notice.description or 'নতুন নোটিশ প্রকাশ করা হয়েছে।')
+    plain_description = notice.description or 'নতুন নোটিশ প্রকাশ করা হয়েছে।'
+    html_body = f"""
+  <!doctype html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+</head>
+<body style="margin:0;padding:0;background:#eaf0f4;font-family:'Kalpurush','Noto Serif Bengali','Noto Sans Bengali','Hind Siliguri',Arial,sans-serif;">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;">নতুন নোটিশ: {headline}</div>
+
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" bgcolor="#eaf0f4">
+    <tr>
+      <td align="center" style="padding:32px 12px;">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;background:#ffffff;border-radius:18px;overflow:hidden;border:1px solid #d5e0e8;">
+
+          <!-- Header -->
+          <tr>
+            <td align="center" bgcolor="#0f3550" style="padding:32px 24px 28px;background:#0f3550;background:linear-gradient(160deg,#0b2a41,#1a5872);">
+              <table role="presentation" cellspacing="0" cellpadding="0">
+                <tr>
+                  <td align="center" valign="middle" width="58" height="58" style="width:58px;height:58px;border:2px solid #e3b84e;border-radius:50%;background:#ffffff;">
+                    <img src="cid:school-logo" alt="বিদ্যালয়ের লোগো" width="54" height="54" style="display:block;width:54px;height:54px;object-fit:contain;border-radius:50%;">
+                  </td>
+                </tr>
+              </table>
+              <div style="margin-top:14px;font-size:23px;line-height:1.5;font-weight:700;color:#ffffff;">খন্দকার নাসের উদ্দীন<br>মাধ্যমিক বিদ্যালয়</div>
+            </td>
+          </tr>
+          <tr>
+            <td height="5" bgcolor="#e3b84e" style="height:5px;line-height:5px;font-size:0;">&nbsp;</td>
+          </tr>
+
+          <!-- Notice -->
+          <tr>
+            <td style="padding:32px 28px 12px;">
+              <span style="display:inline-block;padding:5px 14px;border-radius:30px;background:#fdf3da;color:#805b08;font-size:13px;font-weight:700;">নতুন নোটিশ</span>
+              <h1 style="margin:16px 0 20px;font-size:25px;line-height:1.5;color:#0f3550;">{headline}</h1>
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+                <tr>
+                  <td bgcolor="#f5f8fa" style="padding:18px 20px;background:#f5f8fa;border-left:4px solid #1a5872;border-radius:6px;font-size:16px;line-height:1.85;color:#3f4f61;white-space:pre-line;">{description}</td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Button -->
+          <tr>
+            <td align="center" style="padding:20px 28px 34px;">
+              <table role="presentation" cellspacing="0" cellpadding="0">
+                <tr>
+                  <td align="center" bgcolor="#e3b84e" style="border-radius:40px;background:#e3b84e;">
+                    <a href="{escape(notice_url)}" style="display:inline-block;padding:14px 36px;color:#0b2a41;text-decoration:none;font-size:16px;font-weight:700;">সম্পূর্ণ নোটিশ দেখুন</a>
+                  </td>
+                </tr>
+              </table>
+              <p style="margin:18px 0 0;font-size:12px;line-height:1.7;color:#718096;">বাটন কাজ না করলে এই লিংকটি ব্রাউজারে খুলুন:<br>
+                <a href="{escape(notice_url)}" style="color:#1a5872;word-break:break-all;">{escape(notice_url)}</a>
+              </p>
+            </td>
+          </tr>
+
+          <!-- Footer -->
+          <tr>
+            <td align="center" bgcolor="#0f3550" style="padding:20px 28px;background:#0f3550;color:#c5d6e2;font-size:12px;line-height:1.8;">
+              <strong style="color:#f4d98c;">খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়</strong><br>
+              এই ইমেইলটি বিদ্যালয় পোর্টাল থেকে স্বয়ংক্রিয়ভাবে পাঠানো হয়েছে।
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
+    """
+    text_body = f"নোটিশ প্রকাশিত হয়েছে\n\n{notice.title}\n\n{plain_description}\n\nনোটিশ দেখুন: {notice_url}"
+    email = EmailMultiAlternatives(
+        subject=f"[নোটিশ] {notice.title}",
+        body=text_body,
+        from_email=settings.DEFAULT_FROM_EMAIL,
+        to=sorted(recipients),
+    )
+    email.attach_alternative(html_body, 'text/html')
+    logo_path = finders.find('images/logo.png')
+    if logo_path:
+        with open(logo_path, 'rb') as logo_file:
+            inline_logo = MIMEImage(logo_file.read())
+        inline_logo.add_header('Content-ID', '<school-logo>')
+        inline_logo.add_header('Content-Disposition', 'inline', filename='school-logo.png')
+        email.attach(inline_logo)
+    email.send(fail_silently=False)
+    return len(recipients)
+
+
 @login_required
 def school_pad_view(request, pad_id=None):
     if not _school_pad_allowed(request):
@@ -2962,6 +3073,7 @@ def school_pad_view(request, pad_id=None):
             pad.pdf_file.open('rb')
             pad.pdf_file.seek(0)
             published_pdf = pad.pdf_file.read()
+            notice_was_created = pad.published_notice_id is None
             if pad.published_notice:
                 notice = pad.published_notice
                 for field, value in notice_values.items():
@@ -2982,7 +3094,18 @@ def school_pad_view(request, pad_id=None):
                 pad.published_notice = notice
                 pad.save(update_fields=['published_notice'])
             _sync_school_pad_notice_pdf(pad)
-            messages.success(request, 'School Pad PDF তৈরি এবং নোটিশ বোর্ডে publish করা হয়েছে।')
+            try:
+                emailed_count = _send_school_pad_notice_email(request, notice) if notice_was_created else 0
+            except Exception as exc:
+                emailed_count = 0
+                messages.warning(request, f'নোটিশ publish হয়েছে, তবে ইমেইল পাঠানো যায়নি: {exc}')
+            success_message = 'School Pad PDF তৈরি এবং নোটিশ বোর্ডে publish করা হয়েছে।'
+            if notice_was_created:
+                if emailed_count:
+                    success_message += f' মোট {emailed_count} জন teacher/staff-কে ইমেইল পাঠানো হয়েছে।'
+                else:
+                    success_message += ' কোনো teacher/staff ইমেইল পাওয়া যায়নি।'
+            messages.success(request, success_message)
         else:
             messages.success(request, 'School Pad save এবং PDF তৈরি করা হয়েছে।')
 
