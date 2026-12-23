@@ -2863,6 +2863,22 @@ def _render_school_pad_reportlab(pad, context=None):
     pdf.setStrokeColor(gold)
     pdf.rect(8.5 * mm, 8.5 * mm, width - 17 * mm, height - 17 * mm, fill=0, stroke=1)
 
+    def draw_centered(text, y, font_size, color, max_width=None, center_x=None):
+        style = ParagraphStyle(
+            name='SchoolPadCentered',
+            fontName=font_name,
+            fontSize=font_size,
+            leading=font_size * 1.25,
+            alignment=1,
+            textColor=color,
+            shaping=1,
+            wordWrap='RTL',
+        )
+        paragraph = Paragraph(str(text).replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;'), style)
+        available_width = max_width or (width - 36 * mm)
+        paragraph.wrapOn(pdf, available_width, 30 * mm)
+        paragraph.drawOn(pdf, (center_x or (width / 2)) - (paragraph.width / 2), y - (paragraph.height / 2))
+
     logo_path = finders.find('images/pad logo.png')
     if logo_path and os.path.isfile(logo_path):
         try:
@@ -2870,17 +2886,12 @@ def _render_school_pad_reportlab(pad, context=None):
         except Exception:
             pass
 
-    pdf.setFillColor(navy)
-    pdf.setFont(font_name, 19)
-    pdf.drawCentredString(width / 2, height - 30 * mm, 'খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়')
-    pdf.setFillColor(green)
-    pdf.setFont(font_name, 12)
-    pdf.drawCentredString(width / 2, height - 38 * mm, 'Khondoker Naser Uddin High School')
-    pdf.setFont(font_name, 10)
-    pdf.drawCentredString(width / 2, height - 43 * mm, 'বিসমিল্লাহির রহমানির রহিম')
-    pdf.drawCentredString(width / 2, height - 47 * mm, 'শিক্ষা   •   শান্তি   •   প্রগতি')
-    pdf.drawCentredString(width / 2, height - 51 * mm, 'হাজী ফয়েজ উদ্দীন ক্রস রোড')
-    pdf.drawCentredString(width / 2, height - 56 * mm, 'পোস্টঃ জিপিও-৯০০০, থানাঃ সোনাডাঙ্গা, জেলাঃ খুলনা')
+    draw_centered('খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়', height - 30 * mm, 19, navy)
+    draw_centered('Khondoker Naser Uddin High School', height - 38 * mm, 12, green)
+    draw_centered('বিসমিল্লাহির রহমানির রহিম', height - 43 * mm, 10, green)
+    draw_centered('শিক্ষা   •   শান্তি   •   প্রগতি', height - 47 * mm, 10, green)
+    draw_centered('হাজী ফয়েজ উদ্দীন ক্রস রোড', height - 51 * mm, 10, navy)
+    draw_centered('পোস্টঃ জিপিও-৯০০০, থানাঃ সোনাডাঙ্গা, জেলাঃ খুলনা', height - 56 * mm, 10, navy)
     pdf.setFillColor(navy)
     pdf.rect(18 * mm, height - 64 * mm, width - 36 * mm, 6 * mm, fill=1, stroke=0)
     pdf.setFillColor(HexColor('#ffffff'))
@@ -2904,8 +2915,7 @@ def _render_school_pad_reportlab(pad, context=None):
     if pad.subject:
         pdf.setFont(font_name, 10)
         pdf.drawRightString(width - 18 * mm, height - 78 * mm, f'বিষয়: {pad.subject}')
-    pdf.setFont(font_name, 15)
-    pdf.drawCentredString(width / 2, height - 86 * mm, pad.title or '')
+    draw_centered(pad.title or '', height - 86 * mm, 15, navy)
 
     body_style = ParagraphStyle(
         name='SchoolPadBody',
@@ -2941,9 +2951,10 @@ def _render_school_pad_reportlab(pad, context=None):
         pdf.line(width - 78 * mm, sign_y + 12 * mm, width - 18 * mm, sign_y + 12 * mm)
         pdf.setFillColor(navy)
         pdf.setFont(font_name, 10)
-        pdf.drawCentredString(width - 48 * mm, sign_y + 6 * mm, pad.headmaster_name or 'মোঃ সেলিম সরদার')
-        pdf.drawCentredString(width - 48 * mm, sign_y, 'প্রধান শিক্ষক')
-        pdf.drawCentredString(width - 48 * mm, sign_y - 6 * mm, 'খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়')
+        signature_center_x = width - 48 * mm
+        draw_centered(pad.headmaster_name or 'মোঃ সেলিম সরদার', sign_y + 6 * mm, 10, navy, 70 * mm, signature_center_x)
+        draw_centered('প্রধান শিক্ষক', sign_y, 10, navy, 70 * mm, signature_center_x)
+        draw_centered('খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়', sign_y - 6 * mm, 9, navy, 70 * mm, signature_center_x)
 
     pdf.showPage()
     pdf.save()
@@ -3004,6 +3015,14 @@ def _generate_school_pad_pdf(pad, context=None):
             browser.close()
             if pdf_bytes:
                 return pdf_bytes
+    except Exception:
+        pass
+
+    try:
+        from weasyprint import HTML
+        pdf_bytes = HTML(string=html, base_url=settings.BASE_DIR).write_pdf()
+        if pdf_bytes and pdf_bytes.startswith(b'%PDF'):
+            return pdf_bytes
     except Exception:
         pass
 
