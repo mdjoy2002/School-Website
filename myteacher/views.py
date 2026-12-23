@@ -2831,7 +2831,17 @@ def _generate_school_pad_pdf(pad, context=None):
     template = get_template('myteacher/school_pad_pdf.html')
     html = template.render(context or _school_pad_context(pad))
 
-    for static_url in re.findall(r'(?:src|href)="(/static/[^"]+)"', html):
+    font_path = finders.find('fonts/Kalpurush-v0.258.ttf')
+    if font_path and os.path.isfile(font_path):
+        with open(font_path, 'rb') as font_file:
+            font_data = base64.b64encode(font_file.read()).decode('ascii')
+        html = html.replace(
+            '<head>',
+            '<head><style>@font-face { font-family: Kalpurush; src: url(data:font/truetype;base64,' + font_data + ') format("truetype"); }</style>',
+            1,
+        )
+
+    for static_url in set(re.findall(r'/static/[^\s"\'<>]+', html)):
         relative_path = unquote(urlparse(static_url).path).lstrip('/').removeprefix('static/')
         resolved = finders.find(relative_path)
         if isinstance(resolved, (list, tuple)):
@@ -2842,6 +2852,15 @@ def _generate_school_pad_pdf(pad, context=None):
             content_type = mimetypes.guess_type(resolved)[0] or 'application/octet-stream'
             data_uri = f"data:{content_type};base64,{base64.b64encode(asset_bytes).decode('ascii')}"
             html = html.replace(static_url, data_uri)
+
+    if pad.headmaster_signature:
+        signature_path = safe_join(settings.MEDIA_ROOT, pad.headmaster_signature.name)
+        if os.path.isfile(signature_path):
+            with open(signature_path, 'rb') as signature_file:
+                signature_bytes = signature_file.read()
+            content_type = mimetypes.guess_type(signature_path)[0] or 'image/png'
+            signature_uri = f"data:{content_type};base64,{base64.b64encode(signature_bytes).decode('ascii')}"
+            html = html.replace(pad.headmaster_signature.url, signature_uri)
 
     try:
         from playwright.sync_api import sync_playwright
@@ -2862,10 +2881,16 @@ def _generate_school_pad_pdf(pad, context=None):
     except Exception:
         pass
 
-    return render_to_pdf(
-        'myteacher/school_pad_pdf.html',
-        context or _school_pad_context(pad),
-    )
+    if pisa is None:
+        return None
+    result = BytesIO()
+    pdf_status = pisa.CreatePDF(html, dest=result, link_callback=_pdf_link_callback)
+    if pdf_status.err:
+        return None
+    pdf_bytes = result.getvalue()
+    if not pdf_bytes or not pdf_bytes.startswith(b'%PDF'):
+        return None
+    return pdf_bytes
 
 
 def _save_school_pad_pdf(pad):
@@ -2881,7 +2906,11 @@ def _sync_school_pad_notice_pdf(pad):
     if not pad or not pad.published_notice:
         return
     pdf_bytes = _generate_school_pad_pdf(pad)
-    if pdf_bytes is None:
+    if not pdf_bytes and pad.pdf_file and pad.pdf_file.storage.exists(pad.pdf_file.name):
+        pad.pdf_file.open('rb')
+        pad.pdf_file.seek(0)
+        pdf_bytes = pad.pdf_file.read()
+    if not pdf_bytes:
         return
     notice = pad.published_notice
     notice.file.save(
