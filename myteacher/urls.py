@@ -37,6 +37,7 @@ urlpatterns = [
     path('student-results/summary-pdf/', views.student_results_summary_pdf_view, name='student_results_summary_pdf'),
     path('student-results/pdf/<int:student_id>/', views.student_results_pdf_view, name='student_result_pdf'),
     path('jsc-certificates/', views.jsc_certificate_view, name='jsc_certificate'),
+    path('jsc-certificates/bulk-print/', views.jsc_certificate_bulk_print_view, name='jsc_certificate_bulk_print'),
     path('jsc-certificates/<int:student_id>/', views.jsc_certificate_print_view, name='jsc_certificate_print'),
     path('published/student-result-online/<str:token>/', views.student_result_verification_legacy_redirect, name='result_card_verify_prefixed_legacy'),
     path('student-results/verify/<str:token>/', views.student_result_verification_legacy_redirect, name='result_card_verify_legacy'),

@@ -2904,6 +2904,55 @@ def jsc_certificate_print_view(request, student_id):
     })
 
 
+@login_required
+def jsc_certificate_bulk_print_view(request):
+    teacher = getattr(request.user, 'teacher', None)
+    if not is_head_or_admin(teacher, request.user):
+        return HttpResponseForbidden("Only headmaster or assistant headmaster can generate JSC certificates.")
+
+    try:
+        exam_year = int(request.GET.get('exam_year', ''))
+    except (TypeError, ValueError) as exc:
+        raise Http404 from exc
+
+    student_ids = request.GET.getlist('student_ids')
+    if not student_ids:
+        raise Http404
+
+    certificates = []
+    students = Student.objects.filter(
+        pk__in=student_ids,
+        current_class='8',
+        old_student_year__isnull=True,
+    ).order_by('class_roll', 'full_name')
+
+    for student in students:
+        has_annual_marks = Mark.objects.filter(
+            student=student,
+            exam_type='Annual',
+            exam_year=exam_year,
+            is_final=True,
+        ).exists()
+        if not has_annual_marks:
+            continue
+        result_data = get_student_result_summary(student, 'Annual', exam_year)
+        if result_data['has_marks']:
+            certificates.append({
+                'student': student,
+                'result_data': result_data,
+                'certificate_number': f"JSC-{exam_year}-{student.student_id or student.pk}",
+            })
+
+    if not certificates:
+        raise Http404
+
+    return render(request, 'myteacher/jsc_certificate.html', {
+        'bulk_certificates': certificates,
+        'exam_year': exam_year,
+        'generated_on': timezone.localdate(),
+    })
+
+
 def _generate_browser_pdf(template_src, context_dict, print_background=True):
     try:
         template = get_template(template_src)

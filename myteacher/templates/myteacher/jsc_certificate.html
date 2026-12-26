@@ -4,7 +4,7 @@
 {% block title %}{% if result_data %}JSC Certificate · {{ student.full_name }}{% else %}JSC Certificate Generator{% endif %}{% endblock %}
 
 {% block extra_head %}
-{% if result_data %}
+{% if result_data or bulk_certificates %}
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=EB+Garamond:ital,wght@0,500;0,600;0,700;1,400;1,500;1,600&family=Allura&family=Arimo:wght@400;700&display=swap" rel="stylesheet">
@@ -134,6 +134,8 @@
         .jsc-print-actions, .jsc-result-editor { display: none !important; }
         .jsc-fit { height: 210mm !important; }
         .jsc-sheet { transform: none !important; margin: 0 !important; box-shadow: none; page-break-after: avoid; break-after: avoid; }
+        .jsc-bulk-sheet { width: 297mm !important; height: 210mm !important; page-break-after: always; break-after: page; }
+        .jsc-bulk-sheet:last-child { page-break-after: avoid; break-after: avoid; }
     }
 </style>
 {% else %}
@@ -154,12 +156,79 @@
     .jsc-table th { background: var(--pt-tint); }
     .jsc-button { display: inline-flex; align-items: center; gap: 8px; padding: 9px 13px; border-radius: 10px; background: #176b4a; color: #fff; text-decoration: none; }
     .jsc-empty { padding: 34px 16px; color: var(--pt-muted); text-align: center; }
+    .jsc-select-all, .jsc-bulk-actions { display: flex; align-items: center; gap: 10px; }
+    .jsc-bulk-actions { justify-content: flex-end; margin-bottom: 14px; }
+    .jsc-table input[type="checkbox"] { width: 18px; height: 18px; accent-color: #176b4a; }
+    .jsc-bulk-sheet { page-break-after: always; break-after: page; }
+    .jsc-bulk-sheet:last-child { page-break-after: avoid; break-after: avoid; }
 </style>
 {% endif %}
 {% endblock %}
 
 {% block content %}
-{% if result_data %}
+{% if bulk_certificates %}
+<div class="jsc-print-page">
+    <div class="jsc-print-actions no-print">
+        <a class="jsc-back" href="{% url 'myteacher:jsc_certificate' %}?exam_year={{ exam_year }}">← Back to students</a>
+        <button type="button" onclick="window.print()">Print / Save All as PDF</button>
+    </div>
+    <div class="jsc-fit" id="jscBulkFit">
+        {% for certificate in bulk_certificates %}
+        <article class="jsc-sheet jsc-bulk-sheet" aria-label="Junior School Certificate · {{ certificate.student.full_name }}">
+            <div class="jsc-tint"></div>
+            <div class="jsc-content">
+                <header class="jsc-head">
+                    <div class="en">Khondokar Naser Uddin High School</div>
+                    <div class="addr">Hazi Foyez Uddin Cross Road, Boyra, GPO-9000, Khulna</div>
+                </header>
+                <div class="jsc-meta">
+                    <div class="l">
+                        <div>Serial No. <b>{{ certificate.certificate_number }}</b></div>
+                        <div>Student ID <b>{{ certificate.student.student_id|default:"—" }}</b></div>
+                    </div>
+                    <div class="logo"></div>
+                    <div class="r">Registration No. {{ certificate.student.registration_number|default:"—" }}</div>
+                </div>
+                <h1 class="jsc-title">Junior School Certificate Examination, {{ exam_year }}</h1>
+                <div class="jsc-rule"><i></i><b></b><i></i></div>
+                <div class="jsc-class">Class <span class="jsc-script-name">Eight</span></div>
+                <div class="jsc-line"><span class="lb type">This is to certify that</span><span class="fl jsc-script-name">{{ certificate.student.full_name }}</span></div>
+                <div class="jsc-line"><span class="lb">{% if certificate.student.gender == 'Female' %}daughter{% elif certificate.student.gender == 'Male' %}son{% else %}child{% endif %} of</span><span class="fl jsc-script-name">{{ certificate.student.father_name|default:"" }}</span></div>
+                <div class="jsc-line"><span class="lb">and</span><span class="fl jsc-script-name">{{ certificate.student.mother_name|default:"" }}</span></div>
+                <div class="jsc-line">
+                    <span class="lb">bearing Roll</span><span class="fl sm jsc-script-name">{{ certificate.student.class_roll|default:"—" }}</span>
+                    <span class="lb">No.</span><span class="fl jsc-script-name">{{ certificate.student.student_id|default:"—" }}</span>
+                </div>
+                <p class="jsc-para">
+                    Junior School Certificate (JSC) Annual Examination of Class Eight held in the year
+                    <span class="hv">{{ exam_year }}</span> and secured
+                    G. P. A. <span class="hn">{{ certificate.result_data.overall_gpa|floatformat:2 }}</span>
+                    (Grade <span class="hn">{{ certificate.result_data.overall_grade }}</span>) in the scale of 5.00.
+                </p>
+                <p class="jsc-para" style="margin-top:0">
+                    {% if certificate.student.gender == 'Female' %}Her{% elif certificate.student.gender == 'Male' %}His{% else %}Their{% endif %} date of birth is
+                    {% if certificate.student.date_of_birth %}<span class="hn">{{ certificate.student.date_of_birth|date:"d/m/Y" }}</span>{% else %}<span class="hn">—</span>{% endif %}.
+                </p>
+                <footer class="jsc-foot">
+                    <div class="jsc-foot-l">
+                        {% if generated_on %}<div>Date of Issue : <b>{{ generated_on|date:"F j, Y" }}</b></div>{% endif %}
+                        <div>Result : <b>{{ certificate.result_data.result_status }}</b>
+                            {% if certificate.result_data.position_display %}&nbsp;·&nbsp; Position : <b>{{ certificate.result_data.position_display }}</b>{% endif %}
+                        </div>
+                    </div>
+                    <div class="jsc-sign">
+                        <div class="jsc-sign-space"></div>
+                        <div class="jsc-sign-line"></div>
+                        <div class="jsc-sign-name">HEADMASTER</div>
+                        <div class="jsc-sign-role">Headmaster</div>
+                    </div>
+                </footer>
+            </div>
+        </article>
+        {% endfor %}
+    </div>
+</div>
+{% elif result_data %}
 <div class="jsc-print-page">
     <div class="jsc-print-actions no-print">
         <a class="jsc-back" href="{% url 'myteacher:jsc_certificate' %}?exam_year={{ exam_year }}">← Back to students</a>
@@ -194,7 +263,7 @@
             <svg class="jsc-art back" viewBox="0 0 297 210" preserveAspectRatio="none" aria-hidden="true">
                 <g id="jscRosette" fill="none" stroke-linecap="round"></g>
                 <g font-family="Arimo, Arial, sans-serif" font-weight="700" font-size="13" text-anchor="middle" fill="none" stroke="#176b4a" stroke-width=".2" opacity=".35">
-                    <text x="148.5" y="100">KHONDOKER NASER UDDIN</text>
+                    <text x="148.5" y="100">KHONDOKAR NASER UDDIN</text>
                     <text x="148.5" y="116">HIGH SCHOOL · KHULNA</text>
                 </g>
             </svg>
@@ -447,12 +516,19 @@
             {% endif %}
         </div>
         {% if students %}
+        <form id="jsc-bulk-form" method="get" action="{% url 'myteacher:jsc_certificate_bulk_print' %}">
+            <input type="hidden" name="exam_year" value="{{ selected_year }}">
+            <div class="jsc-bulk-actions">
+                <button type="button" class="jsc-button" id="jsc-select-all">সবাই বাছাই</button>
+                <button type="submit" class="jsc-button" id="jsc-bulk-print" disabled><i class="fas fa-print"></i>Selected Print</button>
+            </div>
         <div class="jsc-table-wrap">
             <table class="jsc-table">
-                <thead><tr><th>Roll</th><th>Student</th><th>Student ID</th><th>Registration No.</th><th>Guardian</th><th>Certificate</th></tr></thead>
+                <thead><tr><th><input type="checkbox" id="jsc-select-all-checkbox" aria-label="Select all"></th><th>Roll</th><th>Student</th><th>Student ID</th><th>Registration No.</th><th>Guardian</th><th>Certificate</th></tr></thead>
                 <tbody>
                     {% for student in students %}
                     <tr>
+                        <td><input type="checkbox" name="student_ids" value="{{ student.id }}" class="jsc-student-checkbox"></td>
                         <td>{{ student.class_roll|default:"—" }}</td><td>{{ student.full_name }}</td>
                         <td>{{ student.student_id|default:"—" }}</td><td>{{ student.registration_number|default:"—" }}</td>
                         <td>{{ student.father_name|default:"—" }}</td>
@@ -462,6 +538,7 @@
                 </tbody>
             </table>
         </div>
+        </form>
         {% elif exam_years %}
         <div class="jsc-empty">No active Class 8 students have Annual marks for {{ selected_year }}.</div>
         {% else %}
@@ -469,6 +546,39 @@
         {% endif %}
     </section>
 </div>
+<script>
+(function () {
+    const boxes = Array.from(document.querySelectorAll('.jsc-student-checkbox'));
+    const selectAll = document.getElementById('jsc-select-all');
+    const selectAllCheckbox = document.getElementById('jsc-select-all-checkbox');
+    const printButton = document.getElementById('jsc-bulk-print');
+
+    function refresh() {
+        const count = boxes.filter(box => box.checked).length;
+        if (printButton) printButton.disabled = count === 0;
+        if (selectAllCheckbox) {
+            selectAllCheckbox.checked = count > 0 && count === boxes.length;
+            selectAllCheckbox.indeterminate = count > 0 && count < boxes.length;
+        }
+    }
+
+    if (selectAll) {
+        selectAll.addEventListener('click', function () {
+            const shouldSelect = boxes.some(box => !box.checked);
+            boxes.forEach(box => box.checked = shouldSelect);
+            refresh();
+        });
+    }
+    if (selectAllCheckbox) {
+        selectAllCheckbox.addEventListener('change', function () {
+            boxes.forEach(box => box.checked = selectAllCheckbox.checked);
+            refresh();
+        });
+    }
+    boxes.forEach(box => box.addEventListener('change', refresh));
+    refresh();
+})();
+</script>
 {% endif %}
 {% endblock %}
-{% block portal_footer %}{% if result_data %}{% else %}{{ block.super }}{% endif %}{% endblock %}
+{% block portal_footer %}{% if result_data or bulk_certificates %}{% else %}{{ block.super }}{% endif %}{% endblock %}

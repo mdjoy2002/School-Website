@@ -588,9 +588,52 @@ class JSCCertificateTests(TestCase):
         response = self.client.get(reverse('myteacher:jsc_certificate'), {'exam_year': '2025'})
 
         self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.context['bulk_certificates']), 2)
         self.assertContains(response, 'JSC Student')
         self.assertNotContains(response, 'Half Yearly Student')
         self.assertNotContains(response, 'Class Seven Student')
+
+    def test_certificate_list_has_select_all_and_bulk_print_action(self):
+        response = self.client.get(
+            reverse('myteacher:jsc_certificate'),
+            {'exam_year': '2025'},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'jsc-select-all')
+        self.assertContains(response, 'jsc-bulk-print')
+        self.assertContains(response, 'student_ids')
+        self.assertContains(response, reverse('myteacher:jsc_certificate_bulk_print'))
+
+    def test_bulk_certificate_print_renders_selected_students_as_separate_sheets(self):
+        second_student = self.create_student('JSC Student Two', 'JSC0002', '8', 2)
+        Mark.objects.create(
+            student=second_student,
+            subject=self.subject,
+            exam_type='Annual',
+            exam_year=2025,
+            objective_mark=Decimal('30.00'),
+            subjective_mark=Decimal('40.00'),
+            class_test_mark=Decimal('10.00'),
+            practical_mark=Decimal('0.00'),
+            is_final=True,
+        )
+        for student in (self.student, second_student):
+            Mark.objects.filter(student=student, exam_type='Annual', exam_year=2025).update(is_final=True)
+
+        response = self.client.get(
+            reverse('myteacher:jsc_certificate_bulk_print'),
+            {
+                'exam_year': '2025',
+                'student_ids': [str(self.student.pk), str(second_student.pk)],
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'JSC0001')
+        self.assertContains(response, 'JSC0002')
+        self.assertContains(response, 'jsc-bulk-sheet')
+        self.assertContains(response, 'Print / Save All as PDF')
 
     def test_certificate_shows_annual_result_and_print_controls(self):
         response = self.client.get(
