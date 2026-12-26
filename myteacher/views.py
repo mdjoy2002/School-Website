@@ -13,7 +13,7 @@ from .models import (
     Student, TeacherSubjectAssignment, Mark, Subject, ExamRoutine,
     TeacherClassAssignment, Teacher, Testimonial, StaffAccount,
 )
-from students.models import StudentAdmitCard, StudentResultPublication
+from students.models import StudentAdmitCard, StudentPromotionHistory, StudentResultPublication
 from sms_management.access import user_can_access_sms
 from django.http import Http404, HttpResponse, HttpResponseBadRequest, HttpResponseForbidden, FileResponse
 from django.core.files.base import ContentFile
@@ -128,6 +128,13 @@ CLASS_PROMOTION_MAP = {
     '7': '8',
     '8': '9',
     '9': '10',
+}
+
+CLASS_DEMOTION_MAP = {
+    '7': '6',
+    '8': '7',
+    '9': '8',
+    '10': '9',
 }
 
 
@@ -1794,6 +1801,17 @@ def student_promotion_view(request):
 
     graduation_year = datetime.date.today().year
     next_class = 'Old Student' if selected_class == '10' else CLASS_PROMOTION_MAP.get(selected_class)
+    previous_class = CLASS_DEMOTION_MAP.get(selected_class)
+    promotion_targets = [
+        (value, label)
+        for value, label in Student.CLASS_CHOICES
+        if int(value) > int(selected_class)
+    ]
+    demotion_targets = [
+        (value, label)
+        for value, label in Student.CLASS_CHOICES
+        if int(value) < int(selected_class)
+    ]
     students = list(Student.objects.filter(
         current_class=selected_class,
         old_student_year__isnull=True,
@@ -1828,10 +1846,106 @@ def student_promotion_view(request):
             return HttpResponseForbidden("আপনি এই ক্লাসের জন্য অনুমোদিত নন।")
 
         next_class = 'Old Student' if selected_class == '10' else CLASS_PROMOTION_MAP.get(selected_class)
+        previous_class = CLASS_DEMOTION_MAP.get(selected_class)
         selected_ids = request.POST.getlist('promote_student')
+        action = request.POST.get('action', 'promote')
+        promote_target_class = request.POST.get('promote_target_class')
+        if action == 'promote' and promote_target_class and promote_target_class != next_class:
+            action = 'promote_manual'
         promoted_count = 0
+        moved_count = 0
 
-        if not next_class:
+        if action == 'demote':
+            target_class = request.POST.get('demote_target_class')
+            if not target_class:
+                target_class = previous_class
+            target_options = [
+                value for value, _ in Student.CLASS_CHOICES
+                if int(value) < int(selected_class)
+            ]
+            if target_class not in target_options:
+                status = f"Class {selected_class} থেকে নির্বাচিত ক্লাসে ডিমোট করা যাবে না।"
+                status_type = 'warning'
+            elif not selected_ids:
+                status = 'কমপক্ষে একজন ছাত্র নির্বাচন করুন ডিমোশন করার জন্য।'
+                status_type = 'danger'
+            else:
+                selected_id_set = set(selected_ids)
+                selected_students = [
+                    student for student in students
+                    if str(student.pk) in selected_id_set
+                ]
+                selected_students.sort(key=lambda student: (
+                    student.class_roll,
+                    student.full_name.casefold(),
+                    student.pk,
+                ))
+                target_max_roll = Student.objects.filter(
+                    current_class=target_class,
+                    old_student_year__isnull=True,
+                ).aggregate(max_roll=Max('class_roll'))['max_roll'] or 0
+                with transaction.atomic():
+                    for student in selected_students:
+                        previous_class_value = student.current_class
+                        target_max_roll += 1
+                        student.class_roll = target_max_roll
+                        student.current_class = target_class
+                        student.save(update_fields=['class_roll', 'current_class'])
+                        StudentPromotionHistory.objects.create(
+                            student=student,
+                            from_class=previous_class_value,
+                            to_class=target_class,
+                        )
+                        moved_count += 1
+
+                status = f'{moved_count} জন ছাত্র/ছাত্রী ক্লাস {target_class} এ ডিমোট হয়েছে।'
+                status_type = 'success'
+        elif action == 'promote_manual':
+            target_class = request.POST.get('promote_target_class')
+            target_options = [
+                value for value, _ in Student.CLASS_CHOICES
+                if int(value) > int(selected_class)
+            ]
+            if selected_class == '10':
+                status = 'Class 10-এর ছাত্রকে manual promotion করা যাবে না।'
+                status_type = 'warning'
+            elif target_class not in target_options:
+                status = 'বৈধ destination class নির্বাচন করুন।'
+                status_type = 'danger'
+            elif not selected_ids:
+                status = 'কমপক্ষে একজন ছাত্র নির্বাচন করুন প্রোমোশন করার জন্য।'
+                status_type = 'danger'
+            else:
+                selected_id_set = set(selected_ids)
+                selected_students = [
+                    student for student in students
+                    if str(student.pk) in selected_id_set
+                ]
+                selected_students.sort(key=lambda student: (
+                    student.class_roll,
+                    student.full_name.casefold(),
+                    student.pk,
+                ))
+                target_max_roll = Student.objects.filter(
+                    current_class=target_class,
+                    old_student_year__isnull=True,
+                ).aggregate(max_roll=Max('class_roll'))['max_roll'] or 0
+                with transaction.atomic():
+                    for student in selected_students:
+                        target_max_roll += 1
+                        previous_class_value = student.current_class
+                        student.class_roll = target_max_roll
+                        student.current_class = target_class
+                        student.save(update_fields=['class_roll', 'current_class'])
+                        StudentPromotionHistory.objects.create(
+                            student=student,
+                            from_class=previous_class_value,
+                            to_class=target_class,
+                        )
+                        promoted_count += 1
+                status = f'{promoted_count} জন ছাত্র/ছাত্রী ক্লাস {target_class} এ প্রোমোট হয়েছে।'
+                status_type = 'success'
+        elif not next_class:
             status = f"Class {selected_class} থেকে আর কোন ক্লাসে প্রোমোট করা যাবে না।"
             status_type = 'warning'
         elif not selected_ids:
@@ -1884,7 +1998,9 @@ def student_promotion_view(request):
                 student.save()
                 promoted_count += 1
 
-        if promoted_count:
+        if action in ('demote', 'promote_manual'):
+            pass
+        elif promoted_count:
             if selected_class == '10':
                 status = f'{promoted_count} জন ছাত্র/ছাত্রী {graduation_year} সালের পুরাতন শিক্ষার্থী হিসেবে সংরক্ষিত হয়েছে।'
             elif automatic_roll_assignment:
@@ -1911,6 +2027,9 @@ def student_promotion_view(request):
         'graduation_year': graduation_year,
         'annual_exam_year': annual_exam_year,
         'automatic_roll_assignment': automatic_roll_assignment,
+        'previous_class': previous_class,
+        'promotion_targets': promotion_targets,
+        'demotion_targets': demotion_targets,
     })
 
 

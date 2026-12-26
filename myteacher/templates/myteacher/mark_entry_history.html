@@ -1,54 +1,96 @@
 {% extends 'myteacher/base.html' %}
 {% block content %}
-<div class="container py-5">
-    <div class="d-flex flex-column flex-md-row justify-content-between align-items-start gap-3 mb-4">
+<style>
+.mh{--g:#13795b;--gd:#0b4f3b;--mint:#eaf6f0;--line:#dbe7e1;--muted:#5d7169;color:#102a22}
+.mh .panel{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 24px rgba(16,42,34,.06);margin-bottom:16px}
+.mh .hero{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;padding:24px;border-radius:16px;margin-bottom:16px;color:#fff;background:linear-gradient(120deg,var(--gd),var(--g))}
+.mh .hero h2{margin:0 0 4px;font-weight:800;font-size:1.7rem}
+.mh .hero p{margin:0;opacity:.88}
+.mh h5{font-weight:700;margin:0}
+.mh .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border-radius:11px;font-weight:700}
+.mh .form-select,.mh .form-control{min-height:46px;border:2px solid var(--line);border-radius:11px;font-size:16px}
+.mh .form-select:focus,.mh .form-control:focus{border-color:var(--g);box-shadow:0 0 0 4px rgba(19,121,91,.15)}
+.mh .filter-field{height:100%;padding:12px;border:1px solid var(--line);border-radius:14px;background:linear-gradient(145deg,#fff,#f4f9f6)}
+.mh .filter-field label{display:flex;align-items:center;gap:7px;margin:0 0 7px;color:var(--gd);font-size:.78rem;text-transform:uppercase;letter-spacing:.06em}
+.mh .filter-field label i{width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;background:var(--mint);color:var(--g)}
+.mh .filter-field .form-select{width:100%;border:1.5px solid #c9ddd3;background:#fff;color:#102a22;font-weight:700;box-shadow:0 5px 14px rgba(16,42,34,.05)}
+.mh .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.mh .stat{margin:0;padding:14px 18px;border-left:5px solid var(--g)}
+.mh .stat span{display:block;color:var(--muted);font-size:.9rem}
+.mh .stat strong{font-size:1.6rem}
+.mh .head{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:16px 18px}
+.mh .tools{display:flex;flex-wrap:wrap;gap:10px}
+.mh .tools .form-control{width:260px}
+.mh .tools .form-select{width:170px}
+.mh table{width:100%;margin:0}
+.mh th{background:var(--mint);color:var(--gd);white-space:nowrap}
+.mh th,.mh td{padding:12px;vertical-align:middle;border-color:var(--line)}
+.mh .grade{display:inline-block;min-width:44px;padding:5px 9px;border-radius:8px;text-align:center;font-weight:800;background:var(--mint);color:var(--gd)}
+.mh .fail .grade{background:#fdecea;color:#b02a1c}
+
+@media (max-width:991.98px){
+ .mh table,.mh tbody{display:block}
+ .mh thead{display:none}
+ .mh tbody{padding:0 12px 4px}
+ .mh tbody tr{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;padding:14px;margin-bottom:12px;border:1px solid var(--line);border-radius:14px}
+ .mh tbody tr[hidden]{display:none}
+ .mh td{display:block;grid-column:span 2;padding:0;border:0;box-shadow:none}
+ .mh td[data-label]::before{content:attr(data-label);display:block;font-size:.78rem;color:var(--muted)}
+ .mh .c-name{grid-column:1/-1;font-size:1.1rem}
+ .mh .c-subject{grid-column:span 4}
+ .mh .c-action,.mh .c-empty{grid-column:1/-1}
+ .mh .c-action .btn{width:100%}
+}
+@media (max-width:575.98px){
+ .mh .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .mh .hero,.mh .head{padding:16px}
+ .mh .hero .btn,.mh .tools,.mh .tools .form-control,.mh .tools .form-select{width:100%}
+}
+</style>
+
+<div class="container py-4 mh">
+    <div class="hero">
         <div>
-            <h2 class="mb-1">Mark Entry History</h2>
-            <p class="text-muted mb-2">Organized marks by class, subject, exam and year. Select filters to find the exact entries quickly.</p>
-            <div class="d-flex flex-wrap gap-2">
-                <span class="badge bg-primary">Total Entries: {{ marks|length }}</span>
-                <span class="badge bg-secondary">Class: {{ selected_class|default:'All' }}</span>
-                <span class="badge bg-secondary">Subject: {% if selected_subject_obj %}{{ selected_subject_obj.subject_name }}{% else %}All{% endif %}</span>
-                <span class="badge bg-secondary">Exam: {{ selected_exam|default:'All' }}</span>
-                <span class="badge bg-secondary">Year: {{ selected_year|default:'All' }}</span>
-            </div>
+            <h2>Mark Entry History</h2>
+            <p>শ্রেণি, বিষয়, পরীক্ষা ও সন বাছাই করে আগের মার্ক দেখুন ও সম্পাদনা করুন।</p>
         </div>
-        <div class="d-flex gap-2">
-            <a href="{% url 'myteacher:mark_entry' %}" class="btn btn-outline-secondary">
-                <i class="fas fa-arrow-left me-2"></i>Back to Mark Entry
-            </a>
-            <a href="{% url 'myteacher:mark_entry' %}" class="btn btn-lg btn-primary">New Mark Entry</a>
-        </div>
+        <a href="{% url 'myteacher:mark_entry' %}" class="btn btn-light"><i class="fas fa-plus"></i>New Mark Entry</a>
     </div>
 
-    <div class="card shadow-sm rounded-4 border-0 mb-4">
-        <div class="card-body p-4">
-            <form method="GET" class="row g-3">
-                <div class="col-md-3">
-                    <label class="form-label fw-bold">Class</label>
-                    <select name="class_level" class="form-select" onchange="this.form.submit()">
+    <div class="panel p-3 p-md-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h5><i class="fas fa-filter me-2"></i>ফিল্টার</h5>
+            <a href="{% url 'myteacher:mark_entry_history' %}" class="btn btn-sm btn-outline-secondary"><i class="fas fa-rotate-left"></i>Reset</a>
+        </div>
+        <form method="GET" class="row g-3">
+            <div class="col-6 col-lg-3">
+                <div class="filter-field">
+                    <label for="history-class"><i class="fas fa-school"></i>Class</label>
+                    <select id="history-class" name="class_level" class="form-select" onchange="this.form.subject_id.value=''; this.form.submit()">
                         <option value="">-- Select Class --</option>
                         {% for class_level in assigned_classes %}
-                            <option value="{{ class_level }}" {% if selected_class == class_level %}selected{% endif %}>Class {{ class_level }}</option>
+                        <option value="{{ class_level }}" {% if selected_class == class_level %}selected{% endif %}>Class {{ class_level }}</option>
                         {% endfor %}
                     </select>
                 </div>
-                <div class="col-md-3">
-                    <label class="form-label fw-bold">Subject</label>
-                    <select name="subject_id" class="form-select" onchange="this.form.submit()">
+            </div>
+            <div class="col-6 col-lg-3">
+                <div class="filter-field">
+                    <label for="history-subject"><i class="fas fa-book-open"></i>Subject</label>
+                    <select id="history-subject" name="subject_id" class="form-select" onchange="this.form.submit()">
                         <option value="">-- All Subjects --</option>
                         {% for a in assignments %}
-                            {% if not selected_class or a.subject.class_level == selected_class %}
-                                <option value="{{ a.subject.id }}" {% if selected_subject == a.subject.id|stringformat:"s" %}selected{% endif %}>
-                                    {{ a.subject.subject_name }} {% if a.subject.is_religion_based %}({{ a.subject.get_religion_display }}){% endif %}
-                                </option>
-                            {% endif %}
+                        {% if not selected_class or a.subject.class_level == selected_class %}
+                        <option value="{{ a.subject.id }}" {% if selected_subject == a.subject.id|stringformat:"s" %}selected{% endif %}>{{ a.subject.subject_name }}{% if a.subject.is_religion_based %} ({{ a.subject.get_religion_display }}){% endif %}{% if not selected_class %} - Class {{ a.subject.class_level }}{% endif %}</option>
+                        {% endif %}
                         {% endfor %}
                     </select>
                 </div>
-                <div class="col-md-3">
-                    <label class="form-label fw-bold">Exam Type</label>
-                    <select name="exam_type" class="form-select" onchange="this.form.submit()">
+            </div>
+            <div class="col-6 col-lg-3">
+                <div class="filter-field">
+                    <label for="history-exam"><i class="fas fa-clipboard-list"></i>Exam Type</label>
+                    <select id="history-exam" name="exam_type" class="form-select" onchange="this.form.submit()">
                         <option value="">-- All Exams --</option>
                         <option value="Half Yearly" {% if selected_exam == 'Half Yearly' %}selected{% endif %}>Half Yearly</option>
                         <option value="Annual" {% if selected_exam == 'Annual' %}selected{% endif %}>Annual</option>
@@ -56,67 +98,105 @@
                         <option value="Test" {% if selected_exam == 'Test' %}selected{% endif %}>Test</option>
                     </select>
                 </div>
-                <div class="col-md-3">
-                    <label class="form-label fw-bold">Year</label>
-                    <select name="exam_year" class="form-select" onchange="this.form.submit()">
+            </div>
+            <div class="col-6 col-lg-3">
+                <div class="filter-field">
+                    <label for="history-year"><i class="fas fa-calendar-days"></i>Year</label>
+                    <select id="history-year" name="exam_year" class="form-select" onchange="this.form.submit()">
                         <option value="">-- All Years --</option>
                         {% for year in exam_years %}
-                            <option value="{{ year }}" {% if selected_year == year|stringformat:"s" %}selected{% endif %}>{{ year }}</option>
+                        <option value="{{ year }}" {% if selected_year == year|stringformat:"s" %}selected{% endif %}>{{ year }}</option>
                         {% endfor %}
                     </select>
                 </div>
-            </form>
-        </div>
+            </div>
+        </form>
     </div>
 
-    <div class="card shadow-sm rounded-4 border-0">
-        <div class="card-body p-0">
-            <div class="table-responsive">
-                <table class="table table-hover table-bordered align-middle mb-0">
-                    <thead class="table-primary text-dark">
-                        <tr>
-                            <th class="text-center" style="width: 60px;">Roll</th>
-                            <th>Student</th>
-                            <th>Class</th>
-                            <th>Subject</th>
-                            <th>Exam</th>
-                            <th>Year</th>
-                            <th class="text-end">Total</th>
-                            <th class="text-center">Grade</th>
-                            <th class="text-center">GPA</th>
-                            <th class="text-end">Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% if marks %}
-                            {% for mark in marks %}
-                                <tr>
-                                    <td class="text-center">{{ mark.student.class_roll }}</td>
-                                    <td>{{ mark.student.full_name }}</td>
-                                    <td>Class {{ mark.student.current_class }}</td>
-                                    <td>{{ mark.subject.subject_name }}</td>
-                                    <td>{{ mark.exam_type }}</td>
-                                    <td>{{ mark.exam_year }}</td>
-                                    <td class="text-end fw-bold">{{ mark.total_mark|floatformat:2 }}</td>
-                                    <td class="text-center"><span class="badge bg-success">{{ mark.grade }}</span></td>
-                                    <td class="text-center"><span class="badge bg-info text-dark">{{ mark.gpa }}</span></td>
-                                    <td class="text-end">
-                                        <a href="{% url 'myteacher:mark_entry' %}?class_level={{ mark.student.current_class }}&subject_id={{ mark.subject.id }}&exam_type={{ mark.exam_type }}&exam_year={{ mark.exam_year }}" class="btn btn-sm btn-outline-primary">Edit</a>
-                                    </td>
-                                </tr>
-                            {% endfor %}
-                        {% else %}
-                            <tr>
-                                <td colspan="10" class="text-center py-5 text-muted">
-                                    <div class="mb-2"><i class="fas fa-inbox fa-2x"></i></div>
-                                    No marks found yet. Choose a class and filters above to display previous entries.
-                                </td>
-                            </tr>
-                        {% endif %}
-                    </tbody>
-                </table>
+    <div class="stats">
+        <div class="panel stat"><span>Total entries</span><strong>{{ marks|length }}</strong></div>
+        <div class="panel stat"><span>Passed</span><strong id="passCount">0</strong></div>
+        <div class="panel stat"><span>Failed</span><strong id="failCount">0</strong></div>
+        <div class="panel stat"><span>Average total</span><strong id="average">0</strong></div>
+    </div>
+
+    <div class="panel">
+        <div class="head">
+            <div>
+                <h5>Mark list</h5>
+                <div class="small text-muted">
+                    Class: {{ selected_class|default:'All' }},
+                    Subject: {% if selected_subject_obj %}{{ selected_subject_obj.subject_name }}{% else %}All{% endif %},
+                    Exam: {{ selected_exam|default:'All' }},
+                    Year: {{ selected_year|default:'All' }}
+                </div>
+                <div class="small fw-bold" id="shown" aria-live="polite"></div>
+            </div>
+            <div class="tools">
+                <input type="search" id="search" class="form-control" placeholder="রোল, নাম বা বিষয় খুঁজুন" aria-label="Search marks">
+                <select id="result" class="form-select" aria-label="Filter by result">
+                    <option value="">All results</option>
+                    <option value="pass">Passed only</option>
+                    <option value="fail">Failed only</option>
+                </select>
             </div>
         </div>
+        <table class="table table-hover align-middle">
+            <thead>
+                <tr><th>Roll</th><th>Student</th><th>Class</th><th>Subject</th><th>Exam</th><th>Year</th><th>Total</th><th>Grade</th><th>GPA</th><th class="text-end">Actions</th></tr>
+            </thead>
+            <tbody>
+                {% for mark in marks %}
+                <tr class="mark-row {% if mark.grade == 'F' %}fail{% endif %}" data-total="{{ mark.total_mark|default_if_none:0|stringformat:'s' }}" data-search="{{ mark.student.class_roll }} {{ mark.student.full_name|lower }} {{ mark.subject.subject_name|lower }}">
+                    <td data-label="Roll" class="fw-bold">{{ mark.student.class_roll }}</td>
+                    <td class="c-name fw-bold">{{ mark.student.full_name }}</td>
+                    <td data-label="Class">{{ mark.student.current_class }}</td>
+                    <td data-label="Subject" class="c-subject">{{ mark.subject.subject_name }}</td>
+                    <td data-label="Exam">{{ mark.exam_type }}</td>
+                    <td data-label="Year">{{ mark.exam_year }}</td>
+                    <td data-label="Total" class="fw-bold">{{ mark.total_mark|floatformat:2 }}</td>
+                    <td data-label="Grade"><span class="grade">{{ mark.grade }}</span></td>
+                    <td data-label="GPA">{{ mark.gpa }}</td>
+                    <td class="c-action text-end"><a href="{% url 'myteacher:mark_entry' %}?class_level={{ mark.student.current_class|urlencode }}&subject_id={{ mark.subject.id }}&exam_type={{ mark.exam_type|urlencode }}&exam_year={{ mark.exam_year }}" class="btn btn-sm btn-outline-success"><i class="fas fa-pen"></i>Edit</a></td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="10" class="c-empty text-center py-5 text-muted">কোনো মার্ক পাওয়া যায়নি। ফিল্টার পরিবর্তন করুন অথবা New Mark Entry থেকে মার্ক দিন।</td></tr>
+                {% endfor %}
+                <tr id="noMatch" hidden><td colspan="10" class="c-empty text-center py-4 text-muted">খোঁজার সাথে কিছু মেলেনি।</td></tr>
+            </tbody>
+        </table>
     </div>
 </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const rows = Array.from(document.querySelectorAll('.mark-row'));
+    const search = document.getElementById('search');
+    const result = document.getElementById('result');
+
+    function refresh() {
+        const query = search.value.trim().toLowerCase();
+        let shown = 0, failed = 0, sum = 0;
+        rows.forEach(row => {
+            const isFail = row.classList.contains('fail');
+            const match = row.dataset.search.includes(query) &&
+                (!result.value || (result.value === 'fail') === isFail);
+            row.hidden = !match;
+            if (!match) return;
+            shown++;
+            if (isFail) failed++;
+            sum += parseFloat(row.dataset.total) || 0;
+        });
+        document.getElementById('passCount').textContent = shown - failed;
+        document.getElementById('failCount').textContent = failed;
+        document.getElementById('average').textContent = shown ? (sum / shown).toFixed(1) : '0';
+        document.getElementById('shown').textContent = `${rows.length} টির মধ্যে ${shown} টি দেখানো হচ্ছে`;
+        document.getElementById('noMatch').hidden = !rows.length || shown > 0;
+    }
+
+    search.addEventListener('input', refresh);
+    result.addEventListener('change', refresh);
+    refresh();
+});
+</script>
 {% endblock %}

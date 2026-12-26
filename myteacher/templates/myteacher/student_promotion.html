@@ -2,119 +2,182 @@
 {% block content %}
 <style>
     .promotion-page {
+        --ink: #102a22; --green: #13795b; --green-dark: #0b4f3b; --mint: #e7f5ee;
+        --line: #dce7e2; --muted: #5d7169;
         min-height: calc(100vh - 90px);
-        padding: 40px 0;
-        background: radial-gradient(circle at top left, rgba(41, 128, 185, 0.16), transparent 35%),
-                    radial-gradient(circle at bottom right, rgba(242, 153, 74, 0.16), transparent 30%),
-                    #f8fafc;
+        padding: 36px 0;
+        background: #f1f6f4;
+        color: var(--ink);
     }
-
-    .promotion-card {
-        border: none;
-        border-radius: 28px;
-        overflow: hidden;
-        box-shadow: 0 30px 70px rgba(15, 23, 42, 0.12);
-    }
-
+    .promotion-card { background: #fff; border-radius: 22px; box-shadow: 0 20px 50px rgba(16, 42, 34, .10); }
     .promotion-header {
-        background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%);
-        color: white;
-        padding: 32px 30px;
+        padding: 30px 34px; border-radius: 22px 22px 0 0; color: #fff;
+        background: linear-gradient(120deg, var(--green-dark), var(--green));
+        border-bottom: 5px solid #f2b84b;
     }
+    .promotion-header h2 { font-size: 1.9rem; font-weight: 800; margin-bottom: 6px; }
+    .promotion-header p { margin: 0; max-width: 70ch; opacity: .9; }
+    .promotion-body { padding: 28px; }
 
-    .promotion-header h2 {
-        font-size: 2rem;
-        margin-bottom: 0.35rem;
-        letter-spacing: 0.03em;
+    .promotion-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .promotion-metric { padding: 14px 18px; border-radius: 14px; background: var(--mint); }
+    .promotion-metric span { display: block; font-size: .9rem; color: var(--muted); }
+    .promotion-metric strong { font-size: 1.7rem; font-weight: 800; }
+
+    .promotion-filter {
+        margin-bottom: 18px;
+        padding: 16px;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: linear-gradient(135deg, #f8fbfa, #eef6f2);
     }
-
-    .promotion-header p {
-        color: rgba(255,255,255,0.88);
-        font-size: 0.96rem;
-        max-width: 720px;
-    }
-
-    .promotion-body {
-        background: white;
-        padding: 30px;
-    }
-
-    .promotion-summary {
+    .promotion-class-picker {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-        gap: 18px;
-        margin-bottom: 28px;
+        grid-template-columns: 48px minmax(0, 1fr);
+        align-items: center;
+        gap: 12px;
     }
-
-    .promotion-metric {
-        border: 1px solid #e5e7eb;
-        border-radius: 18px;
-        padding: 20px;
-        background: #f8fafc;
+    .promotion-class-icon {
+        width: 48px;
+        height: 48px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 14px;
+        color: #fff;
+        background: linear-gradient(135deg, var(--green), #20a77e);
+        box-shadow: 0 8px 18px rgba(19, 121, 91, .22);
     }
-
-    .promotion-metric h5 {
-        margin: 0 0 8px;
-        font-size: 0.9rem;
-        color: #475569;
+    .promotion-class-picker label {
+        display: block;
+        margin: 0 0 6px;
+        color: var(--green-dark);
+        font-size: .82rem;
         text-transform: uppercase;
-        letter-spacing: 0.1em;
+        letter-spacing: .08em;
     }
-
-    .promotion-metric p {
-        margin: 0;
-        font-size: 1.8rem;
-        font-weight: 900;
-        color: #111827;
+    .promotion-class-picker .form-select {
+        min-height: 52px;
+        padding-left: 14px;
+        border: 2px solid #cfe1d8;
+        background-color: #fff;
+        color: var(--ink);
+        font-weight: 800;
     }
-
-    .promotion-table {
-        overflow-x: auto;
+    .promotion-page .form-select, .promotion-page .form-control { border-radius: 10px; border-color: var(--line); }
+    .promotion-page .form-select:focus, .promotion-page .form-control:focus {
+        border-color: var(--green); box-shadow: 0 0 0 4px rgba(19, 121, 91, .16);
     }
+    .promotion-page .form-check-input { width: 1.25rem; height: 1.25rem; cursor: pointer; }
+    .promotion-page .form-check-input:checked,
+    .promotion-page .form-check-input:indeterminate { background-color: var(--green); border-color: var(--green); }
 
-    .promotion-table table {
-        min-width: 100%;
-        border-collapse: separate;
-        border-spacing: 0;
+    .promotion-table { overflow-x: auto; border: 1px solid var(--line); border-radius: 16px; }
+    .promotion-table table { width: 100%; margin: 0; }
+    .promotion-table th, .promotion-table td { padding: 12px 14px; vertical-align: middle; border-color: var(--line); }
+    .promotion-table th { background: var(--mint); color: var(--green-dark); font-weight: 700; white-space: nowrap; }
+    .promotion-table tbody tr:last-child td { border-bottom: 0; }
+    .promotion-table tbody tr:hover td { background: #f6faf8; }
+    .promotion-table tbody tr.is-selected td { background: #fff7e3; }
+
+    .student-photo-wrap { width: 52px; height: 52px; }
+    .promotion-photo, .promotion-photo-placeholder { width: 52px; height: 52px; border-radius: 50%; border: 2px solid var(--line); }
+    .promotion-photo { object-fit: cover; display: block; }
+    .promotion-photo-placeholder {
+        display: inline-flex; align-items: center; justify-content: center;
+        background: var(--mint); color: var(--green); font-weight: 800;
     }
-
-    .promotion-table th,
-    .promotion-table td {
-        padding: 14px 16px;
-        border-bottom: 1px solid #e5e7eb;
+    .promotion-name { font-weight: 700; }
+    .promotion-roll {
+        display: inline-flex; align-items: center; justify-content: center;
+        min-width: 38px; height: 34px; border-radius: 9px; background: var(--mint); font-weight: 800;
     }
+    .roll-input { width: 90px; }
 
-    .promotion-table th {
-        text-align: left;
-        background: #f8fafc;
-        color: #334155;
-        font-size: 0.88rem;
-        letter-spacing: 0.03em;
-        text-transform: uppercase;
-    }
-
-    .promotion-table tbody tr:hover {
-        background: #f1f5f9;
-    }
-
+    /* Action bar */
     .promotion-submit {
+        position: sticky; bottom: 12px; z-index: 5;
+        display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px;
+        margin-top: 18px; padding: 14px 16px;
+        background: #fff; border: 1px solid var(--line); border-radius: 18px;
+        box-shadow: 0 12px 32px rgba(16, 42, 34, .16);
+    }
+    .selected-count { font-weight: 700; }
+    .selected-count b {
+        display: inline-block; min-width: 34px; margin-right: 6px; padding: 3px 9px;
+        border-radius: 999px; background: #f2b84b; text-align: center;
+    }
+    .action-groups { display: flex; flex-wrap: wrap; gap: 12px; justify-content: flex-end; }
+    .action-group { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .action-group label { margin: 0; color: var(--muted); }
+    .action-group .form-select { width: auto; }
+    .destination-picker {
         display: flex;
-        justify-content: flex-end;
-        margin-top: 18px;
+        align-items: center;
+        gap: 10px;
+        min-height: 48px;
+        padding: 5px 7px 5px 13px;
+        border: 1px solid #cfe1d8;
+        border-radius: 12px;
+        background: #f8fbfa;
+    }
+    .destination-picker label {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        white-space: nowrap;
+        color: var(--green-dark);
+        font-size: .78rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: .055em;
+    }
+    .destination-picker label i {
+        color: var(--green);
+    }
+    .destination-picker .form-select {
+        min-width: 116px;
+        min-height: 38px;
+        border: 0;
+        border-radius: 9px;
+        background-color: #fff;
+        color: var(--ink);
+        font-weight: 800;
+        box-shadow: 0 3px 10px rgba(16, 42, 34, .08);
     }
 
-    .promotion-submit button {
-        min-width: 220px;
+    /* Buttons */
+    .pm-btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+        min-height: 48px; padding: 10px 22px;
+        border: 2px solid transparent; border-radius: 12px;
+        font-weight: 700; cursor: pointer;
+        transition: transform .15s ease, box-shadow .15s ease, background-color .15s ease;
     }
+    .pm-btn:hover:not(:disabled) { transform: translateY(-2px); }
+    .pm-btn:active:not(:disabled) { transform: translateY(2px); box-shadow: none; }
+    .pm-btn:focus-visible { outline: 3px solid #f2b84b; outline-offset: 2px; }
+    .pm-btn:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
+
+    .pm-promote { color: #fff; background: linear-gradient(180deg, #1a9a73, var(--green)); box-shadow: 0 4px 0 var(--green-dark); }
+    .pm-manual { color: #fff; background: linear-gradient(180deg, #3b74e0, #2857b8); box-shadow: 0 4px 0 #193b82; }
+    .pm-demote { color: #8a3b0a; background: #fff4e8; border-color: #e8a266; box-shadow: 0 4px 0 #e8a266; }
 
     @media (max-width: 768px) {
-        .promotion-header {
-            padding: 24px 20px;
-        }
-
-        .promotion-body {
-            padding: 22px;
-        }
+        .promotion-header { padding: 22px 20px; }
+        .promotion-body { padding: 16px; }
+        .promotion-summary { grid-template-columns: 1fr; }
+        .promotion-filter { padding: 12px; }
+        .promotion-class-picker { grid-template-columns: 42px minmax(0, 1fr); gap: 10px; }
+        .promotion-class-icon { width: 42px; height: 42px; border-radius: 12px; }
+        .promotion-table table { min-width: 720px; }
+        .promotion-submit { position: static; }
+        .action-groups, .action-group, .action-group .form-select, .pm-btn { width: 100%; }
+        .destination-picker { width: 100%; }
+        .destination-picker .form-select { flex: 1; width: auto; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .pm-btn { transition: none; }
     }
 </style>
 
@@ -131,6 +194,7 @@
                 <p>Promote selected students from Class {{ current_class }} to Class {{ next_class }} with editable roll numbers before saving.</p>
                 {% endif %}
             </div>
+
             <div class="promotion-body">
                 {% if status %}
                 <div class="alert alert-{{ status_type }} alert-dismissible fade show" role="alert">
@@ -140,112 +204,192 @@
                 {% endif %}
 
                 {% if not next_class %}
-                <div class="alert alert-warning">
-                    Class {{ current_class }} cannot be promoted further.
-                </div>
+                <div class="alert alert-warning">Class {{ current_class }} cannot be promoted further.</div>
                 {% endif %}
 
                 <div class="promotion-summary">
                     <div class="promotion-metric">
-                        <h5>Selected Class</h5>
-                        <p>{{ current_class }}</p>
+                        <span>Selected class</span>
+                        <strong>{{ current_class }}</strong>
                     </div>
                     <div class="promotion-metric">
                         {% if current_class == '10' %}
-                        <h5>Old Student Year</h5>
-                        <p>{{ graduation_year }}</p>
+                        <span>Old student year</span>
+                        <strong>{{ graduation_year }}</strong>
                         {% else %}
-                        <h5>Next Class</h5>
-                        <p>{{ next_class|default:'N/A' }}</p>
+                        <span>Next class</span>
+                        <strong>{{ next_class|default:'N/A' }}</strong>
                         {% endif %}
                     </div>
                     <div class="promotion-metric">
-                        <h5>Total Students</h5>
-                        <p>{{ students|length }}</p>
+                        <span>Total students</span>
+                        <strong>{{ students|length }}</strong>
                     </div>
                 </div>
 
-                <form method="get" class="mb-3">
-                    <div class="row g-3 align-items-end">
-                        <div class="col-md-6">
-                            <label for="selected_class" class="form-label fw-semibold">Choose Class to Promote</label>
-                            <select id="selected_class" name="selected_class" class="form-select" onchange="this.form.submit()">
-                                {% for value, label in promotion_classes %}
-                                    {% if value in allowed_classes %}
-                                        <option value="{{ value }}" {% if value == selected_class %}selected{% endif %}>{{ label }}</option>
-                                    {% endif %}
-                                {% endfor %}
-                            </select>
+                <form method="get" class="promotion-filter">
+                    <div class="row">
+                        <div class="col-md-7 col-lg-5">
+                            <div class="promotion-class-picker">
+                                <span class="promotion-class-icon" aria-hidden="true">
+                                    <i class="fas fa-graduation-cap"></i>
+                                </span>
+                                <div>
+                                    <label for="selected_class">Choose class to promote</label>
+                                    <select id="selected_class" name="selected_class" class="form-select" onchange="this.form.submit()">
+                                        {% for value, label in promotion_classes %}
+                                            {% if value in allowed_classes %}
+                                            <option value="{{ value }}" {% if value == selected_class %}selected{% endif %}>{{ label }}</option>
+                                            {% endif %}
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </form>
 
                 <form method="post">
                     {% csrf_token %}
-                    <input type="hidden" name="selected_class" value="{{ selected_class }}" />
+                    <input type="hidden" name="selected_class" value="{{ selected_class }}">
 
                     <div class="promotion-table">
                         <table class="table">
                             <thead>
                                 <tr>
-                                    <th scope="col">Select</th>
+                                    <th scope="col"><input class="form-check-input" type="checkbox" id="select-all-students" aria-label="Select all students"></th>
+                                    <th scope="col">Photo</th>
                                     <th scope="col">Roll</th>
-                                    <th scope="col">Student Name</th>
-                                    <th scope="col">Father Name</th>
-                                    <th scope="col">Current Class</th>
+                                    <th scope="col">Student name</th>
+                                    <th scope="col">Father name</th>
+                                    <th scope="col">Current class</th>
                                     {% if automatic_roll_assignment %}
-                                        {% if current_class == '9' %}
-                                        <th scope="col">Group</th>
-                                        {% endif %}
-                                    <th scope="col">Annual Position</th>
+                                        {% if current_class == '9' %}<th scope="col">Group</th>{% endif %}
+                                        <th scope="col">Annual Position</th>
                                     {% else %}
-                                    <th scope="col">New Roll</th>
+                                        <th scope="col">New roll</th>
                                     {% endif %}
                                 </tr>
                             </thead>
                             <tbody>
                                 {% for student in students %}
                                 <tr>
-                                    <td><input class="form-check-input" type="checkbox" name="promote_student" value="{{ student.id }}"></td>
-                                    <td>{{ student.class_roll }}</td>
-                                    <td>{{ student.full_name }}</td>
+                                    <td><input class="form-check-input student-select" type="checkbox" name="promote_student" value="{{ student.id }}" aria-label="Select {{ student.full_name }}"></td>
+                                    <td>
+                                        <div class="student-photo-wrap">
+                                            {% if student.photo %}
+                                            <img class="promotion-photo" src="{{ student.photo.url }}" alt="{{ student.full_name }}" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-flex';">
+                                            {% endif %}
+                                            <span class="promotion-photo-placeholder" {% if student.photo %}style="display:none;"{% endif %}>{{ student.full_name|slice:':1'|upper }}</span>
+                                        </div>
+                                    </td>
+                                    <td><span class="promotion-roll">{{ student.class_roll }}</span></td>
+                                    <td><span class="promotion-name">{{ student.full_name }}</span></td>
                                     <td>{{ student.father_name }}</td>
                                     <td>{{ student.current_class }}</td>
                                     {% if automatic_roll_assignment %}
-                                        {% if current_class == '9' %}
-                                        <td>{{ student.get_group_display|default:'General' }}</td>
-                                        {% endif %}
-                                    <td>{{ student.annual_position|default:'-' }}</td>
+                                        {% if current_class == '9' %}<td>{{ student.get_group_display|default:'General' }}</td>{% endif %}
+                                        <td>{{ student.annual_position|default:'-' }}</td>
                                     {% else %}
-                                    <td>
-                                        <input type="number" name="roll_{{ student.id }}" value="{{ student.class_roll }}" min="1" class="form-control form-control-sm" />
-                                    </td>
+                                        <td><input type="number" name="roll_{{ student.id }}" value="{{ student.class_roll }}" min="1" class="form-control form-control-sm roll-input"></td>
                                     {% endif %}
                                 </tr>
                                 {% empty %}
                                 <tr>
-                                    <td colspan="{% if current_class == '9' and automatic_roll_assignment %}7{% else %}6{% endif %}" class="text-center text-muted py-4">No students found in Class {{ current_class }}.</td>
+                                    <td colspan="{% if current_class == '9' and automatic_roll_assignment %}8{% else %}7{% endif %}" class="text-center text-muted py-5">No students found in Class {{ current_class }}.</td>
                                 </tr>
                                 {% endfor %}
                             </tbody>
                         </table>
                     </div>
 
+                    {% if students %}
                     <div class="promotion-submit">
-                        {% if next_class and students %}
-                        <button type="submit" class="btn btn-success btn-lg rounded-pill">
-                            <i class="fas fa-level-up-alt me-2"></i>
-                            {% if current_class == '10' %}
-                            Move Selected to Old Students
-                            {% else %}
-                            Promote Selected to Class {{ next_class }}
+                        <div class="selected-count" aria-live="polite"><b id="selected-count">0</b>selected</div>
+                        <div class="action-groups">
+                            {% if next_class %}
+                            <div class="action-group">
+                                {% if promotion_targets %}
+                                <div class="destination-picker">
+                                    <label for="promote_target_class"><i class="fas fa-arrow-up"></i>Promote to</label>
+                                    <select id="promote_target_class" name="promote_target_class" class="form-select" aria-label="Destination class">
+                                        {% for value, label in promotion_targets %}
+                                        <option value="{{ value }}" {% if value == next_class %}selected{% endif %}>{{ label }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                                {% endif %}
+                                <button type="submit" name="action" value="promote" class="pm-btn pm-promote">
+                                    <i class="fas fa-level-up-alt"></i>
+                                    {% if current_class == '10' %}Move Selected to Old Students{% else %}Promote Selected to Class {{ next_class }}{% endif %}
+                                </button>
+                                {% if promotion_targets %}
+                                <button type="submit" name="action" value="promote_manual" class="pm-btn pm-manual">
+                                    <i class="fas fa-list-ol"></i> Promote Manually (Append Roll)
+                                </button>
+                                {% endif %}
+                            </div>
                             {% endif %}
-                        </button>
-                        {% endif %}
+                            {% if previous_class %}
+                            <div class="action-group">
+                                <div class="destination-picker">
+                                    <label for="demote_target_class"><i class="fas fa-arrow-down"></i>Demote to</label>
+                                    <select id="demote_target_class" name="demote_target_class" class="form-select" aria-label="Demotion destination class">
+                                        {% for value, label in demotion_targets %}
+                                        <option value="{{ value }}" {% if value == previous_class %}selected{% endif %}>{{ label }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                                <button type="submit" name="action" value="demote" class="pm-btn pm-demote">
+                                    <i class="fas fa-level-down-alt"></i> Demote Selected to Class {{ previous_class }}
+                                </button>
+                            </div>
+                            {% endif %}
+                        </div>
                     </div>
+                    {% endif %}
                 </form>
             </div>
         </div>
     </div>
 </section>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const selectAll = document.getElementById('select-all-students');
+        const boxes = Array.from(document.querySelectorAll('.student-select'));
+        const counter = document.getElementById('selected-count');
+        const buttons = document.querySelectorAll('.pm-btn');
+
+        function refresh() {
+            const count = boxes.filter(box => box.checked).length;
+            boxes.forEach(box => box.closest('tr').classList.toggle('is-selected', box.checked));
+            if (counter) counter.textContent = count;
+            buttons.forEach(button => button.disabled = count === 0);
+            if (selectAll) {
+                selectAll.checked = count > 0 && count === boxes.length;
+                selectAll.indeterminate = count > 0 && count < boxes.length;
+            }
+        }
+
+        if (selectAll) {
+            selectAll.addEventListener('change', function () {
+                boxes.forEach(box => box.checked = selectAll.checked);
+                refresh();
+            });
+        }
+        boxes.forEach(box => box.addEventListener('change', refresh));
+
+        buttons.forEach(button => button.addEventListener('click', function (event) {
+            const count = boxes.filter(box => box.checked).length;
+            const action = button.value === 'demote' ? 'demote' : 'promote';
+            if (!confirm('Are you sure you want to ' + action + ' ' + count + ' student(s)?')) {
+                event.preventDefault();
+            }
+        }));
+
+        window.addEventListener('pageshow', refresh);
+        refresh();
+    });
+</script>
 {% endblock %}

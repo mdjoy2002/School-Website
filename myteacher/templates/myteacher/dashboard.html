@@ -558,7 +558,7 @@
                     {% endif %}
                     <span class="badge-class">{{ class_students.count }} Students</span>
                 </div>
-                {% if teacher.is_class_teacher %}
+                {% if teacher.is_class_teacher or is_head_teacher %}
                     <a href="{% url 'myteacher:student_promotion' %}" class="td-btn-pill td-btn-outline td-promote">
                         <i class="fas fa-level-up-alt"></i>Promote Students
                     </a>

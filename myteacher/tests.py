@@ -2368,6 +2368,119 @@ class IDCardTests(TestCase):
 
 
 class StudentPromotionTests(TestCase):
+    def test_manual_promotion_skips_classes_and_appends_after_last_roll(self):
+        self.create_class_teacher('8')
+        existing = self.create_student('PROM1001', '10', 30)
+        student = self.create_student('PROM8001', '8', 5)
+
+        response = self.client.post(
+            reverse('myteacher:student_promotion'),
+            {
+                'selected_class': '8',
+                'action': 'promote_manual',
+                'promote_target_class': '10',
+                'promote_student': [str(student.pk)],
+            },
+        )
+
+        self.assertRedirects(
+            response,
+            f"{reverse('myteacher:student_promotion')}?selected_class=8",
+        )
+        student.refresh_from_db()
+        existing.refresh_from_db()
+        self.assertEqual(student.current_class, '10')
+        self.assertEqual(student.class_roll, 31)
+        self.assertEqual(existing.class_roll, 30)
+
+    def test_manual_demotion_appends_after_last_destination_roll(self):
+        self.create_class_teacher('10')
+        existing = self.create_student('DEM7001', '7', 30)
+        student = self.create_student('DEM1002', '10', 5)
+
+        response = self.client.post(
+            reverse('myteacher:student_promotion'),
+            {
+                'selected_class': '10',
+                'action': 'demote',
+                'demote_target_class': '7',
+                'promote_student': [str(student.pk)],
+            },
+        )
+
+        self.assertRedirects(
+            response,
+            f"{reverse('myteacher:student_promotion')}?selected_class=10",
+        )
+        student.refresh_from_db()
+        existing.refresh_from_db()
+        self.assertEqual(student.current_class, '7')
+        self.assertEqual(student.class_roll, 31)
+        self.assertEqual(existing.class_roll, 30)
+
+    def test_student_demotion_moves_to_previous_class(self):
+        self.create_class_teacher('10')
+        student = self.create_student('DEM1001', '10', 5)
+        student.photo = 'students/dem1001.jpg'
+        student.save(update_fields=['photo'])
+
+        page_response = self.client.get(
+            reverse('myteacher:student_promotion'),
+            {'selected_class': '10'},
+        )
+        self.assertContains(page_response, 'promotion-photo')
+        self.assertContains(page_response, 'students/dem1001.jpg')
+        self.assertContains(page_response, 'select-all-students')
+
+        response = self.client.post(
+            reverse('myteacher:student_promotion'),
+            {
+                'selected_class': '10',
+                'action': 'demote',
+                'promote_student': [str(student.pk)],
+            },
+        )
+
+        self.assertRedirects(
+            response,
+            f"{reverse('myteacher:student_promotion')}?selected_class=10",
+        )
+        student.refresh_from_db()
+        self.assertEqual(student.current_class, '9')
+        self.assertIsNone(student.old_student_year)
+        self.assertEqual(student.class_roll, 1)
+
+    def test_class_6_cannot_be_demoted(self):
+        self.create_class_teacher('6')
+        response = self.client.get(
+            reverse('myteacher:student_promotion'),
+            {'selected_class': '6'},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, 'Demote Selected')
+
+    def test_headmaster_dashboard_shows_promotion_option(self):
+        user = get_user_model().objects.create_user(
+            username='promotion-headmaster',
+            password='test-password',
+        )
+        Teacher.objects.create(
+            user=user,
+            teacher_id='HM-PROMOTION',
+            teacher_name='Headmaster',
+            designation='Headmaster',
+            mobile='01700000000',
+            email='promotion-headmaster@example.com',
+            teacher_img='teachers/promotion-headmaster.jpg',
+            is_class_teacher=False,
+        )
+        self.client.force_login(user)
+
+        response = self.client.get(reverse('myteacher:dashboard'))
+
+        self.assertContains(response, 'Promote Students')
+        self.assertContains(response, reverse('myteacher:student_promotion'))
+
     def create_class_teacher(self, class_level):
         user = get_user_model().objects.create_user(
             username=f'class-teacher-{class_level}',
@@ -6129,6 +6242,12 @@ class GroupSpecificSubjectTests(TestCase):
         )
         self.assertContains(response, 'ফলাফল কার্ড দেখুন')
         self.assertContains(response, expected_url)
+        self.assertContains(response, 'grade-a-plus')
+        self.assertContains(response, 'applyGradeColor')
+        self.assertContains(response, f'data-bs-target="#modal{self.arts_student.id}"')
+        self.assertContains(response, f'id="modal{self.arts_student.id}"')
+        self.assertContains(response, 'Student Details')
+        self.assertContains(response, 'Father\'s Name')
 
     def test_mark_entry_rejects_negative_marks_on_server(self):
         self.client.force_login(self.user)
