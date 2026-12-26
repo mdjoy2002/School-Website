@@ -2183,7 +2183,7 @@ def get_teacher_viewable_classes(teacher, user):
 
 def _finalized_subject_ids_for_class(class_level, exam_type, exam_year=None):
     final_marks = Mark.objects.filter(
-        student__current_class=class_level,
+        subject__class_level=class_level,
         exam_type=exam_type,
         is_final=True,
     )
@@ -2206,7 +2206,7 @@ def _get_combined_language_paper_key(subject):
     return None
 
 
-def _calculate_result_ranking_metrics(student, marks, class_subjects):
+def _calculate_result_ranking_metrics(student, marks, class_subjects, result_class=None):
     completed_marks = list(marks)
     has_marks = bool(completed_marks)
     entered_subject_ids = {mark.subject_id for mark in completed_marks}
@@ -2283,7 +2283,7 @@ def _calculate_result_ranking_metrics(student, marks, class_subjects):
         result_status = 'Fail'
     else:
         result_status = 'Pass'
-        if str(student.current_class) in ('9', '10') and compulsory_subject_count:
+        if str(result_class or student.current_class) in ('9', '10') and compulsory_subject_count:
             gpa_total = compulsory_gpa_total + optional_benefit
         else:
             gpa_total = compulsory_gpa_total
@@ -2381,8 +2381,20 @@ def get_student_result_summary(student, exam_type, exam_year=None):
         except (TypeError, ValueError):
             pass
 
+    mark_list = list(marks)
+    historical_class_levels = {
+        str(mark.subject.class_level)
+        for mark in mark_list
+        if mark.subject.class_level
+    }
+    result_class = (
+        next(iter(historical_class_levels))
+        if len(historical_class_levels) == 1
+        else str(student.current_class)
+    )
+
     finalized_subject_ids = _finalized_subject_ids_for_class(
-        student.current_class,
+        result_class,
         exam_type,
         exam_year,
     )
@@ -2397,7 +2409,7 @@ def get_student_result_summary(student, exam_type, exam_year=None):
         filtered_marks.append(mark)
     marks = filtered_marks
     class_subjects = list(Subject.objects.filter(
-        class_level=student.current_class,
+        class_level=result_class,
         pk__in=finalized_subject_ids,
         is_routine_only=False,
     ).order_by('subject_name'))
@@ -2732,7 +2744,15 @@ def get_student_result_summary(student, exam_type, exam_year=None):
         return f'{value}{suffix}'
 
     group_value = student.group if student.group else None
-    ranked_students = Student.objects.filter(current_class=student.current_class)
+    ranked_marks = Mark.objects.filter(
+        subject_id__in=finalized_subject_ids,
+        exam_type=exam_type,
+        is_final=True,
+    )
+    if exam_year is not None:
+        ranked_marks = ranked_marks.filter(exam_year=exam_year)
+    ranked_student_ids = ranked_marks.values_list('student_id', flat=True).distinct()
+    ranked_students = Student.objects.filter(pk__in=ranked_student_ids)
     if group_value is not None:
         ranked_students = ranked_students.filter(group=group_value)
     else:
@@ -2749,6 +2769,7 @@ def get_student_result_summary(student, exam_type, exam_year=None):
             candidate_student,
             candidate_marks,
             class_subjects,
+            result_class,
         )
         ranked_results.append({
             'student': candidate_student,
@@ -2797,6 +2818,7 @@ def get_student_result_summary(student, exam_type, exam_year=None):
 
     result_data = {
         'student': student,
+        'result_class': result_class,
         'marks': subject_results,
         'subject_count': subject_count,
         'total_marks': total_marks,
@@ -2815,7 +2837,7 @@ def get_student_result_summary(student, exam_type, exam_year=None):
         'highest_total_mark_in_class': highest_total_mark_in_class,
         'highest_scorers': highest_scorers,
         'highest_total_scope': (
-            f"Class {student.current_class}"
+            f"Class {result_class}"
             + (f" · {group_value} group" if group_value else '')
         ),
         'hide_class_ranking': False,
@@ -3756,7 +3778,7 @@ def _format_result_card_plain_text(result_data, exam_type, exam_year, result_pub
         '=' * 32,
         f"Student: {student.full_name}",
         f"Student ID: {student.student_id}",
-        f"Class: {student.current_class}",
+        f"Class: {result_data.get('result_class') or student.current_class}",
         f"Roll: {student.class_roll}",
         f"Exam: {exam_type}",
         f"Session: {exam_year}",
@@ -3853,16 +3875,16 @@ def student_result_verification_view(request, token):
         raise Http404
 
     student = get_object_or_404(Student, pk=student_id)
+    result_data = get_student_result_summary(student, exam_type, exam_year)
+    if not result_data['has_marks'] or not _has_nonzero_result_marks(result_data):
+        raise Http404
+    result_class = result_data['result_class']
     publication = StudentResultPublication.objects.filter(
-        class_level=student.current_class,
+        class_level=result_class,
         exam_type=exam_type,
         exam_year=exam_year,
     ).first()
     result_published = bool(publication and publication.is_published)
-
-    result_data = get_student_result_summary(student, exam_type, exam_year)
-    if not result_data['has_marks'] or not _has_nonzero_result_marks(result_data):
-        raise Http404
 
     if not result_published or request.GET.get('format') == 'text':
         plain_text_result = _format_result_card_plain_text(
@@ -3895,8 +3917,8 @@ def student_results_view(request):
 
     manual_result_batches = ManualASRBatch.objects.filter(action='result')
     result_classes = list(
-        Mark.objects.order_by('student__current_class')
-            .values_list('student__current_class', flat=True)
+        Mark.objects.order_by('subject__class_level')
+            .values_list('subject__class_level', flat=True)
             .distinct()
     )
     result_classes = sorted(
@@ -3911,7 +3933,7 @@ def student_results_view(request):
     exam_choices = []
     if selected_class:
         exam_choices = list(
-            Mark.objects.filter(student__current_class=selected_class)
+            Mark.objects.filter(subject__class_level=selected_class)
                 .order_by('exam_type')
                 .values_list('exam_type', flat=True)
                 .distinct()
@@ -3935,12 +3957,12 @@ def student_results_view(request):
     exam_years = []
     if selected_class and selected_exam:
         exam_years = [str(year) for year in Mark.objects.filter(
-            student__current_class=selected_class,
+            subject__class_level=selected_class,
             exam_type=selected_exam
         ).order_by('-exam_year').values_list('exam_year', flat=True).distinct()]
     elif selected_class:
         exam_years = [str(year) for year in Mark.objects.filter(
-            student__current_class=selected_class
+            subject__class_level=selected_class
         ).order_by('-exam_year').values_list('exam_year', flat=True).distinct()]
     if selected_class and selected_exam:
         manual_exam_labels = [
@@ -4025,7 +4047,7 @@ def student_results_view(request):
     if selected_class and selected_exam and selected_year:
         result_student_ids = list(
             Mark.objects.filter(
-                student__current_class=selected_class,
+                subject__class_level=selected_class,
                 exam_type=selected_exam,
                 exam_year=selected_year,
                 is_final=True,
@@ -4059,7 +4081,6 @@ def student_results_view(request):
             selected_student = get_object_or_404(
                 Student,
                 id=int(student_pk),
-                current_class=selected_class,
                 id__in=result_student_ids
             )
             student_summary = get_student_result_summary(selected_student, selected_exam, selected_year)
@@ -4205,7 +4226,7 @@ def student_results_pdf_view(request, student_id):
         request, student, selected_exam, selected_year
     )
     student_summary['result_published'] = StudentResultPublication.objects.filter(
-        class_level=student.current_class,
+        class_level=student_summary['result_class'],
         exam_type=selected_exam,
         exam_year=selected_year,
         is_published=True,
@@ -4215,7 +4236,7 @@ def student_results_pdf_view(request, student_id):
         teacher,
         request.user,
         'can_print_result_cards',
-        student.current_class,
+        student_summary['result_class'],
     ):
         return HttpResponseForbidden("Result card print permission denied.")
 
@@ -4282,8 +4303,8 @@ def student_results_summary_pdf_view(request):
         if not is_head_teacher:
             return HttpResponseForbidden('Only headmaster or assistant headmaster can download all-class reports.')
         class_levels = set(
-            marks.filter(student__current_class__in=reportable_classes)
-            .values_list('student__current_class', flat=True)
+            marks.filter(subject__class_level__in=reportable_classes)
+            .values_list('subject__class_level', flat=True)
         )
         class_levels.update(manual_result_batches.values_list('class_level', flat=True))
         class_levels = sorted(
@@ -4305,7 +4326,7 @@ def student_results_summary_pdf_view(request):
     result_groups = []
     for class_level in class_levels:
         student_ids = marks.filter(
-            student__current_class=class_level,
+            subject__class_level=class_level,
         ).values_list('student_id', flat=True).distinct()
         students = Student.objects.filter(pk__in=student_ids).order_by('class_roll', 'full_name')
         results = []

@@ -200,7 +200,7 @@
         <table class="tc-info">
             <tr>
                 <td class="label">Name</td><td class="value">{{ result_data.student.full_name }}</td>
-                <td class="label">Class</td><td class="value">Class {{ result_data.student.current_class }}</td>
+                <td class="label">Class</td><td class="value">Class {{ result_data.result_class|default:result_data.student.current_class }}</td>
             </tr>
             <tr>
                 <td class="label">Father</td><td class="value">{{ result_data.student.father_name }}</td>

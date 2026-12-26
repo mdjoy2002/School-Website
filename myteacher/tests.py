@@ -2465,6 +2465,58 @@ class StudentPromotionTests(TestCase):
         self.assertEqual(student.class_roll, 31)
         self.assertEqual(existing.class_roll, 30)
 
+    def test_promoted_student_result_card_keeps_original_exam_class(self):
+        self.create_class_teacher('6')
+        student = self.create_student('HIST6001', '6', 1)
+        subject = Subject.objects.create(
+            subject_name='Bangla',
+            subject_type='1',
+            religion='None',
+            class_level='6',
+            full_mark=Decimal('100.00'),
+        )
+        Mark.objects.create(
+            student=student,
+            subject=subject,
+            exam_type='Annual',
+            exam_year=2026,
+            objective_mark=Decimal('40.00'),
+            subjective_mark=Decimal('40.00'),
+            class_test_mark=Decimal('20.00'),
+            is_final=True,
+        )
+
+        student.current_class = '7'
+        student.save(update_fields=['current_class'])
+
+        summary = get_student_result_summary(student, 'Annual', 2026)
+        self.assertEqual(summary['result_class'], '6')
+
+        card = render_to_string(
+            'myteacher/result_card_display.html',
+            {'result_data': summary, 'selected_exam': 'Annual', 'selected_year': 2026},
+        )
+        self.assertIn('Class 6', card)
+
+        StudentResultPublication.objects.create(
+            class_level='6',
+            exam_type='Annual',
+            exam_year=2026,
+            is_published=True,
+        )
+        response = self.client.get(
+            reverse('myteacher:student_results'),
+            {
+                'class_level': '6',
+                'exam_type': 'Annual',
+                'exam_year': '2026',
+                'student_id': str(student.pk),
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Class 6')
+        self.assertNotContains(response, 'Class 7')
+
     def test_student_demotion_moves_to_previous_class(self):
         self.create_class_teacher('10')
         student = self.create_student('DEM1001', '10', 5)

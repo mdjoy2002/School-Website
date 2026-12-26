@@ -173,7 +173,7 @@
                                     <div class="rc-student-name">{{ student.full_name }}</div>
                                     <div class="rc-student-meta">Roll: {{ student.class_roll }} • ID: {{ student.student_id }}</div>
                                 </div>
-                                <div class="rc-student-class">{{ student.get_current_class_display }}</div>
+                                <div class="rc-student-class">{% if result_data and result_data.student.id == student.id %}Class {{ result_data.result_class|default:student.current_class }}{% else %}{{ student.get_current_class_display }}{% endif %}</div>
                             </a>
                         </div>
                         {% empty %}

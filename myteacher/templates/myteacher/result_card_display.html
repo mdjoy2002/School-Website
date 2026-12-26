@@ -192,7 +192,7 @@
     <table class="tc-info">
         <tr>
             <td class="l">Name</td><td class="v">{{ result_data.student.full_name }}</td>
-            <td class="l">Class</td><td class="v">Class {{ result_data.student.current_class }}</td>
+            <td class="l">Class</td><td class="v">Class {{ result_data.result_class|default:result_data.student.current_class }}</td>
         </tr>
         <tr>
             <td class="l">Father</td><td class="v">{{ result_data.student.father_name }}</td>

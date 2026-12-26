@@ -330,7 +330,7 @@
                         <strong>{{ result.student.full_name }}</strong>
                         <small>ID: {{ result.student.student_id }} · Father: {{ result.student.father_name }} · Mother: {{ result.student.mother_name }} · Group: {{ result.student.get_group_display|default:"N/A" }}</small>
                     </td>
-                    <td class="numeric summary-value"><span class="summary-scale">{{ result.student.current_class }}</span></td>
+                    <td class="numeric summary-value"><span class="summary-scale">{{ result.result_class|default:result.student.current_class }}</span></td>
                     {% for mark in result.subject_columns %}
                     <td class="subject-mark{% if mark.grade == 'F' %} failed-cell{% endif %}{% if mark.combined_pair_start %} pair-start{% elif mark.combined_pair_member %} pair-member{% endif %}">
                         {% if mark %}

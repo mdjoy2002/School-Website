@@ -363,7 +363,7 @@
 
                 <dl class="facts">
                     <div class="fact"><dt>Student ID</dt><dd>{{ result_data.student.student_id }}</dd></div>
-                    <div class="fact"><dt>Class</dt><dd>{{ result_data.student.current_class }}</dd></div>
+                    <div class="fact"><dt>Class</dt><dd>{{ result_data.result_class|default:result_data.student.current_class }}</dd></div>
                     <div class="fact"><dt>Roll</dt><dd>{{ result_data.student.class_roll }}</dd></div>
                     <div class="fact"><dt>Session</dt><dd>{{ selected_year }}</dd></div>
                 </dl>
