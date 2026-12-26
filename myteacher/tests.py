@@ -634,6 +634,10 @@ class JSCCertificateTests(TestCase):
         self.assertContains(response, 'JSC0002')
         self.assertContains(response, 'jsc-bulk-sheet')
         self.assertContains(response, 'Print / Save All as PDF')
+        self.assertContains(response, 'jsc-logo-transparent.png')
+        self.assertContains(response, 'duly passed the')
+        self.assertContains(response, 'MD. SALIM SARDER')
+        self.assertContains(response, 'bulkBand')
 
     def test_certificate_shows_annual_result_and_print_controls(self):
         response = self.client.get(
