@@ -934,6 +934,43 @@ class SMSManagementTests(TestCase):
 
         self.assertEqual(response.status_code, 400)
 
+    def test_old_student_year_list_returns_only_selected_year_students(self):
+        old_2026 = Student.objects.create(
+            photo='',
+            full_name='Old Student 2026',
+            father_name='Father',
+            mother_name='Mother',
+            student_id='OLD62026',
+            current_class='10',
+            class_roll=26,
+            mobile_num='01700000026',
+            old_student_year=2026,
+        )
+        Student.objects.create(
+            photo='',
+            full_name='Old Student 2025',
+            father_name='Father',
+            mother_name='Mother',
+            student_id='OLD62025',
+            current_class='10',
+            class_roll=25,
+            mobile_num='01700000025',
+            old_student_year=2025,
+        )
+        self.client.force_login(self.user)
+
+        response = self.client.get(
+            reverse('sms_management:students_for_class'),
+            {'old_student_year': '2026'},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        student_data = response.json()['students']
+        self.assertEqual(
+            [student['id'] for student in student_data],
+            [old_2026.pk],
+        )
+
     def test_selected_guardian_must_match_selected_class(self):
         form = SMSComposeForm(data={
             'gateway': 'bulksmsbd',

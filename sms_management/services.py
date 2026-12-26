@@ -203,8 +203,10 @@ def resolve_recipients(
         elif audience == 'old_students_all':
             queryset = Student.objects.filter(old_student_year__isnull=False)
         elif audience == 'old_students_year':
-            queryset = Student.objects.filter(
-                old_student_year=old_student_year,
+            queryset = (
+                students
+                if students
+                else Student.objects.filter(old_student_year=old_student_year)
             )
         elif audience == 'class_guardians':
             queryset = (

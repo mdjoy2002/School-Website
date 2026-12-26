@@ -302,6 +302,26 @@
                         </div>
                     </div>
                     {% endif %}
+                    {% if field.name == 'old_student_year' %}
+                    <div class="student-picker" id="old-student-picker" hidden>
+                        <div class="student-picker-heading">
+                            <label>পুরাতন শিক্ষার্থীদের ছবি ও নাম থেকে বাছাই করুন</label>
+                            <span class="student-count" id="old-student-count">০ জন নির্বাচিত</span>
+                        </div>
+                        <ul class="errorlist" id="old-selected-students-errors">
+                            {% for error in form.selected_students.errors %}<li>{{ error }}</li>{% endfor %}
+                        </ul>
+                        <div class="student-picker-actions">
+                            <button class="small-action" type="button" id="select-all-old-students">সবাইকে বাছাই</button>
+                            <button class="small-action" type="button" id="clear-old-students">বাছাই বাতিল</button>
+                        </div>
+                        <div class="student-grid" id="old-student-grid"
+                             data-students-url="{% url 'sms_management:students_for_class' %}"
+                             aria-live="polite">
+                            <div class="student-empty">শিক্ষার্থীদের তালিকা দেখতে একটি পুরাতন শিক্ষার্থীর সাল নির্বাচন করুন।</div>
+                        </div>
+                    </div>
+                    {% endif %}
                     {% endif %}
                 {% endfor %}
                 <button class="primary-button" type="submit"><span aria-hidden="true">➜</span> প্রাপক ও বার্তা যাচাই করুন</button>
@@ -441,8 +461,12 @@
     updateAudienceFields();
     scrollToAudienceOptions();
     const selectedClass = document.getElementById('id_selected_class');
+    const oldStudentYear = document.getElementById('id_old_student_year');
     const studentPicker = document.getElementById('student-picker');
     const studentGrid = document.getElementById('student-grid');
+    const oldStudentPicker = document.getElementById('old-student-picker');
+    const oldStudentGrid = document.getElementById('old-student-grid');
+    const oldStudentCount = document.getElementById('old-student-count');
     const studentCount = document.getElementById('student-count');
     const classesList = document.getElementById('id_classes');
     const classInputs = Array.from(classesList.querySelectorAll('input[type="checkbox"]'));
@@ -458,6 +482,12 @@
         ).length;
         const countLabel = `${checkedCount} জন শিক্ষার্থী নির্বাচিত`;
         studentCount.textContent = countLabel;
+        if (oldStudentCount) {
+            const oldCheckedCount = oldStudentGrid
+                ? oldStudentGrid.querySelectorAll('input[name="selected_students"]:checked').length
+                : 0;
+            oldStudentCount.textContent = `${oldCheckedCount} জন পুরাতন শিক্ষার্থী নির্বাচিত`;
+        }
         classStudentCount.textContent = checkedCount
             ? countLabel
             : 'কোনো শিক্ষার্থী নির্বাচিত নেই।';
@@ -671,6 +701,61 @@
         }
     }
 
+    async function loadOldStudentsForYear() {
+        if (!oldStudentPicker || !oldStudentGrid) return;
+        const isOldYearAudience = audienceField.value === 'old_students_year';
+        oldStudentPicker.hidden = !isOldYearAudience;
+        if (!isOldYearAudience) return;
+
+        const year = oldStudentYear ? oldStudentYear.value : '';
+        if (!year) {
+            oldStudentGrid.replaceChildren();
+            const empty = document.createElement('div');
+            empty.className = 'student-empty';
+            empty.textContent = 'শিক্ষার্থীদের তালিকা দেখতে একটি পুরাতন শিক্ষার্থীর সাল নির্বাচন করুন।';
+            oldStudentGrid.append(empty);
+            updateSelectedStudentCount();
+            return;
+        }
+
+        oldStudentGrid.replaceChildren();
+        const loading = document.createElement('div');
+        loading.className = 'student-empty';
+        loading.textContent = `${year} সালের পুরাতন শিক্ষার্থীদের তালিকা আনা হচ্ছে…`;
+        oldStudentGrid.append(loading);
+        try {
+            const url = new URL(oldStudentGrid.dataset.studentsUrl, window.location.origin);
+            url.searchParams.set('old_student_year', year);
+            const response = await fetch(url, {headers: {'Accept': 'application/json'}});
+            if (!response.ok) throw new Error('Old student list request failed.');
+            const data = await response.json();
+            if (
+                audienceField.value !== 'old_students_year'
+                || oldStudentYear.value !== year
+            ) return;
+            oldStudentGrid.replaceChildren();
+            if (!data.students.length) {
+                const empty = document.createElement('div');
+                empty.className = 'student-empty';
+                empty.textContent = `${year} সালে কোনো পুরাতন শিক্ষার্থী পাওয়া যায়নি।`;
+                oldStudentGrid.append(empty);
+            } else {
+                data.students.forEach(student => oldStudentGrid.append(renderStudentCard(student)));
+            }
+            updateSelectedStudentCount();
+        } catch (error) {
+            if (
+                audienceField.value !== 'old_students_year'
+                || oldStudentYear.value !== year
+            ) return;
+            oldStudentGrid.replaceChildren();
+            const failed = document.createElement('div');
+            failed.className = 'student-empty';
+            failed.textContent = 'পুরাতন শিক্ষার্থীদের তালিকা আনা যায়নি। আবার চেষ্টা করুন।';
+            oldStudentGrid.append(failed);
+        }
+    }
+
     classesList.classList.add('class-choice-list');
     classInputs.forEach(classInput => {
         classInput.addEventListener('change', () => {
@@ -684,6 +769,8 @@
     });
 
     selectedClass.addEventListener('change', loadStudentsForClass);
+    if (oldStudentYear) oldStudentYear.addEventListener('change', loadOldStudentsForYear);
+    if (audienceField.value === 'old_students_year') loadOldStudentsForYear();
     audienceField.addEventListener('change', () => {
         if (audienceField.value !== currentAudience) {
             selectedStudentIds.clear();
@@ -692,6 +779,14 @@
                 clearClassStudentGroup(classInput);
             });
             selectedClass.value = '';
+            if (oldStudentYear) oldStudentYear.value = '';
+            if (oldStudentGrid) {
+                oldStudentGrid.replaceChildren();
+                const empty = document.createElement('div');
+                empty.className = 'student-empty';
+                empty.textContent = 'শিক্ষার্থীদের তালিকা দেখতে একটি পুরাতন শিক্ষার্থীর সাল নির্বাচন করুন।';
+                oldStudentGrid.append(empty);
+            }
             studentGrid.replaceChildren();
             const empty = document.createElement('div');
             empty.className = 'student-empty';
@@ -702,6 +797,7 @@
         updateSelectedStudentCount();
         scrollToAudienceOptions();
         loadStudentsForClass();
+        loadOldStudentsForYear();
     });
     document.getElementById('select-all-students').addEventListener('click', () => {
         studentGrid.querySelectorAll('input[name="selected_students"]').forEach(input => {
@@ -713,6 +809,24 @@
     });
     document.getElementById('clear-students').addEventListener('click', () => {
         studentGrid.querySelectorAll('input[name="selected_students"]').forEach(input => {
+            input.checked = false;
+            selectedStudentIds.delete(input.value);
+            input.closest('.student-card').classList.remove('selected');
+        });
+        updateSelectedStudentCount();
+    });
+    document.getElementById('select-all-old-students')?.addEventListener('click', () => {
+        if (!oldStudentGrid) return;
+        oldStudentGrid.querySelectorAll('input[name="selected_students"]').forEach(input => {
+            input.checked = true;
+            selectedStudentIds.add(input.value);
+            input.closest('.student-card').classList.add('selected');
+        });
+        updateSelectedStudentCount();
+    });
+    document.getElementById('clear-old-students')?.addEventListener('click', () => {
+        if (!oldStudentGrid) return;
+        oldStudentGrid.querySelectorAll('input[name="selected_students"]').forEach(input => {
             input.checked = false;
             selectedStudentIds.delete(input.value);
             input.closest('.student-card').classList.remove('selected');

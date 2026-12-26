@@ -312,13 +312,23 @@ def delete_sent_recipient(request, campaign_id, recipient_id):
 @sms_admin_required
 def students_for_class(request):
     class_level = request.GET.get('class_level', '')
-    if class_level not in dict(SMSComposeForm.base_fields['selected_class'].choices):
-        return JsonResponse({'error': 'শ্রেণি নির্বাচনটি সঠিক নয়।'}, status=400)
+    old_student_year = request.GET.get('old_student_year', '')
 
-    students = Student.objects.filter(
-        current_class=class_level,
-        old_student_year__isnull=True,
-    ).order_by('class_roll', 'full_name')
+    if old_student_year:
+        try:
+            old_student_year = int(old_student_year)
+        except (TypeError, ValueError):
+            return JsonResponse({'error': 'পুরাতন শিক্ষার্থীর সাল সঠিক নয়।'}, status=400)
+        students = Student.objects.filter(
+            old_student_year=old_student_year,
+        ).order_by('full_name', 'class_roll')
+    elif class_level not in dict(SMSComposeForm.base_fields['selected_class'].choices):
+        return JsonResponse({'error': 'শ্রেণি নির্বাচনটি সঠিক নয়।'}, status=400)
+    else:
+        students = Student.objects.filter(
+            current_class=class_level,
+            old_student_year__isnull=True,
+        ).order_by('class_roll', 'full_name')
     student_data = []
     for student in students:
         try:

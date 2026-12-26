@@ -127,8 +127,24 @@ class SMSComposeForm(forms.Form):
         cleaned_data = super().clean()
         gateway = cleaned_data.get('gateway')
         audience = cleaned_data.get('audience')
-        if audience == 'old_students_year' and not cleaned_data.get('old_student_year'):
-            self.add_error('old_student_year', 'পুরাতন শিক্ষার্থীদের জন্য অন্তত একটি সাল নির্বাচন করুন।')
+        if audience == 'old_students_year':
+            old_student_year = cleaned_data.get('old_student_year')
+            selected_students = cleaned_data.get('selected_students')
+            if not old_student_year:
+                self.add_error('old_student_year', 'পুরাতন শিক্ষার্থীদের জন্য অন্তত একটি সাল নির্বাচন করুন।')
+            if not selected_students:
+                self.add_error(
+                    'selected_students',
+                    'নির্বাচিত সনের তালিকা থেকে অন্তত একজন পুরাতন শিক্ষার্থী বাছাই করুন।',
+                )
+            elif old_student_year and any(
+                str(student.old_student_year) != str(old_student_year)
+                for student in selected_students
+            ):
+                self.add_error(
+                    'selected_students',
+                    'শুধু বাছাই করা সনের পুরাতন শিক্ষার্থীদেরই নির্বাচন করা যাবে।',
+                )
         if audience == 'class_guardians':
             classes = cleaned_data.get('classes', [])
             selected_students = cleaned_data.get('selected_students')
