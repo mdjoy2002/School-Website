@@ -150,6 +150,7 @@ def dashboard(request):
                 office_staff=form.cleaned_data.get('selected_office_staff', ()),
                 test_number=form.cleaned_data.get('test_number', ''),
                 test_name=form.cleaned_data.get('test_name', ''),
+                old_student_year=form.cleaned_data.get('old_student_year', ''),
                 include_excluded=True,
             )
             if not recipients:
@@ -316,6 +317,7 @@ def students_for_class(request):
 
     students = Student.objects.filter(
         current_class=class_level,
+        old_student_year__isnull=True,
     ).order_by('class_roll', 'full_name')
     student_data = []
     for student in students:

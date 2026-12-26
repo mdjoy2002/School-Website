@@ -2684,9 +2684,61 @@ class OldStudentDetailsTests(TestCase):
         self.assertContains(response, 'src="/media/students/archived-photo.jpg"')
         self.assertContains(response, '@page { size: A4 landscape; margin: 9mm; }')
         self.assertContains(response, 'window.print()')
+        self.assertContains(response, '.old-student-table th')
+        self.assertContains(response, 'background: #14281f')
+        self.assertContains(response, 'Print selection')
+        self.assertContains(response, 'নির্দিষ্ট সাল')
+        self.assertContains(response, 'সাল সীমা')
+        self.assertContains(response, 'Print Selected')
+        self.assertContains(response, '@page { size: A4 landscape')
+        self.assertContains(response, 'table-layout: fixed')
+        self.assertContains(response, 'window.addEventListener(\'beforeprint\'')
+        self.assertEqual(response.context['available_years'], [2025])
 
         corner_response = self.client.get(reverse('myteacher:student_corner'))
         self.assertContains(corner_response, reverse('myteacher:old_student_details'))
+
+    def test_headmaster_can_restore_old_student_to_target_class_and_append_roll(self):
+        self.create_teacher('Headmaster', 'old-student-demotion')
+        existing = Student.objects.create(
+            photo='',
+            full_name='Existing Class 9',
+            father_name='Father',
+            mother_name='Mother',
+            student_id='CLS9001',
+            current_class='9',
+            class_roll=30,
+            shift='Day',
+            mobile_num='01711111111',
+        )
+        archived = Student.objects.create(
+            photo='',
+            full_name='Return to Class 9',
+            father_name='Father',
+            mother_name='Mother',
+            student_id='OLD9001',
+            current_class='10',
+            class_roll=12,
+            shift='Day',
+            mobile_num='01722222222',
+            old_student_year=2025,
+        )
+
+        response = self.client.post(
+            reverse('myteacher:old_student_demotion'),
+            {
+                'target_class': '9',
+                'student_ids': [str(archived.pk)],
+            },
+        )
+
+        self.assertRedirects(response, reverse('myteacher:old_student_details'))
+        archived.refresh_from_db()
+        existing.refresh_from_db()
+        self.assertEqual(archived.current_class, '9')
+        self.assertIsNone(archived.old_student_year)
+        self.assertEqual(archived.class_roll, 31)
+        self.assertEqual(existing.class_roll, 30)
 
     def test_non_headmaster_cannot_view_old_student_details(self):
         self.create_teacher('Assistant Headmaster', 'old-student-assistant')

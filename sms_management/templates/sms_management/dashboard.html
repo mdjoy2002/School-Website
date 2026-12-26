@@ -24,7 +24,46 @@
         .sms-management-page .page { width: min(1180px, calc(100% - 36px)); margin: 0 auto; padding: 28px 0 56px; }
         .sms-management-page .back-link { color: var(--muted); font-size: .9rem; text-decoration: none; }
         .sms-management-page .back-link:hover { color: var(--green); }
-        .sms-management-page .teacher-back-link { display: inline-flex; margin-bottom: 18px; color: var(--green-dark); font-weight: 750; }
+        .sms-management-page .teacher-back-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 9px;
+            margin-bottom: 18px;
+            min-height: 44px;
+            padding: 9px 15px 9px 11px;
+            border: 1px solid #cfe1d8;
+            border-radius: 999px;
+            background: linear-gradient(145deg, #ffffff, #edf6f1);
+            color: var(--green-dark);
+            font-weight: 800;
+            box-shadow: 0 7px 18px rgba(16, 42, 34, .08);
+            transition: transform .16s ease, box-shadow .16s ease, border-color .16s ease;
+        }
+        .sms-management-page .teacher-back-link::before {
+            content: "\f053";
+            width: 28px;
+            height: 28px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex: 0 0 28px;
+            border-radius: 50%;
+            background: var(--green);
+            color: #fff;
+            font-family: "Font Awesome 6 Free";
+            font-size: .72rem;
+            font-weight: 900;
+        }
+        .sms-management-page .teacher-back-link:hover {
+            transform: translateX(-3px);
+            border-color: #93bda9;
+            box-shadow: 0 10px 22px rgba(16, 42, 34, .13);
+            color: var(--green-dark);
+        }
+        .sms-management-page .teacher-back-link:focus-visible {
+            outline: 3px solid #f2b84b;
+            outline-offset: 3px;
+        }
         .hero {
             position: relative; overflow: hidden; min-height: 230px; padding: clamp(34px, 6vw, 64px);
             border-radius: 26px; background: linear-gradient(120deg, #073d36, #087954 68%, #20a776);
@@ -150,6 +189,7 @@
         @media (max-width: 850px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .layout { grid-template-columns: 1fr; } }
         @media (max-width: 520px) {
             .sms-management-page .page { width: min(100% - 22px, 1180px); padding-top: 12px; }
+            .sms-management-page .teacher-back-link { max-width: 100%; min-height: 42px; padding-right: 12px; font-size: .86rem; }
             .hero { min-height: 200px; padding: 27px 20px; border-radius: 19px; }
             .stats { gap: 9px; margin: 12px 0 15px; }
             .stat { min-height: 85px; gap: 9px; padding: 12px 10px; }
@@ -166,7 +206,7 @@
 <div class="sms-management-page">
 <div class="page">
     {% if user.teacher %}
-        <a class="back-link teacher-back-link" href="{% url 'myteacher:dashboard' %}">← নিজের Teacher Dashboard-এ ফিরুন</a>
+        <a class="back-link teacher-back-link" href="{% url 'myteacher:dashboard' %}">নিজের Teacher Dashboard-এ ফিরুন</a>
     {% endif %}
     <header class="hero">
         <div class="hero-inner">
@@ -370,6 +410,7 @@
     const audienceFields = {
         classes: ['class_guardians'],
         selected_class: ['selected_guardians'],
+        old_student_year: ['old_students_year'],
         selected_teachers: ['selected_teachers'],
         selected_office_staff: ['selected_office_staff'],
         test_name: ['test'],

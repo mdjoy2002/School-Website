@@ -2,56 +2,274 @@
 
 {% block content %}
 <style>
-    .old-student-page { max-width: 1440px; margin: 0 auto; padding: 24px; }
-    .old-student-table { min-width: 1100px; }
-    .old-student-table th, .old-student-table td { vertical-align: top; }
-    .old-student-photo { width: 36px; height: 44px; object-fit: cover; border-radius: 4px; }
+    .os{--g:#13795b;--gd:#0b4f3b;--mint:#eaf6f0;--line:#dbe7e1;--muted:#5d7169;max-width:1440px;margin:0 auto;padding:24px;color:#102a22;background:radial-gradient(circle at 0 0,#dff3ea 0,transparent 32rem),radial-gradient(circle at 100% 10%,#fdf0d5 0,transparent 28rem),#f4f8f6;border-radius:20px}
+    .os-hero{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:14px;padding:24px;margin-bottom:16px;border-radius:18px;color:#fff;background:linear-gradient(120deg,var(--gd),var(--g));border-bottom:5px solid #f2b84b}
+    .os-hero h1{margin:0;font-size:1.8rem;font-weight:800;color:#fff}
+    .os-hero p{margin:4px 0 0;opacity:.9}
+    .os-buttons{display:flex;flex-wrap:wrap;gap:10px}
+    .os-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:9px 18px;border:0;border-radius:11px;font-weight:700;text-decoration:none;cursor:pointer}
+    .os-btn:focus-visible{outline:3px solid #f2b84b;outline-offset:2px}
+    .os-btn:disabled{opacity:.45;cursor:not-allowed}
+    .os-light{background:#fff;color:var(--gd)}
+    .os-print{background:#f2b84b;color:#3b2a05}
+    .os-restore{background:#b45309;color:#fff}
+    .os-tools{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:16px}
+    .os-tools input{flex:1;max-width:420px;min-height:46px;padding:9px 14px;border:2px solid var(--line);border-radius:11px;font-size:16px;background:#fff}
+    .print-tools{display:flex;flex-wrap:wrap;align-items:end;gap:10px;margin-bottom:16px;padding:14px;border:1px solid var(--line);border-radius:14px;background:#fff}
+    .print-tool{display:flex;flex-direction:column;gap:5px}
+    .print-tool label{font-size:.78rem;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+    .print-tool select{min-width:150px;min-height:44px;padding:8px 10px;border:2px solid var(--line);border-radius:10px;background:#fff;color:#102a22;font-weight:700}
+    .print-tool-range{display:flex;gap:8px}
+    .print-tool-range[hidden]{display:none}
+    .old-student-year-card{background:#fff;border:1px solid var(--line);border-radius:18px;box-shadow:0 10px 28px rgba(16,42,34,.07);margin-bottom:22px;padding:16px}
+    .old-student-year{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;margin:0 0 12px;font-size:1.2rem;font-weight:800;color:var(--gd)}
+    .old-student-year span{font-size:.9rem;padding:4px 12px;border-radius:999px;background:var(--mint)}
+    .old-student-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:12px;padding:12px;border-radius:12px;background:#f8fbf9;border:1px solid var(--line)}
+    .old-student-actions label{display:inline-flex;align-items:center;gap:8px;margin:0;font-weight:700}
+    .old-student-actions select{min-width:150px;min-height:44px;border:2px solid var(--line);border-radius:10px;padding:8px 10px;background:#fff}
+    .os input[type=checkbox]{width:20px;height:20px;accent-color:var(--g);cursor:pointer}
+    .os-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:12px}
+    .old-student-table{width:100%;min-width:1100px;border-collapse:collapse;font-size:.85rem}
+    .old-student-table th,.old-student-table td{padding:10px;text-align:left;vertical-align:middle;border-bottom:1px solid var(--line)}
+    .old-student-table th{background:var(--mint);color:var(--gd);white-space:nowrap}
+    .old-student-table tbody tr:hover{background:#f6faf8}
+    .old-student-table tbody tr.is-selected{background:#fff5da}
+    .old-student-photo{width:40px;height:48px;object-fit:cover;border-radius:6px}
+
+    @media screen and (max-width:767px){
+        .os{padding:10px}
+        .os-hero{padding:18px}
+        .os-buttons,.os-buttons .os-btn,.os-tools input,.old-student-actions select,.old-student-actions .os-btn{width:100%;max-width:none}
+        .old-student-year-card{padding:10px}
+        .os-scroll{border:0;overflow:visible}
+        .old-student-table,.old-student-table tbody{display:block;min-width:0}
+        .old-student-table thead{display:none}
+        .old-student-table tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:12px;margin-bottom:12px;border:1px solid var(--line);border-radius:14px}
+        .old-student-table tbody tr[hidden]{display:none}
+        .old-student-table td{display:block;padding:0;border:0;overflow-wrap:anywhere}
+        .old-student-table td::before{content:attr(data-label);display:block;font-size:.75rem;color:var(--muted)}
+        .old-student-table .c-name{font-weight:800;font-size:1.05rem}
+    }
 
     @page { size: A4 landscape; margin: 9mm; }
     @media print {
-        body { background: #fff !important; }
-        nav, .no-print { display: none !important; }
-        .old-student-page { max-width: none; margin: 0; padding: 0; }
-        .old-student-year { break-after: avoid-page; page-break-after: avoid; }
-        .old-student-table {
-            width: 100%;
-            min-width: 0;
-            table-layout: fixed;
-            border-collapse: collapse;
-            font-size: 6.5pt;
+        * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        body { background: #fff !important; font-family: "Times New Roman", serif; }
+        nav, .no-print, .os-tools, .print-tools, .old-student-actions { display: none !important; }
+        .os { max-width: none; width: 100%; margin: 0; padding: 0; background: none; color: #000; border-radius: 0; }
+        .os-hero { display: flex; background: none !important; color: #000; border: 0; border-bottom: 1.5px solid #222; border-radius: 0; padding: 0 0 3mm; margin-bottom: 4mm; }
+        .os-hero h1 { color: #000; font-size: 16pt; }
+        .os-hero p { color: #444; font-size: 8pt; }
+        .old-student-year-card { border: 0; box-shadow: none; padding: 0; margin: 0 0 5mm; break-inside: auto; page-break-inside: auto; }
+        .old-student-year-card[hidden] { display: none !important; }
+        .old-student-year { break-after: avoid-page; page-break-after: avoid; color: #000; background: none; font-size: 11pt; margin: 0 0 2mm; }
+        .old-student-year span { display: none; }
+        .os-scroll { overflow: visible; border: 0; }
+        .old-student-table { width: 100%; min-width: 0; table-layout: fixed; border-collapse: collapse; font-size: 7pt; color: #000; }
+        .old-student-table th.no-print, .old-student-table td.no-print { display: none !important; }
+        .old-student-table th:nth-child(2), .old-student-table td:nth-child(2) { width: 4%; }
+        .old-student-table th:nth-child(3), .old-student-table td:nth-child(3) { width: 6%; }
+        .old-student-table th:nth-child(4), .old-student-table td:nth-child(4) { width: 11%; }
+        .old-student-table th:nth-child(5), .old-student-table td:nth-child(5) { width: 7%; }
+        .old-student-table th:nth-child(6), .old-student-table td:nth-child(6) { width: 5%; }
+        .old-student-table th:nth-child(7), .old-student-table td:nth-child(7) { width: 10%; }
+        .old-student-table th:nth-child(8), .old-student-table td:nth-child(8) { width: 10%; }
+        .old-student-table th:nth-child(9), .old-student-table td:nth-child(9) { width: 8%; }
+        .old-student-table th:nth-child(10), .old-student-table td:nth-child(10) { width: 8%; }
+        .old-student-table th:nth-child(11), .old-student-table td:nth-child(11) { width: 7%; }
+        .old-student-table th:nth-child(12), .old-student-table td:nth-child(12) { width: 7%; }
+        .old-student-table th:nth-child(13), .old-student-table td:nth-child(13) { width: 8%; }
+        .old-student-table th:nth-child(14), .old-student-table td:nth-child(14) { width: 9%; }
+        .old-student-photo { width: 25px; height: 32px; object-fit: cover; border-radius: 2px; }
+        .old-student-table th, .old-student-table td { border: 1px solid #333 !important; padding: 2.5px 3px !important; margin: 0; overflow-wrap: anywhere; word-break: break-word; white-space: normal; vertical-align: middle; background: #fff !important; color: #000 !important; }
+        .old-student-table th { background: #edf2ef !important; text-align: center; font-size: 6.5pt; font-weight: 700; }
+        .old-student-table tbody tr { break-inside: avoid; page-break-inside: avoid; }
+        .old-student-table tbody tr[hidden] { display: table-row !important; }
+        .old-student-table td::before { display: none; }
+        .old-student-table tbody tr.is-selected { background: none; }
+    }
+
+    html[data-bs-theme="dark"] body.pt-body .os,
+    html[data-theme="dark"] body.pt-body .os,
+    html:not([data-bs-theme="light"]):not([data-theme="light"]) body.pt-body .os {
+        --g: #35c395;
+        --gd: #1f9f78;
+        --mint: rgba(53, 195, 149, .12);
+        --line: rgba(255, 255, 255, .14);
+        --muted: #b1c7bb;
+        color: #edf7f1;
+        background: #08130f;
+    }
+
+    html[data-bs-theme="dark"] body.pt-body .old-student-year-card,
+    html[data-theme="dark"] body.pt-body .old-student-year-card,
+    html:not([data-bs-theme="light"]):not([data-theme="light"]) body.pt-body .old-student-year-card {
+        background: #14281f;
+        border-color: rgba(255, 255, 255, .14);
+        color: #edf7f1;
+    }
+
+    html[data-bs-theme="dark"] body.pt-body .old-student-actions,
+    html[data-bs-theme="dark"] body.pt-body .os-scroll,
+    html[data-theme="dark"] body.pt-body .old-student-actions,
+    html[data-theme="dark"] body.pt-body .os-scroll,
+    html:not([data-bs-theme="light"]):not([data-theme="light"]) body.pt-body .old-student-actions,
+    html:not([data-bs-theme="light"]):not([data-theme="light"]) body.pt-body .os-scroll {
+        background: #14281f;
+        border-color: rgba(255, 255, 255, .14);
+    }
+
+    html[data-bs-theme="dark"] body.pt-body .old-student-actions select,
+    html[data-theme="dark"] body.pt-body .old-student-actions select,
+    html:not([data-bs-theme="light"]):not([data-theme="light"]) body.pt-body .old-student-actions select,
+    html[data-bs-theme="dark"] body.pt-body .print-tool select,
+    html[data-theme="dark"] body.pt-body .print-tool select,
+    html:not([data-bs-theme="light"]):not([data-theme="light"]) body.pt-body .print-tool select,
+    html[data-bs-theme="dark"] body.pt-body .os-tools input,
+    html[data-theme="dark"] body.pt-body .os-tools input,
+    html:not([data-bs-theme="light"]):not([data-theme="light"]) body.pt-body .os-tools input {
+        color: #edf7f1 !important;
+        background: #10231b !important;
+        border-color: rgba(255, 255, 255, .18) !important;
+    }
+
+    html[data-bs-theme="dark"] body.pt-body .old-student-table th,
+    html[data-theme="dark"] body.pt-body .old-student-table th,
+    html:not([data-bs-theme="light"]):not([data-theme="light"]) body.pt-body .old-student-table th {
+        color: #edf7f1 !important;
+        background: #1b382b !important;
+    }
+
+    html[data-bs-theme="dark"] body.pt-body .old-student-table td,
+    html[data-bs-theme="dark"] body.pt-body .old-student-table td::before,
+    html[data-theme="dark"] body.pt-body .old-student-table td,
+    html[data-theme="dark"] body.pt-body .old-student-table td::before,
+    html:not([data-bs-theme="light"]):not([data-theme="light"]) body.pt-body .old-student-table td,
+    html:not([data-bs-theme="light"]):not([data-theme="light"]) body.pt-body .old-student-table td::before {
+        color: #edf7f1 !important;
+        border-color: rgba(255, 255, 255, .12) !important;
+    }
+
+    html[data-bs-theme="dark"] body.pt-body .old-student-table tbody tr:hover,
+    html[data-theme="dark"] body.pt-body .old-student-table tbody tr:hover,
+    html:not([data-bs-theme="light"]):not([data-theme="light"]) body.pt-body .old-student-table tbody tr:hover {
+        background: rgba(53, 195, 149, .10);
+    }
+
+    html[data-bs-theme="dark"] body.pt-body .old-student-table tbody tr.is-selected,
+    html[data-theme="dark"] body.pt-body .old-student-table tbody tr.is-selected,
+    html:not([data-bs-theme="light"]):not([data-theme="light"]) body.pt-body .old-student-table tbody tr.is-selected {
+        background: rgba(242, 184, 75, .12);
+    }
+
+    html[data-bs-theme="dark"] body.pt-body .print-tools,
+    html[data-theme="dark"] body.pt-body .print-tools,
+    html:not([data-bs-theme="light"]):not([data-theme="light"]) body.pt-body .print-tools {
+        background: #14281f;
+        border-color: rgba(255, 255, 255, .14);
+    }
+
+    @media print {
+        html[data-bs-theme="dark"] body.pt-body .os,
+        html[data-theme="dark"] body.pt-body .os {
+            background: #fff !important;
+            color: #000 !important;
         }
-        .old-student-photo { width: 27px; height: 34px; border-radius: 0; }
-        .old-student-table th, .old-student-table td {
-            border: 1px solid #444 !important;
-            padding: 3px !important;
-            overflow-wrap: anywhere;
+        html[data-bs-theme="dark"] body.pt-body .old-student-year-card,
+        html[data-theme="dark"] body.pt-body .old-student-year-card {
+            background: #fff !important;
+            border: 0 !important;
         }
-        .old-student-table thead { display: table-header-group; }
-        .old-student-table tr { break-inside: avoid; page-break-inside: avoid; }
+        html[data-bs-theme="dark"] body.pt-body .old-student-table th,
+        html[data-theme="dark"] body.pt-body .old-student-table th {
+            background: #edf2ef !important;
+            color: #000 !important;
+            border-color: #333 !important;
+        }
+        html[data-bs-theme="dark"] body.pt-body .old-student-table td,
+        html[data-theme="dark"] body.pt-body .old-student-table td {
+            background: #fff !important;
+            color: #000 !important;
+            border-color: #333 !important;
+        }
     }
 </style>
 
-<main class="old-student-page">
-    <div class="flex flex-wrap items-center justify-between gap-4 mb-6 no-print">
+<main class="os">
+    <div class="os-hero no-print">
         <div>
-            <h1 class="text-2xl font-extrabold text-slate-900">Old Student Details</h1>
-            <p class="text-sm text-slate-500 mt-1">Class 10 students grouped by 10 pass year.</p>
+            <h1>Old Student Details</h1>
+            <p>Class 10 students grouped by 10 pass year.</p>
         </div>
-        <div class="flex gap-3">
-            <a href="{% url 'myteacher:student_corner' %}" class="rounded-lg bg-slate-200 px-4 py-2 font-semibold text-slate-800">Back</a>
-            <button type="button" onclick="window.print()" class="rounded-lg bg-indigo-600 px-4 py-2 font-semibold text-white">
-                <i class="fas fa-print me-2"></i>Print A4
-            </button>
+        <div class="os-buttons">
+            <a href="{% url 'myteacher:student_corner' %}" class="os-btn os-light"><i class="fas fa-arrow-left"></i>Back</a>
+            <button type="button" id="print-header-button" class="os-btn os-print"><i class="fas fa-print"></i>Print / Save PDF (A4)</button>
         </div>
     </div>
 
+    <div class="os-tools no-print">
+        <input type="search" id="os-search" placeholder="নাম, ID, রোল বা মোবাইল দিয়ে খুঁজুন" aria-label="Search old students">
+        <strong id="os-total" aria-live="polite"></strong>
+    </div>
+
+    <div class="print-tools no-print">
+        <div class="print-tool">
+            <label for="print-mode">Print selection</label>
+            <select id="print-mode">
+                <option value="all">সব সাল</option>
+                <option value="specific">নির্দিষ্ট সাল</option>
+                <option value="range">সাল সীমা (থেকে–পর্যন্ত)</option>
+            </select>
+        </div>
+        <div class="print-tool" id="specific-year-tool" hidden>
+            <label for="print-specific-year">বাছাই করুন</label>
+            <select id="print-specific-year">
+                {% for year in available_years %}
+                <option value="{{ year }}">{{ year }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="print-tool" id="range-year-tools" hidden>
+            <label>সাল সীমা</label>
+            <div class="print-tool-range">
+                <select id="print-from-year" aria-label="From year">
+                    {% for year in available_years %}
+                    <option value="{{ year }}">{{ year }}</option>
+                    {% endfor %}
+                </select>
+                <select id="print-to-year" aria-label="To year">
+                    {% for year in available_years %}
+                    <option value="{{ year }}" {% if forloop.last %}selected{% endif %}>{{ year }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+        <button type="button" id="apply-print-filter" class="os-btn os-light"><i class="fas fa-filter"></i>Apply Filter</button>
+        <button type="button" id="print-filtered" class="os-btn os-print"><i class="fas fa-print"></i>Print Selected</button>
+    </div>
+
     {% for year_group in year_groups %}
-    <section class="mb-8">
-        <h2 class="old-student-year text-lg font-bold text-indigo-800 mb-2">10 Pass Year: {{ year_group.year }}</h2>
-        <div class="overflow-x-auto">
-            <table class="old-student-table w-full border-collapse text-left text-xs">
+    <section class="old-student-year-card" data-year="{{ year_group.year }}">
+        <h2 class="old-student-year">10 Pass Year: {{ year_group.year }} <span class="no-print">{{ year_group.students|length }} জন</span></h2>
+        <form id="old-student-form-{{ year_group.year }}" method="post" action="{% url 'myteacher:old_student_demotion' %}" class="old-student-actions no-print" onsubmit="return confirm('নির্বাচিত পুরাতন শিক্ষার্থীদের আবার active student হিসেবে ফিরিয়ে আনবেন?');">
+            {% csrf_token %}
+            <label><input type="checkbox" class="old-year-select-all"> সব বাছাই</label>
+            <label for="target_class_{{ year_group.year }}">Restore/Demote to</label>
+            <select id="target_class_{{ year_group.year }}" name="target_class" required>
+                <option value="10" selected>Class 10</option>
+                <option value="9">Class 9</option>
+                <option value="8">Class 8</option>
+                <option value="7">Class 7</option>
+                <option value="6">Class 6</option>
+            </select>
+            <button type="submit" class="os-btn os-restore"><i class="fas fa-rotate-left"></i>Restore / Demote Selected</button>
+            <strong class="os-count">0 selected</strong>
+        </form>
+        <div class="os-scroll">
+            <table class="old-student-table">
                 <thead>
-                    <tr class="bg-slate-100">
+                    <tr>
+                        <th scope="col" class="no-print">Select</th>
                         <th scope="col">No.</th>
                         <th scope="col">Photo</th>
                         <th scope="col">Student Name</th>
@@ -69,26 +287,21 @@
                 </thead>
                 <tbody>
                     {% for student in year_group.students %}
-                    <tr class="border-b border-slate-200">
-                        <td>{{ forloop.counter }}</td>
-                        <td>
-                            {% if student.photo %}
-                            <img class="old-student-photo" src="{{ student.photo.url }}" alt="{{ student.full_name }}">
-                            {% else %}
-                            -
-                            {% endif %}
-                        </td>
-                        <td>{{ student.full_name }}</td>
-                        <td>{{ student.student_id }}</td>
-                        <td>{{ student.class_roll }}</td>
-                        <td>{{ student.father_name }}</td>
-                        <td>{{ student.mother_name }}</td>
-                        <td>{{ student.mobile_num|default:'-' }}</td>
-                        <td>{{ student.date_of_birth|date:'d M Y'|default:'-' }}</td>
-                        <td>{{ student.gender|default:'-' }}</td>
-                        <td>{{ student.blood_group|default:'-' }}</td>
-                        <td>{{ student.get_group_display|default:'-' }}</td>
-                        <td>{{ student.religion|default:'-' }}</td>
+                    <tr class="os-row" data-search="{{ student.full_name|lower }} {{ student.student_id|lower }} {{ student.class_roll }} {{ student.mobile_num|default:'' }}">
+                        <td class="no-print" data-label="Select"><input type="checkbox" name="student_ids" value="{{ student.pk }}" form="old-student-form-{{ year_group.year }}" class="old-student-checkbox" aria-label="Select {{ student.full_name }}"></td>
+                        <td data-label="No.">{{ forloop.counter }}</td>
+                        <td data-label="Photo">{% if student.photo %}<img class="old-student-photo" src="{{ student.photo.url }}" alt="{{ student.full_name }}">{% else %}-{% endif %}</td>
+                        <td data-label="Student Name" class="c-name">{{ student.full_name }}</td>
+                        <td data-label="Student ID">{{ student.student_id }}</td>
+                        <td data-label="Roll">{{ student.class_roll }}</td>
+                        <td data-label="Father's Name">{{ student.father_name }}</td>
+                        <td data-label="Mother's Name">{{ student.mother_name }}</td>
+                        <td data-label="Mobile">{{ student.mobile_num|default:'-' }}</td>
+                        <td data-label="Date of Birth">{{ student.date_of_birth|date:'d M Y'|default:'-' }}</td>
+                        <td data-label="Gender">{{ student.gender|default:'-' }}</td>
+                        <td data-label="Blood Group">{{ student.blood_group|default:'-' }}</td>
+                        <td data-label="Group">{{ student.get_group_display|default:'-' }}</td>
+                        <td data-label="Religion">{{ student.religion|default:'-' }}</td>
                     </tr>
                     {% endfor %}
                 </tbody>
@@ -96,7 +309,120 @@
         </div>
     </section>
     {% empty %}
-    <p class="rounded-xl bg-white p-6 text-slate-500">No old students have been added yet.</p>
+    <p class="old-student-year-card">No old students have been added yet.</p>
     {% endfor %}
 </main>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const sections = Array.from(document.querySelectorAll('section.old-student-year-card'));
+    const search = document.getElementById('os-search');
+    const printMode = document.getElementById('print-mode');
+    const specificTool = document.getElementById('specific-year-tool');
+    const rangeTools = document.getElementById('range-year-tools');
+    const specificYear = document.getElementById('print-specific-year');
+    const fromYear = document.getElementById('print-from-year');
+    const toYear = document.getElementById('print-to-year');
+
+    function refresh(section) {
+        const boxes = Array.from(section.querySelectorAll('.old-student-checkbox'));
+        const visible = boxes.filter(box => !box.closest('tr').hidden);
+        const count = visible.filter(box => box.checked).length;
+        const selectAll = section.querySelector('.old-year-select-all');
+        boxes.forEach(box => box.closest('tr').classList.toggle('is-selected', box.checked));
+        if (selectAll) {
+            selectAll.checked = count > 0 && count === visible.length;
+            selectAll.indeterminate = count > 0 && count < visible.length;
+        }
+        section.querySelector('.os-count').textContent = count + ' selected';
+        section.querySelector('.os-restore').disabled = count === 0;
+    }
+
+    function yearMatches(section) {
+        const mode = printMode ? printMode.value : 'all';
+        const year = Number(section.dataset.year);
+        if (mode === 'specific') {
+            return String(year) === String(specificYear.value);
+        }
+        if (mode === 'range') {
+            const rawFrom = Number(fromYear.value);
+            const rawTo = Number(toYear.value);
+            const from = Math.min(rawFrom, rawTo);
+            const to = Math.max(rawFrom, rawTo);
+            return year >= from && year <= to;
+        }
+        return true;
+    }
+
+    function applyPrintFilter(onScreen) {
+        sections.forEach(section => {
+            const matches = yearMatches(section);
+            section.dataset.printHidden = matches ? 'false' : 'true';
+            section.hidden = onScreen ? (!matches || section.dataset.searchHidden === 'true') : !matches;
+            section.querySelectorAll('.os-row').forEach(row => {
+                if (!onScreen) row.hidden = false;
+            });
+            refresh(section);
+        });
+    }
+
+    function filter() {
+        const query = search.value.trim().toLowerCase();
+        let total = 0;
+        sections.forEach(section => {
+            let shown = 0;
+            section.querySelectorAll('.os-row').forEach(row => {
+                row.hidden = !row.dataset.search.includes(query);
+                if (row.hidden) row.querySelector('.old-student-checkbox').checked = false;
+                else shown++;
+            });
+            section.dataset.searchHidden = shown === 0 ? 'true' : 'false';
+            section.hidden = shown === 0 || section.dataset.printHidden === 'true';
+            total += shown;
+            refresh(section);
+        });
+        document.getElementById('os-total').textContent = 'মোট ' + total + ' জন';
+    }
+
+    function updatePrintMode() {
+        if (!printMode) return;
+        specificTool.hidden = printMode.value !== 'specific';
+        rangeTools.hidden = printMode.value !== 'range';
+    }
+
+    sections.forEach(section => {
+        section.addEventListener('change', event => {
+            if (event.target.classList.contains('old-year-select-all')) {
+                section.querySelectorAll('.os-row:not([hidden]) .old-student-checkbox').forEach(box => box.checked = event.target.checked);
+            }
+            refresh(section);
+        });
+    });
+
+    if (printMode) printMode.addEventListener('change', updatePrintMode);
+    if (search) search.addEventListener('input', filter);
+    document.getElementById('apply-print-filter')?.addEventListener('click', function () {
+        sections.forEach(section => section.dataset.printHidden = yearMatches(section) ? 'false' : 'true');
+        filter();
+    });
+    document.getElementById('print-filtered')?.addEventListener('click', function () {
+        applyPrintFilter(false);
+        window.print();
+        window.setTimeout(filter, 100);
+    });
+    document.getElementById('print-header-button')?.addEventListener('click', function () {
+        applyPrintFilter(false);
+        window.print();
+        window.setTimeout(filter, 100);
+    });
+    window.addEventListener('beforeprint', function () {
+        applyPrintFilter(false);
+    });
+    window.addEventListener('afterprint', function () {
+        window.setTimeout(filter, 100);
+    });
+    updatePrintMode();
+    filter();
+});
+</script>
 {% endblock %}

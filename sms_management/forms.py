@@ -56,6 +56,12 @@ class SMSComposeForm(forms.Form):
         required=False,
         label='শিক্ষার্থীর শ্রেণি',
     )
+    old_student_year = forms.ChoiceField(
+        choices=[('', 'প্রথমে সাল নির্বাচন করুন')],
+        required=False,
+        label='পুরাতন শিক্ষার্থীর সাল',
+        help_text='শিক্ষার্থীকে যেই সনে পুরাতন শিক্ষার্থী করা হয়েছে, সেই সাল অনুযায়ী প্রাপক দেখাবে।',
+    )
     selected_students = forms.ModelMultipleChoiceField(
         queryset=Student.objects.none(),
         required=False,
@@ -89,6 +95,16 @@ class SMSComposeForm(forms.Form):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        old_year_choices = list(
+            Student.objects.exclude(old_student_year__isnull=True)
+            .values_list('old_student_year', flat=True)
+            .distinct()
+            .order_by('-old_student_year')
+        )
+        self.fields['old_student_year'].choices = [
+            ('', 'প্রথমে সাল নির্বাচন করুন'),
+            *[(str(year), f'{year} সালের পুরাতন শিক্ষার্থী') for year in old_year_choices],
+        ]
         self.fields['selected_students'].queryset = Student.objects.order_by(
             'current_class', 'class_roll', 'full_name'
         )
@@ -111,6 +127,8 @@ class SMSComposeForm(forms.Form):
         cleaned_data = super().clean()
         gateway = cleaned_data.get('gateway')
         audience = cleaned_data.get('audience')
+        if audience == 'old_students_year' and not cleaned_data.get('old_student_year'):
+            self.add_error('old_student_year', 'পুরাতন শিক্ষার্থীদের জন্য অন্তত একটি সাল নির্বাচন করুন।')
         if audience == 'class_guardians':
             classes = cleaned_data.get('classes', [])
             selected_students = cleaned_data.get('selected_students')

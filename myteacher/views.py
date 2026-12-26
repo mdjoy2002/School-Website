@@ -1632,7 +1632,56 @@ def old_student_details_view(request):
 
     return render(request, 'myteacher/old_student_details.html', {
         'year_groups': year_groups,
+        'available_years': [year_group['year'] for year_group in year_groups],
     })
+
+
+@login_required
+@require_POST
+def old_student_demotion_view(request):
+    teacher = getattr(request.user, 'teacher', None)
+    if not teacher or teacher.designation != 'Headmaster':
+        return HttpResponseForbidden("শুধুমাত্র প্রধান শিক্ষক পুরাতন শিক্ষার্থীদের তথ্য পরিবর্তন করতে পারবেন।")
+
+    target_class = request.POST.get('target_class')
+    if target_class not in [value for value, _ in Student.CLASS_CHOICES]:
+        return HttpResponseBadRequest("বৈধ ক্লাস নির্বাচন করুন।")
+
+    student_ids = request.POST.getlist('student_ids')
+    if not student_ids:
+        return HttpResponseBadRequest("অন্তত একজন পুরাতন শিক্ষার্থী নির্বাচন করুন।")
+
+    old_students = list(Student.objects.filter(
+        pk__in=student_ids,
+        old_student_year__isnull=False,
+    ).order_by('old_student_year', 'class_roll', 'full_name'))
+    if not old_students:
+        return HttpResponseBadRequest("কোনো বৈধ পুরাতন শিক্ষার্থী নির্বাচন করা হয়নি।")
+
+    target_max_roll = Student.objects.filter(
+        current_class=target_class,
+        old_student_year__isnull=True,
+    ).aggregate(max_roll=Max('class_roll'))['max_roll'] or 0
+
+    with transaction.atomic():
+        for student in old_students:
+            previous_class = student.current_class
+            target_max_roll += 1
+            student.class_roll = target_max_roll
+            student.current_class = target_class
+            student.old_student_year = None
+            student.save(update_fields=['class_roll', 'current_class', 'old_student_year'])
+            StudentPromotionHistory.objects.create(
+                student=student,
+                from_class=previous_class,
+                to_class=target_class,
+            )
+
+    messages.success(
+        request,
+        f'{len(old_students)} জন পুরাতন শিক্ষার্থী ক্লাস {target_class}-এ ফিরিয়ে আনা হয়েছে।',
+    )
+    return redirect('myteacher:old_student_details')
 
 
 @login_required

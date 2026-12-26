@@ -339,6 +339,87 @@ class SMSManagementTests(TestCase):
         with self.assertRaises(ValueError):
             normalize_phone_number('01000000000')
 
+    def test_old_student_audience_can_target_all_old_students(self):
+        old_student = Student.objects.create(
+            photo='',
+            full_name='Former Student 2026',
+            father_name='Old Father',
+            mother_name='Old Mother',
+            student_id='T100021',
+            current_class='10',
+            class_roll=21,
+            mobile_num='01700000021',
+            old_student_year=2026,
+        )
+        recipients, excluded, duplicates = resolve_recipients('old_students_all')
+        old_recipient_ids = {
+            student_id
+            for recipient in recipients
+            for student_id in recipient['student_ids']
+        }
+        self.assertIn(old_student.pk, old_recipient_ids)
+        self.assertNotIn(self.student.pk, old_recipient_ids)
+        self.assertEqual(excluded, 0)
+        self.assertEqual(duplicates, 0)
+
+    def test_old_student_audience_can_target_only_selected_year(self):
+        old_2026 = Student.objects.create(
+            photo='',
+            full_name='Old 2026',
+            father_name='Father 2026',
+            mother_name='Mother 2026',
+            student_id='T100022',
+            current_class='10',
+            class_roll=22,
+            mobile_num='01700000022',
+            old_student_year=2026,
+        )
+        old_2025 = Student.objects.create(
+            photo='',
+            full_name='Old 2025',
+            father_name='Father 2025',
+            mother_name='Mother 2025',
+            student_id='T100023',
+            current_class='10',
+            class_roll=23,
+            mobile_num='01700000023',
+            old_student_year=2025,
+        )
+
+        recipients, excluded, duplicates = resolve_recipients(
+            'old_students_year',
+            old_student_year='2026',
+        )
+        recipient_ids = {
+            student_id
+            for recipient in recipients
+            for student_id in recipient['student_ids']
+        }
+        self.assertIn(old_2026.pk, recipient_ids)
+        self.assertNotIn(old_2025.pk, recipient_ids)
+        self.assertNotIn(self.student.pk, recipient_ids)
+        self.assertEqual(excluded, 0)
+        self.assertEqual(duplicates, 0)
+
+    def test_old_student_year_dropdown_uses_old_student_year_value(self):
+        Student.objects.create(
+            photo='',
+            full_name='Old Student 2026',
+            father_name='Father',
+            mother_name='Mother',
+            student_id='T100024',
+            current_class='10',
+            class_roll=24,
+            mobile_num='01700000024',
+            old_student_year=2026,
+        )
+
+        form = SMSComposeForm()
+        choices = dict(form.fields['old_student_year'].choices)
+
+        self.assertIn('2026', choices)
+        self.assertEqual(choices['2026'], '2026 সালের পুরাতন শিক্ষার্থী')
+
     def test_class_guardians_are_deduplicated_by_phone(self):
         Student.objects.create(
             photo='',
@@ -1265,6 +1346,8 @@ class SMSManagementTests(TestCase):
         self.assertEqual(sms_response.status_code, 200)
         self.assertContains(sms_response, 'MyTeacher Portal')
         self.assertContains(sms_response, 'Administrator Contact')
+        self.assertContains(sms_response, 'নিজের Teacher Dashboard-এ ফিরুন')
+        self.assertContains(sms_response, 'teacher-back-link')
         self.assertContains(
             sms_response,
             f'href="{reverse("myteacher:dashboard")}"',

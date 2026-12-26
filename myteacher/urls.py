@@ -21,6 +21,7 @@ urlpatterns = [
     path('view-routine/', views.view_routine, name='view_routine'),
     path('student-corner/', views.student_corner_view, name='student_corner'),
     path('old-students/', views.old_student_details_view, name='old_student_details'),
+    path('old-students/demote/', views.old_student_demotion_view, name='old_student_demotion'),
     path('student-list-report/', views.student_list_report_view, name='student_list_report'),
     path('student-promotion/', views.student_promotion_view, name='student_promotion'),
     path('id-cards/', views.id_cards_view, name='id_cards'),

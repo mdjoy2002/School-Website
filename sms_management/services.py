@@ -124,6 +124,7 @@ def resolve_recipients(
     office_staff=(),
     test_number='',
     test_name='',
+    old_student_year='',
     include_excluded=False,
 ):
     recipients = {}
@@ -181,15 +182,30 @@ def resolve_recipients(
             'office_staff_id': office_staff.pk if office_staff else None,
         }
 
-    guardian_audiences = {'all_guardians', 'class_guardians', 'selected_guardians', 'everyone'}
+    guardian_audiences = {
+        'all_guardians',
+        'class_guardians',
+        'selected_guardians',
+        'old_students_all',
+        'old_students_year',
+        'everyone',
+    }
     teacher_audiences = {'all_teachers', 'selected_teachers', 'everyone'}
     office_staff_audiences = {'all_office_staff', 'selected_office_staff', 'everyone'}
 
     if audience in guardian_audiences:
         from students.models import Student
 
-        if audience == 'all_guardians' or audience == 'everyone':
+        if audience == 'all_guardians':
+            queryset = Student.objects.filter(old_student_year__isnull=True)
+        elif audience == 'everyone':
             queryset = Student.objects.all()
+        elif audience == 'old_students_all':
+            queryset = Student.objects.filter(old_student_year__isnull=False)
+        elif audience == 'old_students_year':
+            queryset = Student.objects.filter(
+                old_student_year=old_student_year,
+            )
         elif audience == 'class_guardians':
             queryset = (
                 students

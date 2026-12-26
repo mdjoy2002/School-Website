@@ -512,6 +512,18 @@
             color: #edf7f1 !important;
             border-color: rgba(255, 255, 255, .14) !important;
         }
+        html[data-bs-theme="dark"] body.pt-body :is(.td-card, .td-profile-card, .td-panel-head, .td-action),
+        html[data-theme="dark"] body.pt-body :is(.td-card, .td-profile-card, .td-panel-head, .td-action),
+        html:not([data-bs-theme="light"]):not([data-theme="light"]) body.pt-body :is(.td-card, .td-profile-card, .td-panel-head, .td-action) {
+            background-color: #14281f !important;
+            color: #edf7f1 !important;
+            border-color: rgba(255, 255, 255, .14) !important;
+        }
+        html[data-bs-theme="dark"] body.pt-body :is(.td-table, .td-table th, .td-table td, .td-name, .td-id, .td-panel-title, .td-action-text),
+        html[data-theme="dark"] body.pt-body :is(.td-table, .td-table th, .td-table td, .td-name, .td-id, .td-panel-title, .td-action-text),
+        html:not([data-bs-theme="light"]):not([data-theme="light"]) body.pt-body :is(.td-table, .td-table th, .td-table td, .td-name, .td-id, .td-panel-title, .td-action-text) {
+            color: #edf7f1 !important;
+        }
         @media (prefers-color-scheme: dark) {
             html:not([data-bs-theme="light"]):not([data-theme="light"]) body.pt-body :is(
                 .bg-white, .bg-slate-50, .bg-slate-100, .bg-slate-200
