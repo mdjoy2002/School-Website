@@ -360,6 +360,9 @@
         <label for="jscPositionInput">Position
             <input id="jscPositionInput" type="text" maxlength="30" value="{{ result_data.position_display }}">
         </label>
+        <label for="jscRollInput">Bearing Roll
+            <input id="jscRollInput" type="text" maxlength="30" required value="{{ jsc_historical_roll|default:'—' }}">
+        </label>
         <label for="jscIssueDateInput">Issue date
             <input id="jscIssueDateInput" type="date" required value="{{ generated_on|date:'Y-m-d' }}">
         </label>
@@ -435,7 +438,7 @@
                 <div class="jsc-line"><span class="lb">and</span><span class="fl jsc-script-name">{{ student.mother_name|default:"" }}</span></div>
                 <div class="jsc-line"><span class="lb">of</span><span class="fl jsc-script-name">Khondokar Naser Uddin High School</span></div>
                 <div class="jsc-line">
-                    <span class="lb">bearing Roll</span><span class="fl sm jsc-script-name">{{ jsc_historical_roll|default:"—" }}</span>
+                    <span class="lb">bearing Roll</span><span class="fl sm jsc-script-name" id="jscRollDisplay">{{ jsc_historical_roll|default:"—" }}</span>
                     <span class="lb">No.</span><span class="fl jsc-script-name">{{ student.student_id|default:"—" }}</span>
                     <span class="lb" id="jscPassPhrase">{% if result_data.result_status|lower == "pass" or result_data.result_status|lower == "passed" %}duly passed the{% else %}appeared in the{% endif %}</span>
                 </div>
@@ -585,12 +588,14 @@
     var gpaInput = document.getElementById('jscGpaInput');
     var resultInput = document.getElementById('jscResultInput');
     var positionInput = document.getElementById('jscPositionInput');
+    var rollInput = document.getElementById('jscRollInput');
     var issueDateInput = document.getElementById('jscIssueDateInput');
     var gpaDisplay = document.getElementById('jscGpaDisplay');
     var resultDisplay = document.getElementById('jscResultDisplay');
     var passPhrase = document.getElementById('jscPassPhrase');
     var positionDisplay = document.getElementById('jscPositionDisplay');
     var positionContainer = document.getElementById('jscPositionContainer');
+    var rollDisplay = document.getElementById('jscRollDisplay');
     var issueDateDisplay = document.getElementById('jscIssueDateDisplay');
 
     form.addEventListener('submit', function (event) {
@@ -604,6 +609,7 @@
         gpaDisplay.textContent = Number(gpaInput.value).toFixed(2);
         resultDisplay.textContent = result;
         passPhrase.textContent = result === 'Pass' ? 'duly passed the' : 'appeared in the';
+        rollDisplay.textContent = rollInput.value.trim() || '—';
         positionDisplay.textContent = position;
         positionContainer.hidden = position.length === 0;
         issueDateDisplay.textContent = monthNames[Number(dateParts[1]) - 1] + ' ' + Number(dateParts[2]) + ', ' + dateParts[0];

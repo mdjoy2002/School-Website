@@ -2865,6 +2865,17 @@ def get_student_result_summary(student, exam_type, exam_year=None):
 
 
 def _get_jsc_historical_roll(student, exam_year):
+    roll_snapshot = Mark.objects.filter(
+        student=student,
+        exam_type='Annual',
+        exam_year=exam_year,
+        is_final=True,
+        subject__class_level='8',
+        student_roll_snapshot__isnull=False,
+    ).values_list('student_roll_snapshot', flat=True).first()
+    if roll_snapshot is not None:
+        return roll_snapshot
+
     promotion = student.promotion_history.filter(
         from_class='8',
         from_roll__isnull=False,

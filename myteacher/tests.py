@@ -742,7 +742,8 @@ class JSCCertificateTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'JSC0001')
-        self.assertContains(response, 'jsc-script-name">7</span>')
+        self.assertContains(response, 'id="jscRollDisplay">1</span>')
+        self.assertContains(response, 'id="jscRollInput"')
 
     def test_non_headmaster_cannot_access_certificate_generator(self):
         self.client.logout()

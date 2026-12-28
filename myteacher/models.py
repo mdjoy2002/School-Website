@@ -165,6 +165,11 @@ class Mark(models.Model):
     
     student = models.ForeignKey(Student, on_delete=models.CASCADE, verbose_name="Student")
     subject = models.ForeignKey(Subject, on_delete=models.CASCADE, verbose_name="Subject")
+    student_roll_snapshot = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        verbose_name="Student Class Roll at Mark Entry",
+    )
     
     objective_mark = models.DecimalField(max_digits=5, decimal_places=2, default=0)
     subjective_mark = models.DecimalField(max_digits=5, decimal_places=2, default=0)
@@ -208,6 +213,20 @@ class Mark(models.Model):
                 })
 
     def save(self, *args, **kwargs):
+        if self.student_roll_snapshot is None:
+            if str(self.student.current_class) == '8' or str(self.subject.class_level) == '8':
+                if str(self.subject.class_level) == '8':
+                    promotion_roll = (
+                        self.student.promotion_history.filter(
+                            from_class='8',
+                            from_roll__isnull=False,
+                        ).order_by('-promoted_at').values_list('from_roll', flat=True).first()
+                    )
+                    self.student_roll_snapshot = (
+                        promotion_roll
+                        if promotion_roll is not None
+                        else self.student.class_roll
+                    )
         self.full_clean()
         super().save(*args, **kwargs)
 
