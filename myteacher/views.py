@@ -1668,6 +1668,7 @@ def old_student_demotion_view(request):
     with transaction.atomic():
         for student in old_students:
             previous_class = student.current_class
+            previous_roll = student.class_roll
             target_max_roll += 1
             student.class_roll = target_max_roll
             student.current_class = target_class
@@ -1677,6 +1678,8 @@ def old_student_demotion_view(request):
                 student=student,
                 from_class=previous_class,
                 to_class=target_class,
+                from_roll=previous_roll,
+                to_roll=target_max_roll,
             )
 
     messages.success(
@@ -1938,6 +1941,7 @@ def student_promotion_view(request):
                 with transaction.atomic():
                     for student in selected_students:
                         previous_class_value = student.current_class
+                        previous_roll = student.class_roll
                         target_max_roll += 1
                         student.class_roll = target_max_roll
                         student.current_class = target_class
@@ -1946,6 +1950,8 @@ def student_promotion_view(request):
                             student=student,
                             from_class=previous_class_value,
                             to_class=target_class,
+                            from_roll=previous_roll,
+                            to_roll=target_max_roll,
                         )
                         moved_count += 1
 
@@ -1985,6 +1991,7 @@ def student_promotion_view(request):
                     for student in selected_students:
                         target_max_roll += 1
                         previous_class_value = student.current_class
+                        previous_roll = student.class_roll
                         student.class_roll = target_max_roll
                         student.current_class = target_class
                         student.save(update_fields=['class_roll', 'current_class'])
@@ -1992,6 +1999,8 @@ def student_promotion_view(request):
                             student=student,
                             from_class=previous_class_value,
                             to_class=target_class,
+                            from_roll=previous_roll,
+                            to_roll=target_max_roll,
                         )
                         promoted_count += 1
                 status = f'{promoted_count} জন ছাত্র/ছাত্রী ক্লাস {target_class} এ প্রোমোট হয়েছে।'
@@ -2021,9 +2030,17 @@ def student_promotion_view(request):
                 for student in selected_students:
                     group_key = (student.group or '') if selected_class == '9' else ''
                     group_rolls[group_key] = group_rolls.get(group_key, 0) + 1
+                    previous_roll = student.class_roll
                     student.class_roll = group_rolls[group_key]
                     student.current_class = next_class
                     student.save(update_fields=['class_roll', 'current_class'])
+                    StudentPromotionHistory.objects.create(
+                        student=student,
+                        from_class=selected_class,
+                        to_class=next_class,
+                        from_roll=previous_roll,
+                        to_roll=student.class_roll,
+                    )
                     promoted_count += 1
         else:
             for student_id in selected_ids:
@@ -2847,6 +2864,33 @@ def get_student_result_summary(student, exam_type, exam_year=None):
     return result_data
 
 
+def _get_jsc_historical_roll(student, exam_year):
+    promotion = student.promotion_history.filter(
+        from_class='8',
+        from_roll__isnull=False,
+    ).order_by('-promoted_at').first()
+    if promotion:
+        return promotion.from_roll
+
+    for batch in ManualASRBatch.objects.filter(
+        action='result',
+        class_level='8',
+        exam_year=exam_year,
+    ).order_by('-created_at'):
+        entry = batch.students.filter(
+            student_id__iexact=student.student_id,
+        ).exclude(roll_no='').first()
+        if entry:
+            return entry.roll_no
+        entry = batch.students.filter(
+            full_name__iexact=student.full_name,
+        ).exclude(roll_no='').first()
+        if entry:
+            return entry.roll_no
+
+    return student.class_roll
+
+
 @login_required
 def jsc_certificate_view(request):
     teacher = getattr(request.user, 'teacher', None)
@@ -2877,12 +2921,12 @@ def jsc_certificate_view(request):
         student_ids = annual_class_eight_marks.filter(
             exam_year=selected_year,
         ).values_list('student_id', flat=True).distinct()
-        passing_students = []
+        certificate_students = []
         for student in Student.objects.filter(pk__in=student_ids).order_by('class_roll', 'full_name'):
             result_data = get_student_result_summary(student, 'Annual', selected_year)
-            if result_data['has_marks'] and result_data['result_status'] == 'Pass':
-                passing_students.append(student)
-        students = passing_students
+            if result_data['has_marks']:
+                certificate_students.append(student)
+        students = certificate_students
 
     return render(request, 'myteacher/jsc_certificate.html', {
         'exam_years': exam_years,
@@ -2915,13 +2959,14 @@ def jsc_certificate_print_view(request, student_id):
         raise Http404
 
     result_data = get_student_result_summary(student, 'Annual', exam_year)
-    if not result_data['has_marks'] or result_data['result_status'] != 'Pass':
+    if not result_data['has_marks']:
         raise Http404
 
     return render(request, 'myteacher/jsc_certificate.html', {
         'student': student,
         'result_data': result_data,
         'exam_year': exam_year,
+        'jsc_historical_roll': _get_jsc_historical_roll(student, exam_year),
         'certificate_number': f"JSC-{exam_year}-{student.student_id or student.pk}",
         'generated_on': timezone.localdate(),
     })
@@ -2959,10 +3004,11 @@ def jsc_certificate_bulk_print_view(request):
         if not has_annual_marks:
             continue
         result_data = get_student_result_summary(student, 'Annual', exam_year)
-        if result_data['has_marks'] and result_data['result_status'] == 'Pass':
+        if result_data['has_marks']:
             certificates.append({
                 'student': student,
                 'result_data': result_data,
+                'jsc_historical_roll': _get_jsc_historical_roll(student, exam_year),
                 'certificate_number': f"JSC-{exam_year}-{student.student_id or student.pk}",
             })
 

@@ -222,7 +222,7 @@
                 <div class="jsc-line"><span class="lb">and</span><span class="fl jsc-script-name">{{ certificate.student.mother_name|default:"" }}</span></div>
                 <div class="jsc-line"><span class="lb">of</span><span class="fl jsc-script-name">Khondokar Naser Uddin High School</span></div>
                 <div class="jsc-line">
-                    <span class="lb">bearing Roll</span><span class="fl sm jsc-script-name">{{ certificate.student.class_roll|default:"—" }}</span>
+                    <span class="lb">bearing Roll</span><span class="fl sm jsc-script-name">{{ certificate.jsc_historical_roll|default:"—" }}</span>
                     <span class="lb">No.</span><span class="fl jsc-script-name">{{ certificate.student.student_id|default:"—" }}</span>
                     <span class="lb">{% if certificate.result_data.result_status|lower == "pass" or certificate.result_data.result_status|lower == "passed" %}duly passed the{% else %}appeared in the{% endif %}</span>
                 </div>
@@ -354,6 +354,7 @@
         <label for="jscResultInput">Pass / Fail
             <select id="jscResultInput">
                 <option value="Pass" {% if result_data.result_status == 'Pass' %}selected{% endif %}>Pass</option>
+                <option value="Fail" {% if result_data.result_status == 'Fail' %}selected{% endif %}>Fail</option>
             </select>
         </label>
         <label for="jscPositionInput">Position
@@ -434,7 +435,7 @@
                 <div class="jsc-line"><span class="lb">and</span><span class="fl jsc-script-name">{{ student.mother_name|default:"" }}</span></div>
                 <div class="jsc-line"><span class="lb">of</span><span class="fl jsc-script-name">Khondokar Naser Uddin High School</span></div>
                 <div class="jsc-line">
-                    <span class="lb">bearing Roll</span><span class="fl sm jsc-script-name">{{ student.class_roll|default:"—" }}</span>
+                    <span class="lb">bearing Roll</span><span class="fl sm jsc-script-name">{{ jsc_historical_roll|default:"—" }}</span>
                     <span class="lb">No.</span><span class="fl jsc-script-name">{{ student.student_id|default:"—" }}</span>
                     <span class="lb" id="jscPassPhrase">{% if result_data.result_status|lower == "pass" or result_data.result_status|lower == "passed" %}duly passed the{% else %}appeared in the{% endif %}</span>
                 </div>

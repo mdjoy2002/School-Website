@@ -53,6 +53,7 @@ from students.models import (
     ManualASRBatch,
     ManualASRStudent,
     Student,
+    StudentPromotionHistory,
     StudentResultPublication,
 )
 
@@ -700,7 +701,7 @@ class JSCCertificateTests(TestCase):
 
         self.assertEqual(response.status_code, 404)
 
-    def test_failed_annual_student_cannot_generate_jsc_certificate(self):
+    def test_failed_annual_student_can_generate_jsc_certificate(self):
         failed_student = self.create_student('Failed JSC Student', 'JSC0005', '8', 4)
         Mark.objects.create(
             student=failed_student,
@@ -718,11 +719,21 @@ class JSCCertificateTests(TestCase):
             {'exam_year': '2025'},
         )
 
-        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'appeared in the')
+        self.assertContains(response, 'Result : <b id="jscResultDisplay">Fail</b>')
 
     def test_promoted_student_can_use_previous_class_eight_annual_result(self):
+        StudentPromotionHistory.objects.create(
+            student=self.student,
+            from_class='8',
+            to_class='9',
+            from_roll=7,
+            to_roll=12,
+        )
         self.student.current_class = '9'
-        self.student.save(update_fields=['current_class'])
+        self.student.class_roll = 12
+        self.student.save(update_fields=['current_class', 'class_roll'])
 
         response = self.client.get(
             reverse('myteacher:jsc_certificate_print', args=[self.student.pk]),
@@ -731,6 +742,7 @@ class JSCCertificateTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'JSC0001')
+        self.assertContains(response, 'jsc-script-name">7</span>')
 
     def test_non_headmaster_cannot_access_certificate_generator(self):
         self.client.logout()

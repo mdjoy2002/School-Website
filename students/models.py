@@ -185,9 +185,16 @@ class Student(models.Model):
             return False
 
         previous_class = self.current_class
+        previous_roll = self.class_roll
         self.current_class = next_class
         self.save(update_fields=['current_class'])
-        StudentPromotionHistory.objects.create(student=self, from_class=previous_class, to_class=next_class)
+        StudentPromotionHistory.objects.create(
+            student=self,
+            from_class=previous_class,
+            to_class=next_class,
+            from_roll=previous_roll,
+            to_roll=self.class_roll,
+        )
         return True
 
     def get_result_cards(self):
@@ -317,6 +324,8 @@ class StudentPromotionHistory(models.Model):
     student = models.ForeignKey(Student, on_delete=models.CASCADE, related_name='promotion_history', verbose_name='Student')
     from_class = models.CharField(max_length=2, choices=Student.CLASS_CHOICES, verbose_name='From Class')
     to_class = models.CharField(max_length=2, choices=Student.CLASS_CHOICES, verbose_name='To Class')
+    from_roll = models.PositiveIntegerField(null=True, blank=True, verbose_name='From Class Roll')
+    to_roll = models.PositiveIntegerField(null=True, blank=True, verbose_name='To Class Roll')
     promoted_at = models.DateTimeField(auto_now_add=True, verbose_name='Promoted On')
 
     def __str__(self):
