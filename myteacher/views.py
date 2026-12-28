@@ -1106,6 +1106,8 @@ def testimonial_view(request):
                 values[key] = request.POST.get(key, '').strip()
         if not selected_student:
             errors.append('প্রথমে একজন শিক্ষার্থী নির্বাচন করুন।')
+        if values['status'] not in ('current', 'current_present', 'current_past', 'ssc_passed'):
+            errors.append('Student Status সঠিকভাবে নির্বাচন করুন।')
         if values['gender'] not in ('Male', 'Female'):
             errors.append('Gender নির্বাচন করুন।')
         if values['status'] == 'ssc_passed':
@@ -1206,7 +1208,7 @@ def testimonial_blank_print_view(request, status):
     teacher = getattr(user, 'teacher', None)
     if not user.is_superuser and (not teacher or not is_head_or_admin(teacher, user)):
         return HttpResponseForbidden('Only Headmaster or Admin can open this testimonial.')
-    if status not in ('current', 'ssc_passed'):
+    if status not in ('current', 'current_present', 'current_past', 'ssc_passed'):
         return HttpResponseBadRequest('Choose a valid testimonial type.')
 
     values = {
@@ -2852,9 +2854,10 @@ def jsc_certificate_view(request):
         return HttpResponseForbidden("Only headmaster or assistant headmaster can generate JSC certificates.")
 
     annual_class_eight_marks = Mark.objects.filter(
-        student__current_class='8',
-        student__old_student_year__isnull=True,
         exam_type='Annual',
+        is_final=True,
+        subject__class_level='8',
+        subject__is_routine_only=False,
     )
     exam_years = list(
         annual_class_eight_marks.values_list('exam_year', flat=True)
@@ -2874,11 +2877,12 @@ def jsc_certificate_view(request):
         student_ids = annual_class_eight_marks.filter(
             exam_year=selected_year,
         ).values_list('student_id', flat=True).distinct()
-        students = Student.objects.filter(
-            pk__in=student_ids,
-            current_class='8',
-            old_student_year__isnull=True,
-        ).order_by('class_roll', 'full_name')
+        passing_students = []
+        for student in Student.objects.filter(pk__in=student_ids).order_by('class_roll', 'full_name'):
+            result_data = get_student_result_summary(student, 'Annual', selected_year)
+            if result_data['has_marks'] and result_data['result_status'] == 'Pass':
+                passing_students.append(student)
+        students = passing_students
 
     return render(request, 'myteacher/jsc_certificate.html', {
         'exam_years': exam_years,
@@ -2898,23 +2902,20 @@ def jsc_certificate_print_view(request, student_id):
     except (TypeError, ValueError) as exc:
         raise Http404 from exc
 
-    student = get_object_or_404(
-        Student,
-        pk=student_id,
-        current_class='8',
-        old_student_year__isnull=True,
-    )
+    student = get_object_or_404(Student, pk=student_id)
     has_annual_marks = Mark.objects.filter(
         student=student,
         exam_type='Annual',
         exam_year=exam_year,
         is_final=True,
+        subject__class_level='8',
+        subject__is_routine_only=False,
     ).exists()
     if not has_annual_marks:
         raise Http404
 
     result_data = get_student_result_summary(student, 'Annual', exam_year)
-    if not result_data['has_marks']:
+    if not result_data['has_marks'] or result_data['result_status'] != 'Pass':
         raise Http404
 
     return render(request, 'myteacher/jsc_certificate.html', {
@@ -2944,8 +2945,6 @@ def jsc_certificate_bulk_print_view(request):
     certificates = []
     students = Student.objects.filter(
         pk__in=student_ids,
-        current_class='8',
-        old_student_year__isnull=True,
     ).order_by('class_roll', 'full_name')
 
     for student in students:
@@ -2954,11 +2953,13 @@ def jsc_certificate_bulk_print_view(request):
             exam_type='Annual',
             exam_year=exam_year,
             is_final=True,
+            subject__class_level='8',
+            subject__is_routine_only=False,
         ).exists()
         if not has_annual_marks:
             continue
         result_data = get_student_result_summary(student, 'Annual', exam_year)
-        if result_data['has_marks']:
+        if result_data['has_marks'] and result_data['result_status'] == 'Pass':
             certificates.append({
                 'student': student,
                 'result_data': result_data,

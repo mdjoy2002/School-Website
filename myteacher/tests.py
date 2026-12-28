@@ -588,8 +588,8 @@ class JSCCertificateTests(TestCase):
         response = self.client.get(reverse('myteacher:jsc_certificate'), {'exam_year': '2025'})
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(response.context['bulk_certificates']), 2)
-        self.assertContains(response, 'JSC Student')
+        self.assertEqual(list(response.context['students']), [self.student])
+        self.assertContains(response, 'JSC0001')
         self.assertNotContains(response, 'Half Yearly Student')
         self.assertNotContains(response, 'Class Seven Student')
 
@@ -699,6 +699,38 @@ class JSCCertificateTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 404)
+
+    def test_failed_annual_student_cannot_generate_jsc_certificate(self):
+        failed_student = self.create_student('Failed JSC Student', 'JSC0005', '8', 4)
+        Mark.objects.create(
+            student=failed_student,
+            subject=self.subject,
+            exam_type='Annual',
+            exam_year=2025,
+            objective_mark=Decimal('10.00'),
+            subjective_mark=Decimal('10.00'),
+            class_test_mark=Decimal('5.00'),
+            practical_mark=Decimal('0.00'),
+        )
+
+        response = self.client.get(
+            reverse('myteacher:jsc_certificate_print', args=[failed_student.pk]),
+            {'exam_year': '2025'},
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_promoted_student_can_use_previous_class_eight_annual_result(self):
+        self.student.current_class = '9'
+        self.student.save(update_fields=['current_class'])
+
+        response = self.client.get(
+            reverse('myteacher:jsc_certificate_print', args=[self.student.pk]),
+            {'exam_year': '2025'},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'JSC0001')
 
     def test_non_headmaster_cannot_access_certificate_generator(self):
         self.client.logout()
@@ -2199,7 +2231,7 @@ class TestimonialSavedRecordsTests(TestCase):
         self.assertNotContains(response, 'Compared by')
 
     def test_blank_testimonial_print_pages_support_each_student_status(self):
-        for status in ('current', 'ssc_passed'):
+        for status in ('current', 'current_present', 'current_past', 'ssc_passed'):
             with self.subTest(status=status):
                 response = self.client.get(reverse(
                     'myteacher:testimonial_blank',
@@ -2228,8 +2260,17 @@ class TestimonialSavedRecordsTests(TestCase):
             'blank_status': 'ssc_passed',
             'values': {},
         })
+        current_past_html = render_to_string('myteacher/testimonial.html', {
+            'generated': True,
+            'blank_template': True,
+            'blank_status': 'current_past',
+            'values': {},
+        })
 
         self.assertIn('is a student of Class', current_html)
+        self.assertIn('is presently reading in this school', current_html)
+        self.assertIn('was a student of Class', current_past_html)
+        self.assertIn('read in this school', current_past_html)
         self.assertNotIn('passed the Secondary School Certificate', current_html)
         self.assertIn('passed the Secondary School Certificate', ssc_html)
         self.assertIn('class="handwrite-field field-name"', ssc_html)

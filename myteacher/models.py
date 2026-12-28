@@ -215,6 +215,8 @@ class Mark(models.Model):
 class Testimonial(models.Model):
     STATUS_CHOICES = (
         ('current', 'Current Student'),
+        ('current_present', 'Current Student - Present Tense'),
+        ('current_past', 'Current Student - Past Tense'),
         ('ssc_passed', 'SSC Passed'),
     )
 
