@@ -264,10 +264,10 @@ body .news-ticker .ticker-title {
     padding: 10px clamp(14px, 2vw, 24px) !important;
     border: 1px solid rgba(255, 255, 255, .42) !important;
     border-radius: 4px !important;
-    background: rgba(4, 24, 15, .46) !important;
-    box-shadow: 0 10px 26px rgba(0, 0, 0, .22), inset 0 1px 0 rgba(255, 255, 255, .1) !important;
-    -webkit-backdrop-filter: blur(6px) saturate(115%);
-    backdrop-filter: blur(6px) saturate(115%);
+    background: transparent !important;
+    box-shadow: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
 }
 
 #homepageSlider .gallery-overlay-title h2 {
