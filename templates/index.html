@@ -1396,7 +1396,7 @@ footer {
         }
     </style>
     <link rel="stylesheet" href="{% static 'css/global-fonts.css' %}">
-    <link rel="stylesheet" href="{% static 'css/home-redesign.css' %}?v=20270101-slider-many-indicators">
+    <link rel="stylesheet" href="{% static 'css/home-redesign.css' %}?v=20270101-slider-caption-frame">
     {% include 'includes/public_site_theme.html' %}
 </head>
 <body class="d-flex flex-column min-vh-100 site-page-background">
@@ -1532,21 +1532,18 @@ footer {
                 </div>
                 {% endfor %}
             </div>
-            <button class="home-slider-arrow home-slider-arrow-prev" type="button" data-bs-target="#homepageSlider" data-bs-slide="prev" aria-label="আগের স্লাইড">
-                <i class="fas fa-chevron-left" aria-hidden="true"></i>
-            </button>
-            <button class="home-slider-arrow home-slider-arrow-next" type="button" data-bs-target="#homepageSlider" data-bs-slide="next" aria-label="পরের স্লাইড">
-                <i class="fas fa-chevron-right" aria-hidden="true"></i>
-            </button>
             <div class="home-slider-bar">
-                <div class="carousel-indicators home-slider-dashes">
-                    {% for slider in sliders %}
-                    <button type="button" data-bs-target="#homepageSlider" data-bs-slide-to="{{ forloop.counter0 }}" class="{% if forloop.first %}active{% endif %}" aria-label="স্লাইড {{ forloop.counter }}"></button>
-                    {% endfor %}
+                <div class="home-slider-controls">
+                    <span class="home-slider-count" aria-live="polite">
+                        <b id="homepageSliderCurrent">01</b> / {{ sliders|length|stringformat:"02d" }}
+                    </span>
+                    <button class="home-slider-arrow home-slider-arrow-prev" type="button" data-bs-target="#homepageSlider" data-bs-slide="prev" aria-label="আগের স্লাইড">
+                        <i class="fas fa-chevron-left" aria-hidden="true"></i>
+                    </button>
+                    <button class="home-slider-arrow home-slider-arrow-next" type="button" data-bs-target="#homepageSlider" data-bs-slide="next" aria-label="পরের স্লাইড">
+                        <i class="fas fa-chevron-right" aria-hidden="true"></i>
+                    </button>
                 </div>
-                <span class="home-slider-count" aria-live="polite">
-                    <b id="homepageSliderCurrent">01</b> / {{ sliders|length|stringformat:"02d" }}
-                </span>
             </div>
         </div>
     </div>
@@ -1858,51 +1855,9 @@ footer {
         const homepageSlider = document.getElementById('homepageSlider');
         if (homepageSlider) {
             const sliderSlides = Array.from(homepageSlider.querySelectorAll('.carousel-item'));
-            const sliderIndicators = Array.from(homepageSlider.querySelectorAll('.home-slider-dashes button'));
-            const sliderIndicatorTrack = homepageSlider.querySelector('.home-slider-dashes');
             const fullCaptions = new WeakMap();
             let captionTimer = null;
             const typingSpeed = 75;
-
-            function revealActiveIndicator(slide) {
-                const slideIndex = sliderSlides.indexOf(slide);
-                const indicator = sliderIndicators[slideIndex];
-                if (!sliderIndicatorTrack || !indicator) return;
-
-                const trackBounds = sliderIndicatorTrack.getBoundingClientRect();
-                const indicatorBounds = indicator.getBoundingClientRect();
-                const targetLeft = sliderIndicatorTrack.scrollLeft +
-                    indicatorBounds.left - trackBounds.left -
-                    (sliderIndicatorTrack.clientWidth - indicatorBounds.width) / 2;
-                sliderIndicatorTrack.scrollTo({
-                    left: Math.max(0, targetLeft),
-                    behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
-                });
-            }
-
-            sliderSlides.forEach(function(slide, index) {
-                const image = slide.querySelector('img');
-                const indicator = sliderIndicators[index];
-                if (!image || !indicator) return;
-
-                const stopLoading = function() {
-                    indicator.classList.remove('is-loading');
-                };
-                image.addEventListener('load', stopLoading, { once: true });
-                image.addEventListener('error', stopLoading, { once: true });
-                if (slide.classList.contains('active') && !image.complete) {
-                    indicator.classList.add('is-loading');
-                }
-            });
-
-            homepageSlider.addEventListener('slide.bs.carousel', function(event) {
-                const slideIndex = sliderSlides.indexOf(event.relatedTarget);
-                const image = event.relatedTarget.querySelector('img');
-                const indicator = sliderIndicators[slideIndex];
-                if (image && indicator && !image.complete) {
-                    indicator.classList.add('is-loading');
-                }
-            });
 
             function splitCaption(text) {
                 return typeof Intl.Segmenter === 'function'
@@ -1923,19 +1878,16 @@ footer {
 
             function renderCaptionText(textElement, typedText, fullText) {
                 const accentMatch = fullText.match(/^(.+?)\s*\(([^()]*)\)\s*$/);
-                if (!accentMatch) {
+                const accentStart = accentMatch
+                    ? accentMatch[1].trimEnd().length
+                    : fullText.lastIndexOf(' ');
+                if (accentStart <= 0) {
                     textElement.textContent = typedText;
                     return;
                 }
 
-                const baseText = accentMatch[1].trim();
-                const accentText = '(' + accentMatch[2].trim() + ')';
-                let baseTyped = typedText;
-                let accentTyped = '';
-                if (typedText.length > baseText.length) {
-                    baseTyped = typedText.slice(0, baseText.length);
-                    accentTyped = typedText.slice(baseText.length);
-                }
+                const baseTyped = typedText.slice(0, accentStart);
+                const accentTyped = typedText.slice(accentStart);
                 textElement.innerHTML =
                     '<span>' + escapeCaptionHtml(baseTyped) + '</span>' +
                     (accentTyped ? '<span class="slider-caption-accent">' + escapeCaptionHtml(accentTyped) + '</span>' : '');
@@ -1988,14 +1940,10 @@ footer {
             typeSlideCaption(homepageSlider.querySelector('.carousel-item.active'));
             homepageSlider.addEventListener('slid.bs.carousel', function(event) {
                 const currentSlide = document.getElementById('homepageSliderCurrent');
-                const slideIndex = Array.prototype.indexOf.call(
-                    homepageSlider.querySelectorAll('.carousel-item'),
-                    event.relatedTarget
-                );
+                const slideIndex = sliderSlides.indexOf(event.relatedTarget);
                 if (currentSlide && slideIndex >= 0) {
                     currentSlide.textContent = String(slideIndex + 1).padStart(2, '0');
                 }
-                revealActiveIndicator(event.relatedTarget);
                 typeSlideCaption(event.relatedTarget);
             });
         }

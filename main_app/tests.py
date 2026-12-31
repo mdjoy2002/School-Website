@@ -77,6 +77,7 @@ class VisitorTrackingTests(TestCase):
         self.assertContains(response, 'home-slider-arrow-prev')
         self.assertContains(response, 'home-slider-arrow-next')
         self.assertContains(response, 'homepageSliderCurrent')
+        self.assertNotContains(response, 'home-slider-dashes')
         self.assertContains(response, 'about-slider-indicators')
         self.assertContains(response, 'aboutSliderTotal')
         self.assertContains(response, "aboutSlider.addEventListener('slid.bs.carousel'")
