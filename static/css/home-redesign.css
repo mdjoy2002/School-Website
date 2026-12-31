@@ -252,7 +252,7 @@ body .news-ticker .ticker-title {
     z-index: 3;
     width: max-content;
     max-width: calc(100% - 48px);
-    bottom: 82px;
+    bottom: 58px;
     padding: 14px 28px !important;
     border: 0 !important;
     border-block: 1px solid rgba(255, 255, 255, .55) !important;
@@ -332,7 +332,8 @@ body .news-ticker .ticker-title {
     left: 6%;
     z-index: 4;
     display: flex;
-    align-items: center;
+    align-items: flex-end;
+    justify-content: space-between;
     gap: 14px;
     color: #fff;
 }
@@ -340,17 +341,19 @@ body .news-ticker .ticker-title {
 .carousel-indicators.home-slider-dashes {
     position: static;
     display: flex;
-    flex: 1;
+    flex: 0 1 auto;
+    flex-wrap: wrap;
     justify-content: flex-start;
-    gap: 9px;
-    width: auto;
+    gap: 5px 6px;
+    width: 180px;
+    max-width: 40vw;
     margin: 0;
 }
 
 .home-slider-dashes button {
-    width: 52px !important;
+    width: 22px !important;
     height: 4px !important;
-    flex: 0 1 52px !important;
+    flex: 0 0 22px !important;
     margin: 0 !important;
     padding: 0 !important;
     border: 0 !important;
@@ -361,6 +364,22 @@ body .news-ticker .ticker-title {
 
 .home-slider-dashes button.active {
     background: var(--home-accent) !important;
+}
+
+.home-slider-dashes button.is-loading {
+    background: linear-gradient(
+        90deg,
+        rgba(242, 140, 40, .3) 0%,
+        #ffa043 48%,
+        rgba(242, 140, 40, .3) 100%
+    ) !important;
+    background-size: 200% 100% !important;
+    animation: home-slider-image-loading 1s linear infinite;
+}
+
+@keyframes home-slider-image-loading {
+    from { background-position: 100% 0; }
+    to { background-position: -100% 0; }
 }
 
 .home-slider-count {
@@ -392,6 +411,21 @@ body .news-ticker .ticker-title {
     background: var(--home-accent);
     color: #062f22;
 }
+
+#homepageSlider .home-slider-arrow {
+    position: absolute;
+    top: 50%;
+    z-index: 5;
+    width: 44px;
+    height: 44px;
+    flex: none;
+    transform: translateY(-50%);
+    background: rgba(6, 47, 34, .78);
+    box-shadow: 0 5px 16px rgba(0, 0, 0, .28);
+}
+
+#homepageSlider .home-slider-arrow-prev { left: 16px; }
+#homepageSlider .home-slider-arrow-next { right: 16px; }
 
 #notice-section {
     max-width: 1320px;
@@ -1230,7 +1264,7 @@ footer a:hover {
     }
 
     #homepageSlider .gallery-overlay-title {
-        bottom: 58px;
+        bottom: 44px;
     }
 
     #homepageSlider .home-slide-number {
@@ -1245,18 +1279,12 @@ footer a:hover {
     }
 
     .home-slider-dashes {
-        gap: 5px !important;
+        gap: 5px 6px !important;
     }
 
     .home-slider-dashes button {
         width: 22px !important;
         flex-basis: 22px !important;
-    }
-
-    .home-slider-arrow {
-        width: 34px;
-        height: 34px;
-        flex-basis: 34px;
     }
 
     .home-slider-count {
@@ -1267,6 +1295,16 @@ footer a:hover {
         font-size: 1.1rem;
     }
 
+}
+
+@media (max-width: 767.98px) {
+    #homepageSlider .home-slider-arrow {
+        width: 36px;
+        height: 36px;
+    }
+
+    #homepageSlider .home-slider-arrow-prev { left: 10px; }
+    #homepageSlider .home-slider-arrow-next { right: 10px; }
 }
 
 @media (max-width: 575.98px) {
@@ -1295,6 +1333,9 @@ footer a:hover {
 }
 
 @media (prefers-reduced-motion: reduce) {
+    .home-slider-dashes button.is-loading {
+        animation: none;
+    }
     .auto-gallery-slider .carousel-item img {
         transition: none;
         animation: none;

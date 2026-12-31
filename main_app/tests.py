@@ -74,6 +74,8 @@ class VisitorTrackingTests(TestCase):
             content.index('বিদ্যালয় নেতৃত্ব'),
         )
         self.assertContains(response, 'home-slider-bar')
+        self.assertContains(response, 'home-slider-arrow-prev')
+        self.assertContains(response, 'home-slider-arrow-next')
         self.assertContains(response, 'homepageSliderCurrent')
         self.assertContains(response, 'about-slider-indicators')
         self.assertContains(response, 'aboutSliderTotal')

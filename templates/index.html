@@ -1396,7 +1396,7 @@ footer {
         }
     </style>
     <link rel="stylesheet" href="{% static 'css/global-fonts.css' %}">
-    <link rel="stylesheet" href="{% static 'css/home-redesign.css' %}?v=20270101-orange-contact-strip">
+    <link rel="stylesheet" href="{% static 'css/home-redesign.css' %}?v=20270101-slider-caption-indicators">
     {% include 'includes/public_site_theme.html' %}
 </head>
 <body class="d-flex flex-column min-vh-100 site-page-background">
@@ -1532,6 +1532,12 @@ footer {
                 </div>
                 {% endfor %}
             </div>
+            <button class="home-slider-arrow home-slider-arrow-prev" type="button" data-bs-target="#homepageSlider" data-bs-slide="prev" aria-label="আগের স্লাইড">
+                <i class="fas fa-chevron-left" aria-hidden="true"></i>
+            </button>
+            <button class="home-slider-arrow home-slider-arrow-next" type="button" data-bs-target="#homepageSlider" data-bs-slide="next" aria-label="পরের স্লাইড">
+                <i class="fas fa-chevron-right" aria-hidden="true"></i>
+            </button>
             <div class="home-slider-bar">
                 <div class="carousel-indicators home-slider-dashes">
                     {% for slider in sliders %}
@@ -1541,12 +1547,6 @@ footer {
                 <span class="home-slider-count" aria-live="polite">
                     <b id="homepageSliderCurrent">01</b> / {{ sliders|length|stringformat:"02d" }}
                 </span>
-                <button class="home-slider-arrow" type="button" data-bs-target="#homepageSlider" data-bs-slide="prev" aria-label="আগের স্লাইড">
-                    <i class="fas fa-chevron-left" aria-hidden="true"></i>
-                </button>
-                <button class="home-slider-arrow" type="button" data-bs-target="#homepageSlider" data-bs-slide="next" aria-label="পরের স্লাইড">
-                    <i class="fas fa-chevron-right" aria-hidden="true"></i>
-                </button>
             </div>
         </div>
     </div>
@@ -1857,9 +1857,35 @@ footer {
 
         const homepageSlider = document.getElementById('homepageSlider');
         if (homepageSlider) {
+            const sliderSlides = Array.from(homepageSlider.querySelectorAll('.carousel-item'));
+            const sliderIndicators = Array.from(homepageSlider.querySelectorAll('.home-slider-dashes button'));
             const fullCaptions = new WeakMap();
             let captionTimer = null;
             const typingSpeed = 75;
+
+            sliderSlides.forEach(function(slide, index) {
+                const image = slide.querySelector('img');
+                const indicator = sliderIndicators[index];
+                if (!image || !indicator) return;
+
+                const stopLoading = function() {
+                    indicator.classList.remove('is-loading');
+                };
+                image.addEventListener('load', stopLoading, { once: true });
+                image.addEventListener('error', stopLoading, { once: true });
+                if (slide.classList.contains('active') && !image.complete) {
+                    indicator.classList.add('is-loading');
+                }
+            });
+
+            homepageSlider.addEventListener('slide.bs.carousel', function(event) {
+                const slideIndex = sliderSlides.indexOf(event.relatedTarget);
+                const image = event.relatedTarget.querySelector('img');
+                const indicator = sliderIndicators[slideIndex];
+                if (image && indicator && !image.complete) {
+                    indicator.classList.add('is-loading');
+                }
+            });
 
             function splitCaption(text) {
                 return typeof Intl.Segmenter === 'function'
