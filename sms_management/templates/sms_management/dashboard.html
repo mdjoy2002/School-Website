@@ -3,203 +3,148 @@
 {% block title %}SMS Management | KNU High School{% endblock %}
 
 {% block extra_head %}
+
 <style>
-        .sms-management-page {
-            --ink: #172a3a;
-            --muted: #647587;
-            --line: #e2eaf0;
-            --paper: #fff;
-            --green: #07875d;
-            --green-dark: #056b49;
-            --green-soft: #e7f6ef;
-            --blue-soft: #eaf3ff;
-            --amber-soft: #fff6df;
-            --red-soft: #fff0ee;
-            --shadow: 0 16px 42px rgba(27, 55, 75, .08);
-            color: var(--ink);
-            font: 16px/1.6 "Times New Roman", "Kalpurush", serif;
-        }
-        .sms-management-page * { box-sizing: border-box; }
-        .sms-management-page a { color: inherit; }
-        .sms-management-page .page { width: min(1180px, calc(100% - 36px)); margin: 0 auto; padding: 28px 0 56px; }
-        .sms-management-page .back-link { color: var(--muted); font-size: .9rem; text-decoration: none; }
-        .sms-management-page .back-link:hover { color: var(--green); }
-        .sms-management-page .teacher-back-link {
-            display: inline-flex;
-            align-items: center;
-            gap: 9px;
-            margin-bottom: 18px;
-            min-height: 44px;
-            padding: 9px 15px 9px 11px;
-            border: 1px solid #cfe1d8;
-            border-radius: 999px;
-            background: linear-gradient(145deg, #ffffff, #edf6f1);
-            color: var(--green-dark);
-            font-weight: 800;
-            box-shadow: 0 7px 18px rgba(16, 42, 34, .08);
-            transition: transform .16s ease, box-shadow .16s ease, border-color .16s ease;
-        }
-        .sms-management-page .teacher-back-link::before {
-            content: "\f053";
-            width: 28px;
-            height: 28px;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            flex: 0 0 28px;
-            border-radius: 50%;
-            background: var(--green);
-            color: #fff;
-            font-family: "Font Awesome 6 Free";
-            font-size: .72rem;
-            font-weight: 900;
-        }
-        .sms-management-page .teacher-back-link:hover {
-            transform: translateX(-3px);
-            border-color: #93bda9;
-            box-shadow: 0 10px 22px rgba(16, 42, 34, .13);
-            color: var(--green-dark);
-        }
-        .sms-management-page .teacher-back-link:focus-visible {
-            outline: 3px solid #f2b84b;
-            outline-offset: 3px;
-        }
-        .hero {
-            position: relative; overflow: hidden; min-height: 230px; padding: clamp(34px, 6vw, 64px);
-            border-radius: 26px; background: linear-gradient(120deg, #073d36, #087954 68%, #20a776);
-            box-shadow: var(--shadow); color: white; animation: rise-in .55s ease-out both;
-        }
-        .hero:after {
-            position: absolute; top: -110px; right: -50px; width: 330px; height: 330px;
-            border: 1px solid rgba(255,255,255,.16); border-radius: 50%;
-            box-shadow: 0 0 0 34px rgba(255,255,255,.045), 0 0 0 68px rgba(255,255,255,.035);
-            content: "";
-        }
-        .hero-inner { position: relative; z-index: 1; max-width: 700px; }
-        .eyebrow { margin: 0 0 7px; color: #b7ead2; font-size: .78rem; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; }
-        .sms-management-page h1 { margin: 0; font-size: clamp(1.75rem, 4vw, 2.7rem); letter-spacing: -.035em; line-height: 1.2; }
-        .hero-copy { max-width: 620px; margin: 12px 0 0; color: #e1f4eb; }
-        .hero-chip { display: inline-flex; gap: 8px; align-items: center; margin-top: 20px; padding: 7px 12px; border: 1px solid rgba(255,255,255,.24); border-radius: 999px; background: rgba(255,255,255,.09); font-size: .83rem; }
-        .dot { width: 8px; height: 8px; border-radius: 50%; background: #75e3a8; }
-        .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin: 18px 0 24px; }
-        .stat { display: flex; min-height: 102px; align-items: center; gap: 13px; padding: 18px; border: 1px solid var(--line); border-radius: 18px; background: var(--paper); box-shadow: 0 5px 16px rgba(27,55,75,.035); }
-        .stat-icon { display: grid; width: 43px; height: 43px; flex: 0 0 43px; place-items: center; border-radius: 14px; background: var(--green-soft); color: var(--green); font-size: 1.15rem; }
-        .stat:nth-child(2) .stat-icon { background: var(--blue-soft); color: #3474bb; }
-        .stat:nth-child(3) .stat-icon { background: #e9f7f5; color: #14877b; }
-        .stat:nth-child(4) .stat-icon { background: var(--red-soft); color: #bf5546; }
-        .stat-value { display: block; font-size: 1.42rem; font-weight: 800; line-height: 1.2; }
-        .stat-label { display: block; margin-top: 3px; color: var(--muted); font-size: .78rem; }
-        .layout { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(300px, .75fr); gap: 18px; align-items: start; }
-        .card { min-width: 0; padding: clamp(18px, 3vw, 28px); border: 1px solid var(--line); border-radius: 21px; background: var(--paper); box-shadow: 0 7px 24px rgba(27,55,75,.045); }
-        .card-heading { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 20px; }
-        .heading-icon { display: grid; width: 42px; height: 42px; flex: 0 0 42px; place-items: center; border-radius: 13px; background: var(--green-soft); color: var(--green); font-size: 1.1rem; }
-        .sms-management-page h2 { margin: 0; font-size: 1.17rem; letter-spacing: -.01em; }
-        .subheading { margin: 2px 0 0; color: var(--muted); font-size: .86rem; }
-        .field { margin: 0 0 17px; }
-        .field[hidden] { display: none; }
-        .field label { display: block; margin-bottom: 7px; font-size: .9rem; font-weight: 750; }
-        .field input:not([type=checkbox]), .field select, .field textarea {
-            display: block; width: 100%; min-height: 47px; padding: 11px 13px;
-            border: 1px solid #d6e0e8; border-radius: 12px; outline: none;
-            background: #fbfdfe; color: var(--ink); font: inherit; transition: border-color .15s, box-shadow .15s;
-        }
-        .field textarea { min-height: 150px; resize: vertical; }
-        .field input:focus, .field select:focus, .field textarea:focus { border-color: #42a982; box-shadow: 0 0 0 4px rgba(7,135,93,.11); }
-        .field select[multiple] { min-height: 155px; }
-        .field select[multiple] option { padding: 5px 7px; }
-        .recipient-checkbox-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 8px; max-height: 340px; overflow-y: auto; margin: 8px 0 0 !important; padding: 4px !important; background: transparent !important; }
-        .recipient-checkbox-list li { display: block !important; min-width: 0; margin: 0 !important; }
-        .recipient-checkbox-list label { display: flex !important; min-height: 46px; align-items: center; gap: 10px !important; margin: 0 !important; padding: 10px 12px; border: 1px solid var(--line); border-radius: 11px; background: #fff; cursor: pointer; transition: border-color .15s, background .15s, transform .15s; }
-        .recipient-checkbox-list label:hover { transform: translateY(-1px); border-color: #9acfb7; background: #f7fcf9; }
-        .recipient-checkbox-list input[type=checkbox] { width: 18px; height: 18px; flex: 0 0 18px; margin: 0; accent-color: var(--green); }
-        .field ul.class-choice-list { display: grid; gap: 9px; margin: 8px 0 0; padding: 0; background: transparent; }
-        .field ul.class-choice-list > li { display: block; min-width: 0; margin: 0; }
-        .class-choice-list > li > label { display: flex; min-height: 48px; align-items: center; gap: 10px; margin: 0; padding: 10px 13px; border: 1px solid var(--line); border-radius: 12px; background: #fff; cursor: pointer; }
-        .class-choice-list > li.class-selected > label { border-color: var(--green); background: #f0faf5; }
-        .class-choice-list > li > label input { width: 18px; height: 18px; accent-color: var(--green); }
-        .class-student-list { margin: 8px 0 0 !important; padding: 13px !important; border: 1px solid #dcebe3; border-radius: 14px; background: #f8fcf9 !important; }
-        .class-student-list[hidden] { display: none; }
-        .class-student-list-heading { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 9px; font-size: .85rem; font-weight: 750; }
-        .class-student-list-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 9px; }
-        .student-picker { margin: 0 0 17px; }
-        .student-picker[hidden] { display: none; }
-        .student-picker-heading { display: flex; justify-content: space-between; gap: 12px; align-items: center; margin-bottom: 9px; }
-        .student-picker-heading label { margin: 0; font-size: .9rem; font-weight: 750; }
-        .student-count { padding: 3px 9px; border-radius: 999px; background: var(--green-soft); color: var(--green-dark); font-size: .75rem; font-weight: 750; }
-        .student-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(205px, 1fr)); gap: 9px; max-height: 430px; overflow-y: auto; padding: 2px; }
-        .student-card { display: flex; min-width: 0; align-items: center; gap: 10px; padding: 10px; border: 1px solid var(--line); border-radius: 13px; background: white; cursor: pointer; transition: border-color .15s, background .15s, box-shadow .15s; }
-        .student-card:hover { border-color: #9acfb7; }
-        .student-card.selected { border-color: var(--green); background: #f0faf5; box-shadow: 0 0 0 2px rgba(7,135,93,.08); }
-        .student-card input { width: 17px; height: 17px; flex: 0 0 17px; accent-color: var(--green); }
-        .student-photo { width: 48px; height: 48px; flex: 0 0 48px; border-radius: 50%; background: #e7f1ed; object-fit: cover; }
-        .student-initial { display: grid; place-items: center; color: var(--green-dark); font-weight: 800; }
-        .student-info { min-width: 0; }
-        .student-name { display: block; overflow: hidden; font-size: .84rem; font-weight: 750; text-overflow: ellipsis; white-space: nowrap; }
-        .student-meta { display: block; color: var(--muted); font-size: .73rem; }
-        .student-empty { grid-column: 1 / -1; padding: 19px; border: 1px dashed #cbd8e1; border-radius: 12px; color: var(--muted); text-align: center; font-size: .85rem; }
-        .student-picker-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
-        .small-action { padding: 5px 9px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--green-dark); cursor: pointer; font: inherit; font-size: .76rem; font-weight: 700; }
-        .field small { display: block; margin-top: 6px; color: var(--muted); font-size: .79rem; }
-        .field ul { margin: 8px 0 0; padding: 11px 14px; border-radius: 11px; background: #f6f9fb; list-style: none; }
-        .field ul li { display: inline-flex; align-items: center; gap: 5px; margin: 3px 14px 3px 0; }
-        .field ul input { accent-color: var(--green); }
-        .errorlist { margin: 5px 0; padding: 0; color: #b42318; font-size: .84rem; list-style: none; }
-        .primary-button {
-            display: inline-flex; width: 100%; min-height: 49px; justify-content: center; align-items: center; gap: 9px;
-            padding: 11px 18px; border: 0; border-radius: 13px; background: var(--green); color: #fff;
-            cursor: pointer; font: inherit; font-weight: 750; transition: background .15s, transform .15s;
-        }
-        .primary-button:hover { transform: translateY(-1px); background: var(--green-dark); }
-        .notice { margin: 0 0 13px; padding: 12px 14px; border: 1px solid #f0dda4; border-radius: 13px; background: var(--amber-soft); color: #76550d; font-size: .86rem; }
-        .notice.success { border-color: #c3e8d1; background: var(--green-soft); color: #126642; }
-        .notice.error { border-color: #f0c7c1; background: var(--red-soft); color: #9c3428; }
-        .notice p { margin: 4px 0; }
-        .notice code, .helper code { padding: 2px 5px; border-radius: 5px; background: rgba(0,0,0,.055); font-size: .82em; overflow-wrap: anywhere; }
-        .helper { margin: 15px 0 0; color: var(--muted); font-size: .82rem; }
-        .guide-list { margin: 0; padding-left: 1.35rem; color: #415364; font-size: .88rem; }
-        .guide-list li { padding: 0 0 11px 4px; }
-        .guide-list li::marker { color: var(--green); font-weight: 800; }
-        .history-card { margin-top: 18px; animation: rise-in .55s .08s ease-out both; }
-        .history-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
-        .history-count { padding: 4px 10px; border-radius: 999px; background: #edf3f7; color: var(--muted); font-size: .76rem; }
-        .history-tabs { display: flex; gap: 8px; overflow-x: auto; margin: 0 0 16px; padding: 3px 2px 8px; scrollbar-width: thin; }
-        .history-tab { flex: 0 0 auto; padding: 9px 14px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--muted); text-decoration: none; font-size: .84rem; font-weight: 700; transition: background .2s, color .2s, transform .2s; }
-        .history-tab:hover { transform: translateY(-2px); border-color: #9acfb7; color: var(--green-dark); }
-        .history-tab.active { border-color: var(--green); background: var(--green); color: #fff; }
-        .history-actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 15px 12px; }
-        .recipient-actions { display: flex; flex-wrap: wrap; gap: 7px; }
-        .delete-action { padding: 5px 9px; border: 1px solid #f1c7c1; border-radius: 8px; background: #fff8f7; color: #a63d32; cursor: pointer; font: inherit; font-size: .76rem; font-weight: 700; }
-        .campaign-list { display: grid; gap: 10px; }
-        .campaign { overflow: hidden; border: 1px solid var(--line); border-radius: 14px; }
-        .campaign summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; padding: 13px 15px; cursor: pointer; list-style: none; }
-        .campaign summary::-webkit-details-marker { display: none; }
-        .campaign summary:after { grid-column: 2; grid-row: 1 / span 2; color: #8293a1; content: "＋"; font-size: 1.2rem; }
-        .campaign[open] summary:after { content: "−"; }
-        .campaign-title { overflow: hidden; font-size: .89rem; font-weight: 750; text-overflow: ellipsis; white-space: nowrap; }
-        .campaign-meta { color: var(--muted); font-size: .76rem; }
-        .status { justify-self: end; padding: 4px 9px; border-radius: 999px; background: #edf3f7; color: #42566a; font-size: .73rem; font-weight: 750; }
-        .campaign-content { padding: 0 15px 12px; color: #415364; font-size: .84rem; white-space: pre-wrap; overflow-wrap: anywhere; }
-        .recipient-list { border-top: 1px solid var(--line); padding: 10px 15px 13px; }
-        .recipient { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; color: var(--muted); font-size: .77rem; }
-        .recipient span:last-child { color: var(--ink); font-weight: 650; text-align: right; }
-        .empty { padding: 24px 12px; border: 1px dashed #cbd8e1; border-radius: 14px; color: var(--muted); text-align: center; }
-        .empty-icon { display: block; margin-bottom: 5px; color: #91a6b5; font-size: 1.7rem; }
-        @keyframes rise-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
-        @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; } }
-        @media (max-width: 850px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .layout { grid-template-columns: 1fr; } }
-        @media (max-width: 520px) {
-            .sms-management-page .page { width: min(100% - 22px, 1180px); padding-top: 12px; }
-            .sms-management-page .teacher-back-link { max-width: 100%; min-height: 42px; padding-right: 12px; font-size: .86rem; }
-            .hero { min-height: 200px; padding: 27px 20px; border-radius: 19px; }
-            .stats { gap: 9px; margin: 12px 0 15px; }
-            .stat { min-height: 85px; gap: 9px; padding: 12px 10px; }
-            .stat-icon { width: 36px; height: 36px; flex-basis: 36px; border-radius: 11px; }
-            .stat-value { font-size: 1.2rem; }
-            .stat-label { font-size: .71rem; }
-            .card { border-radius: 17px; }
-            .campaign summary { padding: 12px; }
-        }
+.sms-management-page{--ink:#14302a;--muted:#5d736d;--line:#dbe7e2;--paper:#fff;--bg:#f2f6f4;--green:#0b7a5a;--green-dark:#075740;--green-soft:#e3f4ec;--gold:#f2a93b;--gold-soft:#fff5e1;--blue:#2f6fb3;--blue-soft:#e8f1fc;--red:#b4453a;--red-soft:#fdeeec;background:var(--bg);color:var(--ink);font:16px/1.65 "Times New Roman","Kalpurush",serif}
+.sms-management-page *{box-sizing:border-box}
+.sms-management-page [hidden]{display:none!important}
+.sms-management-page .page{width:min(1180px,calc(100% - 32px));margin:0 auto;padding:26px 0 60px}
+.sms-management-page a{color:inherit}
+.sms-management-page :focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.sms-management-page h1{margin:0;font-size:clamp(1.9rem,4.5vw,3rem);line-height:1.25}
+.sms-management-page h2{margin:0;font-size:1.28rem;line-height:1.4}
+
+/* ফিরে যাওয়ার বাটন */
+.sms-management-page .teacher-back-link{display:inline-flex;align-items:center;gap:10px;margin-bottom:16px;padding:7px 18px 7px 8px;border:1px solid var(--line);border-radius:99px;background:#fff;color:var(--green-dark);font-weight:700;text-decoration:none}
+.teacher-back-link::before{content:"\f053";display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--green);color:#fff;font:900 .72rem "Font Awesome 6 Free"}
+.sms-management-page .teacher-back-link:hover{border-color:var(--green)}
+
+/* হেডার: বার্তার বাবল আকৃতি */
+.sms-management-page .hero{position:relative;padding:clamp(28px,5vw,54px);border-radius:28px 28px 28px 6px;background:#0a4535;color:#fff;border-bottom:6px solid var(--gold)}
+.hero::after{content:"✉";position:absolute;right:6%;top:50%;transform:translateY(-50%) rotate(-8deg);display:grid;place-items:center;width:150px;height:118px;border-radius:30px 30px 6px 30px;background:var(--gold);color:#0a4535;font-size:4.2rem}
+.hero-inner{max-width:700px}
+.sms-management-page .eyebrow{margin:0 0 6px;color:#ffd58f;font-size:1.05rem;font-weight:700}
+.hero-copy{margin:10px 0 0;color:#d5ebe2}
+.hero-chip{display:inline-flex;align-items:center;gap:9px;margin-top:18px;padding:6px 15px;border-radius:99px;background:rgba(255,255,255,.12);font-size:.9rem}
+.dot{width:9px;height:9px;border-radius:50%;background:#6ee7a8;box-shadow:0 0 0 4px rgba(110,231,168,.22)}
+
+/* পরিসংখ্যান */
+.sms-management-page .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:18px 0}
+.stat{display:flex;align-items:center;gap:14px;padding:18px;border:1px solid var(--line);border-top:4px solid var(--green);border-radius:16px;background:#fff}
+.stat:nth-child(2){border-top-color:var(--blue)}
+.stat:nth-child(3){border-top-color:var(--gold)}
+.stat:nth-child(4){border-top-color:var(--red)}
+.stat-icon{display:grid;place-items:center;flex:0 0 46px;height:46px;border-radius:50%;background:var(--green-soft);color:var(--green);font-size:1.3rem}
+.stat:nth-child(2) .stat-icon{background:var(--blue-soft);color:var(--blue)}
+.stat:nth-child(3) .stat-icon{background:var(--gold-soft);color:#9a6410}
+.stat:nth-child(4) .stat-icon{background:var(--red-soft);color:var(--red)}
+.stat-value{display:block;font-size:1.75rem;line-height:1.1}
+.stat-label{display:block;color:var(--muted);font-size:.88rem}
+
+/* নোটিশ */
+.sms-management-page .notice{margin:0 0 10px;padding:12px 18px;border:1px solid #f3dcae;border-left:5px solid var(--gold);border-radius:12px;background:var(--gold-soft);color:#72500c}
+.sms-management-page .notice.success{border-color:#bfe5d2;border-left-color:var(--green);background:var(--green-soft);color:var(--green-dark)}
+.sms-management-page .notice.error{border-color:#f1c8c2;border-left-color:var(--red);background:var(--red-soft);color:#8f3026}
+.notice p{margin:2px 0}
+.notice code{overflow-wrap:anywhere}
+
+/* কার্ড ও লেআউট */
+.sms-management-page .layout{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:18px;align-items:start;margin-top:18px}
+.sms-management-page .card{min-width:0;padding:clamp(18px,3vw,30px);border:1px solid var(--line);border-radius:22px;background:#fff;box-shadow:0 10px 30px rgba(10,69,53,.06)}
+.sms-management-page .cost-report-entry{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-top:18px}
+.sms-management-page .cost-report-entry p{margin:4px 0 0;color:var(--muted)}
+.sms-management-page .cost-report-action{display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;padding:11px 17px;border-radius:12px;background:var(--green);color:#fff;text-decoration:none;font-weight:700}
+.sms-management-page .cost-report-action:hover{background:var(--green-dark)}
+.card-heading{display:flex;gap:13px;align-items:center;margin-bottom:22px;padding-bottom:16px;border-bottom:1px dashed var(--line)}
+.heading-icon{display:grid;place-items:center;flex:0 0 46px;height:46px;border-radius:15px 15px 15px 4px;background:var(--green);color:#fff;font-size:1.25rem}
+.subheading{margin:0;color:var(--muted);font-size:.92rem}
+
+/* ফর্ম */
+.sms-management-page .field{margin:0 0 18px}
+.sms-management-page .field label{display:block;margin-bottom:6px;font-weight:700}
+.sms-management-page .field input:not([type=checkbox]),.sms-management-page .field select,.sms-management-page .field textarea,#departure-status-filter{width:100%;min-height:48px;padding:10px 14px;border:1.5px solid var(--line);border-radius:12px;background:#f9fcfb;color:var(--ink);font:inherit}
+.sms-management-page .field textarea{min-height:160px;resize:vertical}
+.sms-management-page .field input:focus,.sms-management-page .field select:focus,.sms-management-page .field textarea:focus{border-color:var(--green);background:#fff;box-shadow:0 0 0 4px rgba(11,122,90,.13);outline:0}
+.sms-management-page .field select[multiple]{min-height:165px}
+.field small,.sms-management-page .helper{display:block;margin-top:6px;color:var(--muted);font-size:.86rem}
+.field ul{margin:8px 0 0;padding:10px 12px;border-radius:12px;background:var(--bg);list-style:none}
+.field ul li{display:inline-flex;margin:3px 14px 3px 0}
+.sms-management-page input[type=checkbox]{accent-color:var(--green)}
+.sms-management-page .errorlist{margin:6px 0;padding:8px 12px;list-style:none;border-radius:10px;background:var(--red-soft);color:var(--red);font-size:.88rem}
+.sms-management-page .errorlist:not(:has(li)){display:none}
+#message-preview{margin-top:12px;padding:12px 16px;width:fit-content;max-width:88%;margin-left:auto;border-radius:18px 18px 4px 18px;background:var(--green);color:#fff}
+#message-preview:empty{display:none}
+
+/* প্রাপক বাছাই */
+.recipient-checkbox-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:8px;max-height:340px;overflow-y:auto;margin:8px 0 0!important;padding:3px!important;background:none!important}
+.recipient-checkbox-list li{display:block!important;margin:0!important}
+.recipient-checkbox-list label,.class-choice-list>li>label{display:flex!important;align-items:center;gap:10px;min-height:48px;margin:0!important;padding:10px 13px;border:1.5px solid var(--line);border-radius:12px;background:#fff;cursor:pointer}
+.recipient-checkbox-list label:hover,.class-choice-list label:hover,.student-card:hover{border-color:var(--green)}
+.recipient-checkbox-list label:has(:checked){border-color:var(--green);background:var(--green-soft)}
+.field ul.class-choice-list{display:grid;gap:9px;padding:0;background:none}
+.field ul.class-choice-list>li{display:block;margin:0}
+.class-choice-list>li.class-selected>label{border-color:var(--green);background:var(--green-soft)}
+.class-student-list{margin:8px 0 0;padding:13px;border:1px solid var(--line);border-radius:14px;background:var(--bg)}
+.class-student-list-heading,.student-picker-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;font-weight:700}
+.class-student-list-actions,.student-picker-actions{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.student-picker{margin-bottom:18px;padding:16px;border:1px solid var(--line);border-radius:16px;background:var(--bg)}
+#departure-status-filter{margin:4px 0 12px}
+.student-count,.history-count{padding:2px 12px;border-radius:99px;background:var(--gold-soft);color:#855708;font-size:.82rem;font-weight:700}
+.student-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:9px;max-height:430px;overflow-y:auto;padding:2px}
+.student-card{display:flex;align-items:center;gap:10px;min-width:0;padding:10px;border:1.5px solid var(--line);border-radius:14px;background:#fff;cursor:pointer}
+.student-card.selected{border-color:var(--green);background:var(--green-soft)}
+.student-photo{flex:0 0 48px;width:48px;height:48px;border-radius:50%;object-fit:cover;background:#dcefe6;border:2px solid #fff}
+.student-initial{display:grid;place-items:center;color:var(--green-dark);font-weight:700}
+.student-info{min-width:0}
+.student-name{display:block;font-weight:700;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.student-meta{display:block;color:var(--muted);font-size:.8rem;line-height:1.4}
+.student-empty,.empty{grid-column:1/-1;padding:24px 14px;border:2px dashed #c8d9d2;border-radius:14px;color:var(--muted);text-align:center}
+.empty-icon{display:block;font-size:2rem}
+
+/* বাটন */
+.sms-management-page .small-action{padding:6px 13px;border:1px solid var(--line);border-radius:99px;background:#fff;color:var(--green-dark);font:700 .84rem/1.5 "Times New Roman","Kalpurush",serif;text-decoration:none;cursor:pointer}
+.sms-management-page .small-action:hover{background:var(--green);border-color:var(--green);color:#fff}
+.sms-management-page .primary-button{display:flex;justify-content:center;gap:10px;width:100%;padding:14px;border:0;border-radius:14px;background:var(--green);color:#fff;font:700 1.08rem "Times New Roman","Kalpurush",serif;cursor:pointer;box-shadow:0 5px 0 var(--green-dark)}
+.primary-button:active{transform:translateY(4px);box-shadow:0 1px 0 var(--green-dark)}
+
+/* নিয়মাবলি */
+#sms-guide{position:sticky;top:16px}
+.guide-list{counter-reset:step;list-style:none;margin:0;padding:0}
+.guide-list li{counter-increment:step;position:relative;padding:3px 0 18px 46px}
+.guide-list li::before{content:counter(step,bengali);position:absolute;left:0;top:0;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--gold-soft);border:2px solid var(--gold);font-weight:700}
+.guide-list li:not(:last-child)::after{content:"";position:absolute;left:15px;top:35px;bottom:3px;border-left:2px dashed #e6c789}
+
+/* ইতিহাস */
+.sms-management-page .history-card{margin-top:18px}
+.history-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}
+.history-heading .card-heading{border:0;padding:0}
+.history-tabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:16px;padding:6px;border-radius:99px;background:var(--bg)}
+.sms-management-page .history-tab{flex:1 0 auto;padding:8px 16px;border-radius:99px;text-align:center;text-decoration:none;color:var(--muted);font-weight:700}
+.sms-management-page .history-tab.active{background:var(--green);color:#fff}
+.campaign-list{display:grid;gap:11px}
+.campaign{overflow:hidden;border:1px solid var(--line);border-left:5px solid var(--green);border-radius:14px}
+.campaign>summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:14px 16px;cursor:pointer;list-style:none}
+.campaign>summary:hover,.campaign[open]>summary{background:var(--bg)}
+.campaign-title{font-weight:700;overflow-wrap:anywhere}
+.campaign-meta{grid-column:1/-1;color:var(--muted);font-size:.84rem}
+.status{justify-self:end;align-self:start;padding:2px 11px;border-radius:99px;background:var(--blue-soft);color:var(--blue);font-size:.8rem;font-weight:700}
+.campaign-content{margin:8px 16px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.92rem}
+.campaign>.campaign-content,.recipient+.campaign-content{width:fit-content;max-width:calc(100% - 32px);padding:10px 15px;border-radius:18px 18px 18px 4px;background:var(--green-soft)}
+.campaign pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.history-actions{display:flex;flex-wrap:wrap;gap:8px;padding:8px 16px}
+.recipient-list{border-top:1px solid var(--line);padding:6px 0 12px}
+.recipient{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:8px 16px;color:var(--muted);font-size:.88rem}
+.recipient>span:last-child{color:var(--ink);font-weight:700}
+.recipient-actions{padding:0 16px 12px;border-bottom:1px dashed var(--line)}
+.sms-management-page .delete-action{padding:4px 12px;border:1px solid #f1c8c2;border-radius:99px;background:#fff;color:var(--red);font:inherit;font-size:.82rem;cursor:pointer}
+.sms-management-page .delete-action:hover{background:var(--red);color:#fff}
+
+/* মোবাইল */
+@media(max-width:900px){.sms-management-page .stats{grid-template-columns:1fr 1fr}.sms-management-page .layout{grid-template-columns:1fr}#sms-guide{position:static}.hero::after{display:none}}
+@media(max-width:520px){.sms-management-page .page{width:calc(100% - 20px);padding-top:12px}.sms-management-page .hero{padding:26px 20px}.sms-management-page .stats{gap:9px}.stat{flex-direction:column;align-items:flex-start;gap:8px;padding:13px}.history-tabs{border-radius:16px}}
+@media(max-width:600px){.sms-management-page .cost-report-entry{align-items:stretch;flex-direction:column}.sms-management-page .cost-report-action{width:100%}}
 </style>
+
 {% endblock %}
 
 {% block content %}
@@ -239,6 +184,14 @@
         <div class="notice" role="status"><strong>Bulk SMS পাঠানোর আগে পরীক্ষা করুন</strong><p>প্রথমে নিজের নম্বরে পরীক্ষামূলক SMS পাঠিয়ে provider-এর সফল submission নিশ্চিত করুন।</p></div>
     {% endif %}
     <div class="notice" role="note"><strong>SMS status</strong><p>Provider request গ্রহণ করলেই SMS delivered হয় না। Submitted status আলাদা; সর্বশেষ তথ্যের জন্য প্রতিটি recipient-এর report পরীক্ষা করুন।</p></div>
+
+    <section class="card cost-report-entry" aria-labelledby="sms-cost-report-heading">
+        <div>
+            <h2 id="sms-cost-report-heading">BulkSMSBD SMS খরচের রিপোর্ট</h2>
+            <p>প্রতি SMS segment-এর rate নিজে লিখে বিভিন্ন মাধ্যমে পাঠানো SMS-এর খরচ আলাদাভাবে বা একত্রে দেখুন এবং A4-এ print করুন।</p>
+        </div>
+        <a class="cost-report-action" href="{% url 'sms_management:cost_report' %}">খরচের রিপোর্ট খুলুন</a>
+    </section>
 
     <div class="layout">
         <section class="card" id="compose">
@@ -319,6 +272,33 @@
                              data-students-url="{% url 'sms_management:students_for_class' %}"
                              aria-live="polite">
                             <div class="student-empty">শিক্ষার্থীদের তালিকা দেখতে একটি পুরাতন শিক্ষার্থীর সাল নির্বাচন করুন।</div>
+                        </div>
+                    </div>
+                    {% endif %}
+                    {% if field.name == 'old_student_year' %}
+                    <div class="student-picker" id="field-departure_picker" hidden>
+                        <div class="student-picker-heading">
+                            <label>Departure list থেকে যাদের অভিভাবককে SMS পাঠাবেন বাছাই করুন</label>
+                            <span class="student-count" id="departure-student-count">০ জন নির্বাচিত</span>
+                        </div>
+                        <label for="departure-status-filter">শিক্ষার্থীর departure status</label>
+                        <select id="departure-status-filter">
+                            <option value="">সব departure status</option>
+                            {% for value, label in departure_status_choices %}
+                            <option value="{{ value }}">{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                        <ul class="errorlist" id="departure-students-errors">
+                            {% for error in form.selected_students.errors %}<li>{{ error }}</li>{% endfor %}
+                        </ul>
+                        <div class="student-picker-actions">
+                            <button class="small-action" type="button" id="select-all-departure-students">সবাইকে বাছাই</button>
+                            <button class="small-action" type="button" id="clear-departure-students">বাছাই বাতিল</button>
+                        </div>
+                        <div class="student-grid" id="departure-student-grid"
+                             data-students-url="{% url 'sms_management:students_for_class' %}"
+                             aria-live="polite">
+                            <div class="student-empty">Departure list-এর শিক্ষার্থীদের তালিকা আনা হচ্ছে…</div>
                         </div>
                     </div>
                     {% endif %}
@@ -431,6 +411,7 @@
         classes: ['class_guardians'],
         selected_class: ['selected_guardians'],
         old_student_year: ['old_students_year'],
+        departure_picker: ['departure_students'],
         selected_teachers: ['selected_teachers'],
         selected_office_staff: ['selected_office_staff'],
         test_name: ['test'],
@@ -467,6 +448,10 @@
     const oldStudentPicker = document.getElementById('old-student-picker');
     const oldStudentGrid = document.getElementById('old-student-grid');
     const oldStudentCount = document.getElementById('old-student-count');
+    const departureStudentPicker = document.getElementById('field-departure_picker');
+    const departureStudentGrid = document.getElementById('departure-student-grid');
+    const departureStudentCount = document.getElementById('departure-student-count');
+    const departureStatusFilter = document.getElementById('departure-status-filter');
     const studentCount = document.getElementById('student-count');
     const classesList = document.getElementById('id_classes');
     const classInputs = Array.from(classesList.querySelectorAll('input[type="checkbox"]'));
@@ -487,6 +472,12 @@
                 ? oldStudentGrid.querySelectorAll('input[name="selected_students"]:checked').length
                 : 0;
             oldStudentCount.textContent = `${oldCheckedCount} জন পুরাতন শিক্ষার্থী নির্বাচিত`;
+        }
+        if (departureStudentCount) {
+            const departureCheckedCount = departureStudentGrid
+                ? departureStudentGrid.querySelectorAll('input[name="selected_students"]:checked').length
+                : 0;
+            departureStudentCount.textContent = `${departureCheckedCount} জন নির্বাচিত`;
         }
         classStudentCount.textContent = checkedCount
             ? countLabel
@@ -756,6 +747,54 @@
         }
     }
 
+    async function loadDepartureStudents() {
+        if (!departureStudentPicker || !departureStudentGrid || !departureStatusFilter) return;
+        const isDepartureAudience = audienceField.value === 'departure_students';
+        departureStudentPicker.hidden = !isDepartureAudience;
+        if (!isDepartureAudience) return;
+
+        const status = departureStatusFilter.value;
+        departureStudentGrid.replaceChildren();
+        const loading = document.createElement('div');
+        loading.className = 'student-empty';
+        loading.textContent = 'Departure list-এর শিক্ষার্থীদের তালিকা আনা হচ্ছে…';
+        departureStudentGrid.append(loading);
+        try {
+            const url = new URL(departureStudentGrid.dataset.studentsUrl, window.location.origin);
+            url.searchParams.set('departure_list', '1');
+            if (status) url.searchParams.set('departure_status', status);
+            const response = await fetch(url, {headers: {'Accept': 'application/json'}});
+            if (!response.ok) throw new Error('Departure student list request failed.');
+            const data = await response.json();
+            if (
+                audienceField.value !== 'departure_students'
+                || departureStatusFilter.value !== status
+            ) return;
+            departureStudentGrid.replaceChildren();
+            if (!data.students.length) {
+                const empty = document.createElement('div');
+                empty.className = 'student-empty';
+                empty.textContent = 'Departure list-এ কোনো শিক্ষার্থী পাওয়া যায়নি।';
+                departureStudentGrid.append(empty);
+            } else {
+                data.students.forEach(student => {
+                    departureStudentGrid.append(renderStudentCard(student));
+                });
+            }
+            updateSelectedStudentCount();
+        } catch (error) {
+            if (
+                audienceField.value !== 'departure_students'
+                || departureStatusFilter.value !== status
+            ) return;
+            departureStudentGrid.replaceChildren();
+            const failed = document.createElement('div');
+            failed.className = 'student-empty';
+            failed.textContent = 'Departure list আনা যায়নি। আবার চেষ্টা করুন।';
+            departureStudentGrid.append(failed);
+        }
+    }
+
     classesList.classList.add('class-choice-list');
     classInputs.forEach(classInput => {
         classInput.addEventListener('change', () => {
@@ -770,7 +809,15 @@
 
     selectedClass.addEventListener('change', loadStudentsForClass);
     if (oldStudentYear) oldStudentYear.addEventListener('change', loadOldStudentsForYear);
+    if (departureStatusFilter) {
+        departureStatusFilter.addEventListener('change', () => {
+            selectedStudentIds.clear();
+            updateSelectedStudentCount();
+            loadDepartureStudents();
+        });
+    }
     if (audienceField.value === 'old_students_year') loadOldStudentsForYear();
+    if (audienceField.value === 'departure_students') loadDepartureStudents();
     audienceField.addEventListener('change', () => {
         if (audienceField.value !== currentAudience) {
             selectedStudentIds.clear();
@@ -787,6 +834,13 @@
                 empty.textContent = 'শিক্ষার্থীদের তালিকা দেখতে একটি পুরাতন শিক্ষার্থীর সাল নির্বাচন করুন।';
                 oldStudentGrid.append(empty);
             }
+            if (departureStudentGrid) {
+                departureStudentGrid.replaceChildren();
+                const empty = document.createElement('div');
+                empty.className = 'student-empty';
+                empty.textContent = 'Departure list-এর শিক্ষার্থীদের তালিকা আনা হচ্ছে…';
+                departureStudentGrid.append(empty);
+            }
             studentGrid.replaceChildren();
             const empty = document.createElement('div');
             empty.className = 'student-empty';
@@ -798,6 +852,7 @@
         scrollToAudienceOptions();
         loadStudentsForClass();
         loadOldStudentsForYear();
+        loadDepartureStudents();
     });
     document.getElementById('select-all-students').addEventListener('click', () => {
         studentGrid.querySelectorAll('input[name="selected_students"]').forEach(input => {
@@ -827,6 +882,24 @@
     document.getElementById('clear-old-students')?.addEventListener('click', () => {
         if (!oldStudentGrid) return;
         oldStudentGrid.querySelectorAll('input[name="selected_students"]').forEach(input => {
+            input.checked = false;
+            selectedStudentIds.delete(input.value);
+            input.closest('.student-card').classList.remove('selected');
+        });
+        updateSelectedStudentCount();
+    });
+    document.getElementById('select-all-departure-students')?.addEventListener('click', () => {
+        if (!departureStudentGrid) return;
+        departureStudentGrid.querySelectorAll('input[name="selected_students"]').forEach(input => {
+            input.checked = true;
+            selectedStudentIds.add(input.value);
+            input.closest('.student-card').classList.add('selected');
+        });
+        updateSelectedStudentCount();
+    });
+    document.getElementById('clear-departure-students')?.addEventListener('click', () => {
+        if (!departureStudentGrid) return;
+        departureStudentGrid.querySelectorAll('input[name="selected_students"]').forEach(input => {
             input.checked = false;
             selectedStudentIds.delete(input.value);
             input.closest('.student-card').classList.remove('selected');

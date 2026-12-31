@@ -4,6 +4,7 @@ import hmac
 import json
 import time
 from datetime import timedelta
+from decimal import Decimal
 from unittest.mock import Mock, patch
 
 from django import forms
@@ -329,6 +330,276 @@ class SMSManagementTests(TestCase):
             mobile_num='01700000001',
         )
 
+    def test_bulk_smsbd_cost_report_counts_segments_at_fixed_rate(self):
+        today = timezone.localdate()
+        today_sent_at = timezone.now()
+        yesterday_sent_at = today_sent_at - timedelta(days=1)
+        bulk_campaign = SMSCampaign.objects.create(
+            gateway='bulksmsbd',
+            audience='all_guardians',
+            title='BulkSMSBD cost report',
+            content='Test',
+        )
+        SMSRecipient.objects.create(
+            campaign=bulk_campaign,
+            recipient_type='test',
+            recipient_name='Today recipient',
+            phone_number='+8801700000011',
+            message='Hello',
+            status='submitted',
+            submitted_at=today_sent_at,
+        )
+        teacher_campaign = SMSCampaign.objects.create(
+            gateway='bulksmsbd',
+            audience='all_teachers',
+            title='Teacher notice',
+            content='Test',
+        )
+        SMSRecipient.objects.create(
+            campaign=teacher_campaign,
+            recipient_type='test',
+            recipient_name='Yesterday recipient',
+            phone_number='+8801700000012',
+            message='ক' * 71,
+            status='delivered',
+            submitted_at=yesterday_sent_at,
+        )
+        SMSRecipient.objects.create(
+            campaign=bulk_campaign,
+            recipient_type='test',
+            recipient_name='Failed recipient',
+            phone_number='+8801700000013',
+            message='Failed',
+            status='failed',
+        )
+        other_gateway_campaign = SMSCampaign.objects.create(
+            gateway='httpsms',
+            audience='test',
+            title='httpSMS campaign',
+            content='Test',
+        )
+        SMSRecipient.objects.create(
+            campaign=other_gateway_campaign,
+            recipient_type='test',
+            recipient_name='httpSMS recipient',
+            phone_number='+8801700000014',
+            message='Not BulkSMSBD',
+            status='submitted',
+            submitted_at=today_sent_at,
+        )
+
+        self.client.force_login(self.user)
+        default_response = self.client.get(reverse('sms_management:cost_report'))
+        self.assertEqual(default_response.status_code, 200)
+        self.assertEqual(default_response.context['period'], 'monthly')
+        self.assertEqual(default_response.context['gateway_scope'], 'bulk')
+        self.assertContains(default_response, '<option value="bulk" selected>BulkSMSBD</option>')
+        self.assertNotContains(default_response, '<th>মাধ্যম</th>')
+
+        daily_response = self.client.get(
+            reverse('sms_management:cost_report'),
+            {'period': 'daily', 'date': today.isoformat()},
+        )
+        self.assertEqual(daily_response.status_code, 200)
+        self.assertEqual(daily_response.context['billable_recipient_count'], 1)
+        self.assertEqual(daily_response.context['sms_segment_count'], 1)
+        self.assertEqual(daily_response.context['estimated_cost'], Decimal('0.35'))
+
+        sim_response = self.client.get(
+            reverse('sms_management:cost_report'),
+            {
+                'period': 'daily',
+                'date': today.isoformat(),
+                'gateway_scope': 'sim',
+                'sim_rate': '0.20',
+            },
+        )
+        self.assertEqual(sim_response.status_code, 200)
+        self.assertEqual(sim_response.context['billable_recipient_count'], 1)
+        self.assertEqual(sim_response.context['sim_sms_segment_count'], 1)
+        self.assertEqual(sim_response.context['estimated_cost'], Decimal('0.20'))
+        self.assertEqual(sim_response.context['section_rows'][0]['channel'], 'sim')
+        self.assertNotContains(sim_response, '<th>মাধ্যম</th>')
+
+        combined_response = self.client.get(
+            reverse('sms_management:cost_report'),
+            {
+                'period': 'daily',
+                'date': today.isoformat(),
+                'gateway_scope': 'both',
+                'bulk_rate': '0.35',
+                'sim_rate': '0.20',
+            },
+        )
+        self.assertEqual(combined_response.status_code, 200)
+        self.assertEqual(combined_response.context['billable_recipient_count'], 2)
+        self.assertEqual(combined_response.context['sms_segment_count'], 2)
+        self.assertEqual(combined_response.context['estimated_cost'], Decimal('0.55'))
+        self.assertEqual(
+            {row['channel'] for row in combined_response.context['section_rows']},
+            {'bulk', 'sim'},
+        )
+        self.assertContains(combined_response, '<th>মাধ্যম</th>')
+
+        yesterday = today - timedelta(days=1)
+        for period_params, expected_segments in (
+            (
+                {'period': 'monthly', 'month': today.strftime('%Y-%m')},
+                1 + 2 * (yesterday.month == today.month),
+            ),
+            (
+                {'period': 'yearly', 'year': str(today.year)},
+                1 + 2 * (yesterday.year == today.year),
+            ),
+        ):
+            response = self.client.get(
+                reverse('sms_management:cost_report'),
+                period_params,
+            )
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.context['sms_segment_count'], expected_segments)
+            self.assertEqual(
+                response.context['estimated_cost'],
+                Decimal('0.35') * expected_segments,
+            )
+
+        range_response = self.client.get(
+            reverse('sms_management:cost_report'),
+            {
+                'period': 'range',
+                'start_date': yesterday.isoformat(),
+                'end_date': today.isoformat(),
+            },
+        )
+        self.assertEqual(range_response.status_code, 200)
+        self.assertEqual(range_response.context['billable_recipient_count'], 2)
+        self.assertEqual(range_response.context['sms_segment_count'], 3)
+        self.assertEqual(range_response.context['estimated_cost'], Decimal('1.05'))
+        self.assertEqual(range_response.context['unique_people_count'], 2)
+        self.assertEqual(len(range_response.context['section_rows']), 2)
+        section_by_name = {
+            row['label']: row
+            for row in range_response.context['section_rows']
+        }
+        audience_labels = dict(SMSCampaign.AUDIENCE_CHOICES)
+        self.assertEqual(
+            section_by_name[audience_labels['all_guardians']]['sms_segments'],
+            1,
+        )
+        self.assertEqual(
+            section_by_name[audience_labels['all_teachers']]['sms_segments'],
+            2,
+        )
+        self.assertEqual(
+            sum(row['people_count'] for row in range_response.context['section_rows']),
+            2,
+        )
+        self.assertEqual(
+            sum(row['message_count'] for row in range_response.context['section_rows']),
+            2,
+        )
+        self.assertEqual(len(range_response.context['person_rows']), 2)
+        person_by_name = {
+            row['recipient_name']: row
+            for row in range_response.context['person_rows']
+        }
+        self.assertEqual(person_by_name['Today recipient']['sms_segments'], 1)
+        self.assertEqual(person_by_name['Today recipient']['cost'], Decimal('0.35'))
+        self.assertEqual(person_by_name['Yesterday recipient']['sms_segments'], 2)
+        self.assertEqual(person_by_name['Yesterday recipient']['cost'], Decimal('0.70'))
+        self.assertContains(range_response, 'A4-এ Print করুন')
+        self.assertContains(range_response, '@page{size:A4 portrait')
+        self.assertContains(range_response, '৳1.05')
+
+        custom_rate_response = self.client.get(
+            reverse('sms_management:cost_report'),
+            {
+                'period': 'daily',
+                'date': today.isoformat(),
+                'rate': '0.50',
+            },
+        )
+        self.assertEqual(custom_rate_response.status_code, 200)
+        self.assertEqual(custom_rate_response.context['sms_cost_per_segment'], Decimal('0.50'))
+        self.assertEqual(custom_rate_response.context['estimated_cost'], Decimal('0.50'))
+        self.assertContains(custom_rate_response, 'name="bulk_rate"')
+        self.assertContains(custom_rate_response, 'value="0.50"')
+
+        dashboard_response = self.client.get(reverse('sms_management:dashboard'))
+        self.assertContains(
+            dashboard_response,
+            reverse('sms_management:cost_report'),
+        )
+
+    def test_bulk_smsbd_cost_report_rejects_reversed_date_range(self):
+        self.client.force_login(self.user)
+
+        response = self.client.get(
+            reverse('sms_management:cost_report'),
+            {
+                'period': 'range',
+                'start_date': '2026-12-31',
+                'end_date': '2026-12-30',
+            },
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertContains(response, 'সঠিক report period এবং date নির্বাচন করুন।', status_code=400)
+
+    def test_cost_report_includes_previous_paid_sms_net_bd_history(self):
+        submitted_at = timezone.now()
+        legacy_campaign = SMSCampaign.objects.create(
+            gateway='sms_net_bd',
+            audience='all_guardians',
+            title='Legacy paid campaign',
+            content='Earlier message',
+            status='accepted',
+            submitted_at=submitted_at,
+        )
+        SMSRecipient.objects.create(
+            campaign=legacy_campaign,
+            recipient_type='guardian',
+            recipient_name='Legacy guardian',
+            phone_number='+8801700000021',
+            message='Earlier message',
+            status='accepted',
+        )
+        self.client.force_login(self.user)
+
+        response = self.client.get(
+            reverse('sms_management:cost_report'),
+            {'period': 'daily', 'date': timezone.localdate().isoformat()},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['billable_recipient_count'], 1)
+        self.assertEqual(response.context['sms_segment_count'], 1)
+        self.assertEqual(response.context['estimated_cost'], Decimal('0.35'))
+        self.assertEqual(response.context['section_rows'][0]['channel_label'], 'BulkSMSBD')
+        self.assertNotContains(response, 'SMS.NET.BD')
+
+    def test_bulk_smsbd_cost_report_rejects_invalid_manual_rate(self):
+        self.client.force_login(self.user)
+
+        response = self.client.get(
+            reverse('sms_management:cost_report'),
+            {'period': 'daily', 'date': timezone.localdate().isoformat(), 'bulk_rate': '-0.10'},
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertContains(response, 'BulkSMSBD-এর প্রতি SMS খরচ সঠিকভাবে লিখুন।', status_code=400)
+
+    def test_cost_report_requires_sim_rate_when_sim_gateway_is_selected(self):
+        self.client.force_login(self.user)
+
+        response = self.client.get(
+            reverse('sms_management:cost_report'),
+            {'period': 'daily', 'date': timezone.localdate().isoformat(), 'gateway_scope': 'sim'},
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertContains(response, 'Android SIM-এর প্রতি SMS খরচ লিখুন।', status_code=400)
+
     def test_normalizes_bangladesh_local_number_to_e164(self):
         self.assertEqual(normalize_phone_number('01700-000001'), '+8801700000001')
 
@@ -419,6 +690,175 @@ class SMSManagementTests(TestCase):
 
         self.assertIn('2026', choices)
         self.assertEqual(choices['2026'], '2026 সালের পুরাতন শিক্ষার্থী')
+
+    def test_departure_audience_sends_sms_only_to_selected_departed_students(self):
+        departed_student = Student.objects.create(
+            photo='',
+            full_name='Former Student',
+            father_name='Former Father',
+            mother_name='Former Mother',
+            student_id='T100025',
+            current_class='6',
+            class_roll=25,
+            mobile_num='01700000025',
+            departure_status='family_relocation',
+        )
+        left_school_student = Student.objects.create(
+            photo='',
+            full_name='Left School Student',
+            father_name='Left Father',
+            mother_name='Left Mother',
+            student_id='T100027',
+            current_class='7',
+            class_roll=27,
+            mobile_num='01700000027',
+            departure_status='left_school',
+        )
+
+        recipients, excluded, duplicates = resolve_recipients(
+            'departure_students',
+            students=[departed_student],
+        )
+        recipient_student_ids = {
+            student_id
+            for recipient in recipients
+            for student_id in recipient['student_ids']
+        }
+        self.assertEqual(len(recipients), 1)
+        self.assertEqual(recipient_student_ids, {departed_student.pk})
+        self.assertEqual(excluded, 0)
+        self.assertEqual(duplicates, 0)
+
+        current_recipients, _, _ = resolve_recipients('all_guardians')
+        current_student_ids = {
+            student_id
+            for recipient in current_recipients
+            for student_id in recipient['student_ids']
+        }
+        self.assertIn(self.student.pk, current_student_ids)
+        self.assertNotIn(departed_student.pk, current_student_ids)
+        self.assertNotIn(left_school_student.pk, current_student_ids)
+
+        self.client.force_login(self.user)
+        response = self.client.post(
+            reverse('sms_management:dashboard'),
+            {
+                'gateway': 'bulksmsbd',
+                'audience': 'departure_students',
+                'title': 'Departure list notice',
+                'message': 'স্কুলের একটি গুরুত্বপূর্ণ বার্তা।',
+                'selected_students': [str(left_school_student.pk)],
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, left_school_student.full_name)
+        self.assertNotContains(response, departed_student.full_name)
+        self.assertNotContains(response, self.student.full_name)
+        campaign = SMSCampaign.objects.get(title='Departure list notice')
+        campaign_student_ids = {
+            student.pk
+            for recipient in campaign.recipients.all()
+            for student in recipient.students.all()
+        }
+        self.assertEqual(
+            campaign_student_ids,
+            {left_school_student.pk},
+        )
+
+    def test_departure_list_picker_returns_only_departed_students(self):
+        transferred_student = Student.objects.create(
+            photo='',
+            full_name='Transferred Student',
+            father_name='Transferred Father',
+            mother_name='Transferred Mother',
+            student_id='T100028',
+            current_class='7',
+            class_roll=28,
+            mobile_num='01700000028',
+            departure_status='transferred',
+        )
+        departed_student = Student.objects.create(
+            photo='',
+            full_name='Former Student',
+            father_name='Former Father',
+            mother_name='Former Mother',
+            student_id='T100029',
+            current_class='7',
+            class_roll=29,
+            mobile_num='01700000029',
+            departure_status='deceased',
+        )
+        self.client.force_login(self.user)
+
+        dashboard_response = self.client.get(reverse('sms_management:dashboard'))
+        self.assertEqual(dashboard_response.status_code, 200)
+        self.assertContains(dashboard_response, 'id="departure-status-filter"')
+        self.assertContains(dashboard_response, 'value="family_relocation"')
+        self.assertContains(dashboard_response, 'value="deceased"')
+
+        response = self.client.get(
+            reverse('sms_management:students_for_class'),
+            {'departure_list': '1'},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            [student['id'] for student in response.json()['students']],
+            [transferred_student.pk, departed_student.pk],
+        )
+
+        filtered_response = self.client.get(
+            reverse('sms_management:students_for_class'),
+            {'departure_list': '1', 'departure_status': 'deceased'},
+        )
+        self.assertEqual(filtered_response.status_code, 200)
+        self.assertEqual(
+            [student['id'] for student in filtered_response.json()['students']],
+            [departed_student.pk],
+        )
+
+        invalid_response = self.client.get(
+            reverse('sms_management:students_for_class'),
+            {'departure_list': '1', 'departure_status': 'active'},
+        )
+        self.assertEqual(invalid_response.status_code, 400)
+
+    def test_departure_audience_requires_selection_from_departure_list(self):
+        form = SMSComposeForm(data={
+            'gateway': 'bulksmsbd',
+            'audience': 'departure_students',
+            'title': 'Departure notice',
+            'message': 'Notice',
+            'selected_students': [str(self.student.pk)],
+        })
+
+        self.assertFalse(form.is_valid())
+        self.assertIn('selected_students', form.errors)
+
+    def test_selected_current_guardians_cannot_include_departed_students(self):
+        departed_student = Student.objects.create(
+            photo='',
+            full_name='Former Student',
+            father_name='Former Father',
+            mother_name='Former Mother',
+            student_id='T100026',
+            current_class='6',
+            class_roll=26,
+            mobile_num='01700000026',
+            departure_status='deceased',
+        )
+
+        form = SMSComposeForm(data={
+            'gateway': 'bulksmsbd',
+            'audience': 'selected_guardians',
+            'message': 'Notice',
+            'selected_class': '6',
+            'selected_students': [str(departed_student.pk)],
+        })
+
+        self.assertFalse(form.is_valid())
+        self.assertIn('selected_students', form.errors)
 
     def test_class_guardians_are_deduplicated_by_phone(self):
         Student.objects.create(
@@ -1013,6 +1453,7 @@ class SMSManagementTests(TestCase):
             'id="field-selected_teachers"',
             'id="field-selected_office_staff"',
             'id="field-test_number"',
+            'id="field-departure_picker"',
         ):
             with self.subTest(field_id=field_id):
                 position = html.index(field_id)
@@ -1024,6 +1465,7 @@ class SMSManagementTests(TestCase):
         self.assertLess(toggle_listener, student_picker_setup)
         self.assertIn("test_name: ['test']", html)
         self.assertIn("test_number: ['test']", html)
+        self.assertIn('select-all-departure-students', html)
 
     def test_student_picker_endpoint_includes_phone_photo_and_roll(self):
         self.client.force_login(self.user)

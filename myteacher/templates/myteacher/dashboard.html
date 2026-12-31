@@ -491,6 +491,15 @@
                         <span class="td-action-text">Testimonial Generator</span>
                         <i class="fas fa-chevron-right td-chev"></i>
                     </a>
+                    {% endif %}
+                    {% if can_access_departure_management %}
+                    <a href="{% url 'myteacher:student_departures' %}" class="td-action td-a-warning">
+                        <span class="td-action-icon"><i class="fas fa-user-minus"></i></span>
+                        <span class="td-action-text">Student Departure List</span>
+                        <i class="fas fa-chevron-right td-chev"></i>
+                    </a>
+                    {% endif %}
+                    {% if is_head_teacher %}
                     <a href="{% url 'myteacher:school_pad' %}" class="td-action td-a-info">
                         <span class="td-action-icon"><i class="fas fa-file-lines"></i></span>
                         <span class="td-action-text">School Pad</span>

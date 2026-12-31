@@ -1,0 +1,265 @@
+{% extends 'myteacher/base.html' %}
+{% load static %}
+
+{% block title %}SMS খরচের রিপোর্ট{% endblock %}
+
+{% block extra_head %}
+<style>
+    .sms-cost-report{--ink:#111;--line:#777;--green:#0a5c45;--head:#e3f1ea;--tint:#f4f9f6;max-width:1100px;margin:0 auto;padding:20px 12px 50px;color:var(--ink);font:16px/1.5 "Times New Roman","Kalpurush",serif}
+    .sms-cost-report *{box-sizing:border-box}
+    .sms-cost-report [hidden]{display:none!important}
+    .sms-cost-report .bar{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;margin-bottom:14px}
+    .sms-cost-report .action{min-height:42px;padding:8px 18px;border:1px solid var(--green);border-radius:8px;background:var(--green);color:#fff;font:inherit;font-weight:700;text-decoration:none;cursor:pointer}
+    .sms-cost-report .action.secondary{background:#fff;color:var(--green)}
+    .sms-cost-report .filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));align-items:end;gap:12px;margin-bottom:16px;padding:16px;border:1px solid #c9d8d1;border-radius:12px;background:var(--tint)}
+    .sms-cost-report label{display:grid;gap:4px;font-weight:700}
+    .sms-cost-report input,.sms-cost-report select{width:100%;min-height:42px;padding:7px 10px;border:1px solid #c9d8d1;border-radius:8px;background:#fff;color:var(--ink);font:inherit}
+    .sms-cost-report .rate input{border:2px solid var(--green);font-weight:700}
+    .sms-cost-report .sheet{padding:clamp(14px,4vw,36px);border:1px solid #c9d8d1;border-radius:6px;background:#fff}
+    .sms-cost-report .letterhead{display:grid;grid-template-columns:90px 1fr 90px;align-items:center;gap:10px;padding-bottom:12px;border-bottom:4px double var(--green);text-align:center}
+    .sms-cost-report .logo{width:85px;height:85px;object-fit:contain}
+    .sms-cost-report h1{margin:0;color:var(--green);font-size:clamp(1.35rem,4vw,2rem);line-height:1.35}
+    .sms-cost-report .report-title{display:inline-block;margin:8px 0 0;padding:2px 18px;border:1.5px solid var(--green);border-radius:30px;font-size:1.15rem;font-weight:700}
+    .sms-cost-report .meta{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;margin:12px 0;font-weight:700}
+    .sms-cost-report .wrap{overflow-x:auto}
+    .sms-cost-report table{width:100%;min-width:850px;border-collapse:collapse;font-variant-numeric:tabular-nums}
+    .sms-cost-report th,.sms-cost-report td{padding:9px 7px;border:1px solid var(--line);text-align:center;vertical-align:middle;color:var(--ink)}
+    .sms-cost-report thead th{background:var(--head);color:#0b3d2e;font-weight:700}
+    .sms-cost-report .text{text-align:left;font-weight:700}
+    .sms-cost-report tbody tr:nth-child(even) td{background:var(--tint)}
+    .sms-cost-report tfoot th{background:var(--head);font-size:1.08em;border-top:2px solid var(--green)}
+    .sms-cost-report .grand-row th{padding:12px 8px;border-top:2px solid var(--green);background:#d3eadf;font-size:1.12em}
+    .sms-cost-report .note{margin-top:12px;font-size:.9rem}
+    .sms-cost-report .signatures{display:flex;justify-content:space-between;gap:30px;margin-top:80px;break-inside:avoid}
+    .sms-cost-report .signatures div{width:230px;padding-top:6px;border-top:1px solid #111;text-align:center}
+    .sms-cost-report .error{padding:12px;border-radius:8px;background:#fdeeec;color:#8f3026}
+    @media(max-width:600px){.sms-cost-report .letterhead{grid-template-columns:60px 1fr}.sms-cost-report .logo{width:58px;height:58px}}
+    @media print{
+        *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+        body *:not(:has(.sms-cost-report)):not(.sms-cost-report):not(.sms-cost-report *){display:none!important}
+        body,body *:has(.sms-cost-report){margin:0!important;padding:0!important;background:#fff!important}
+        .sms-cost-report{max-width:none;padding:0!important;font-size:12pt}
+        .sms-cost-report .no-print{display:none!important}
+        .sms-cost-report .sheet{padding:0;border:0}
+        .sms-cost-report .letterhead{grid-template-columns:80px 1fr 80px}
+        .sms-cost-report .logo{width:75px;height:75px}
+        .sms-cost-report .wrap{overflow:visible}
+        .sms-cost-report table{min-width:0;font-size:11.5pt}
+        .sms-cost-report th,.sms-cost-report td{padding:6px 4px}
+        .sms-cost-report tr{break-inside:avoid}
+        .sms-cost-report tfoot{display:table-row-group}
+    }
+</style>
+<style id="page-orientation">@page{size:A4 portrait;margin:10mm}</style>
+{% endblock %}
+
+{% block content %}
+<main class="sms-cost-report">
+    <div class="bar no-print">
+        <a class="action secondary" href="{% url 'sms_management:dashboard' %}">Dashboard-এ ফিরুন</a>
+        {% if not report_error %}<button id="print-sms-cost-report" type="button" class="action">A4-এ Print করুন</button>{% endif %}
+    </div>
+
+    <form method="get" class="filters no-print">
+        <label>রিপোর্টের ধরন
+            <select id="sms-cost-period" name="period">
+                <option value="daily" {% if period == 'daily' %}selected{% endif %}>দৈনিক</option>
+                <option value="monthly" {% if period == 'monthly' %}selected{% endif %}>মাসিক</option>
+                <option value="yearly" {% if period == 'yearly' %}selected{% endif %}>বার্ষিক</option>
+                <option value="range" {% if period == 'range' %}selected{% endif %}>তারিখ থেকে তারিখ</option>
+            </select>
+        </label>
+        <label>SMS পাঠানোর মাধ্যম
+            <select id="sms-gateway-scope" name="gateway_scope">
+                <option value="bulk" {% if gateway_scope == 'bulk' %}selected{% endif %}>BulkSMSBD</option>
+                <option value="sim" {% if gateway_scope == 'sim' %}selected{% endif %}>Android SIM (httpSMS)</option>
+                <option value="both" {% if gateway_scope == 'both' %}selected{% endif %}>দুই মাধ্যম একসাথে</option>
+            </select>
+        </label>
+        <label class="rate" data-rate-gateway="bulk">BulkSMSBD প্রতি SMS খরচ (৳)
+            <input id="bulk-sms-rate" type="number" name="bulk_rate" min="0" max="9999.99" step="0.01" value="{{ bulk_rate_value|default:'0.35' }}">
+        </label>
+        <label class="rate" data-rate-gateway="sim">Android SIM প্রতি SMS খরচ (৳)
+            <input id="sim-sms-rate" type="number" name="sim_rate" min="0" max="9999.99" step="0.01" value="{{ sim_rate_value }}">
+        </label>
+        <label data-period-field="daily" {% if period != 'daily' %}hidden{% endif %}>তারিখ
+            <input type="date" name="date" value="{{ date_value }}">
+        </label>
+        <label data-period-field="monthly" {% if period != 'monthly' %}hidden{% endif %}>মাস
+            <input type="month" name="month" value="{{ month_value }}">
+        </label>
+        <label data-period-field="yearly" {% if period != 'yearly' %}hidden{% endif %}>বছর
+            <input type="number" name="year" min="1" max="9998" value="{{ year_value }}">
+        </label>
+        <label data-period-field="range" {% if period != 'range' %}hidden{% endif %}>শুরু
+            <input type="date" name="start_date" value="{{ start_date_value }}">
+        </label>
+        <label data-period-field="range" {% if period != 'range' %}hidden{% endif %}>শেষ
+            <input type="date" name="end_date" value="{{ end_date_value }}">
+        </label>
+        <label>পৃষ্ঠার দিক
+            <select id="sms-orientation">
+                <option value="portrait">Portrait (লম্বা)</option>
+                <option value="landscape">Landscape (চওড়া)</option>
+            </select>
+        </label>
+        <button type="submit" class="action">রিপোর্ট দেখুন</button>
+    </form>
+
+    {% if report_error %}
+    <div class="error" role="alert">{{ report_error }}</div>
+    {% else %}
+    <article class="sheet">
+        <header class="letterhead">
+            <img class="logo" src="{% static 'images/logo.png' %}" alt="বিদ্যালয়ের লোগো">
+            <div>
+                <h1>খন্দকার নাসের উদ্দিন মাধ্যমিক বিদ্যালয়</h1>
+                <p class="report-title">
+                    {% if period == 'daily' %}দৈনিক{% elif period == 'monthly' %}মাসিক{% elif period == 'yearly' %}বার্ষিক{% else %}তারিখভিত্তিক{% endif %} SMS খরচের রিপোর্ট
+                </p>
+            </div>
+        </header>
+        <div class="meta">
+            <span>সময়কাল: {{ start_date|date:"d M Y" }} থেকে {{ end_date|date:"d M Y" }}</span>
+            {% if gateway_scope == 'bulk' %}
+            <span>প্রতি SMS: ৳<span class="bulk-rate-text">{{ bulk_rate|floatformat:2 }}</span></span>
+            {% elif gateway_scope == 'sim' %}
+            <span>Android SIM প্রতি SMS: ৳<span class="sim-rate-text">{{ sim_rate|floatformat:2 }}</span></span>
+            {% else %}
+            <span>প্রতি SMS: ৳<span class="bulk-rate-text">{{ bulk_rate|floatformat:2 }}</span></span>
+            <span>Android SIM প্রতি SMS: ৳<span class="sim-rate-text">{{ sim_rate|floatformat:2 }}</span></span>
+            {% endif %}
+            <span>প্রস্তুতের তারিখ: {% now "d M Y" %}</span>
+        </div>
+
+        <div class="wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ক্রম</th>
+                        {% if gateway_scope == 'both' %}<th>মাধ্যম</th>{% endif %}
+                        <th>সেকশন</th><th>মোট জন</th>
+                        <th title="একজনের কাছে পাঠানো আলাদা বার্তার গড় সংখ্যা">জনপ্রতি পাঠানো বার্তা (গড়)</th>
+                        <th title="লম্বা বার্তায় একাধিক SMS ইউনিট লাগে; খরচ এই ইউনিট ধরে হিসাব হয়">জনপ্রতি SMS ইউনিট (গড়)</th>
+                        <th>জনপ্রতি খরচ</th><th>মোট মেসেজ</th><th>মোট SMS</th><th>মোট খরচ</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in section_rows %}
+                    <tr class="calc" data-channel="{{ row.channel }}" data-people="{{ row.people_count }}" data-msg="{{ row.message_count }}" data-seg="{{ row.sms_segments }}">
+                        <td>{{ forloop.counter }}</td>
+                        {% if gateway_scope == 'both' %}<td>{{ row.channel_label }}</td>{% endif %}
+                        <td class="text">{{ row.label }}</td>
+                        <td>{{ row.people_count }}</td>
+                        <td class="avg-msg">—</td>
+                        <td class="avg-sms">—</td>
+                        <td class="avg-cost">—</td>
+                        <td>{{ row.message_count }}</td>
+                        <td>{{ row.sms_segments }}</td>
+                        <td class="cost">৳{{ row.cost|floatformat:2 }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="{% if gateway_scope == 'both' %}10{% else %}9{% endif %}">এই সময়ে কোনো খরচযোগ্য SMS পাওয়া যায়নি।</td></tr>
+                    {% endfor %}
+                </tbody>
+                <tfoot>
+                    <tr class="calc" data-people="{{ unique_people_count }}" data-msg="{{ billable_recipient_count }}" data-seg="{{ sms_segment_count }}" data-bulk-seg="{{ bulk_sms_segment_count }}" data-sim-seg="{{ sim_sms_segment_count }}">
+                        <th colspan="{% if gateway_scope == 'both' %}3{% else %}2{% endif %}">সর্বমোট</th>
+                        <th>{{ unique_people_count }}</th>
+                        <th class="avg-msg">—</th>
+                        <th class="avg-sms">—</th>
+                        <th class="avg-cost">—</th>
+                        <th>{{ billable_recipient_count }}</th>
+                        <th>{{ sms_segment_count }}</th>
+                        <th class="cost">৳{{ estimated_cost|floatformat:2 }}</th>
+                    </tr>
+                    <tr class="calc grand-row" data-bulk-seg="{{ bulk_sms_segment_count|default:0 }}" data-sim-seg="{{ sim_sms_segment_count|default:0 }}">
+                        <th colspan="{% if gateway_scope == 'both' %}8{% else %}7{% endif %}">মোট SMS খরচ হয়েছে: {{ sms_segment_count|default:0 }} টি</th>
+                        <th colspan="2">মোট টাকা: <span class="cost">৳{{ estimated_cost|default:0|floatformat:2 }}</span></th>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+
+        <p class="note">
+            {% if gateway_scope == 'bulk' %}
+            {% elif gateway_scope == 'sim' %}শুধু httpSMS (Android SIM) submission-এর হিসাব দেখানো হয়েছে।
+            {% else %}{% endif %}
+            হিসাব: প্রতিটি মাধ্যমের মোট SMS × সেই মাধ্যমের প্রতি SMS খরচ। বড় মেসেজ একাধিক SMS হিসেবে গণনা হয়। সর্বমোটে একই ফোন নম্বর একবার ধরা হয়েছে, তাই সেকশনগুলোর জনসংখ্যার যোগফলের সাথে পার্থক্য হতে পারে।
+        </p>
+
+        <div class="signatures">
+            <div>প্রস্তুতকারীর স্বাক্ষর<br>তারিখ:</div>
+            <div>প্রধান শিক্ষকের স্বাক্ষর ও সিল<br>তারিখ:</div>
+        </div>
+    </article>
+    {% endif %}
+</main>
+<script>
+    const periodSelect = document.getElementById('sms-cost-period');
+    const periodFields = document.querySelectorAll('[data-period-field]');
+    function updatePeriodFields() {
+        periodFields.forEach(field => {
+            field.hidden = field.dataset.periodField !== periodSelect.value;
+        });
+    }
+    periodSelect.addEventListener('change', updatePeriodFields);
+    updatePeriodFields();
+
+    const gatewayScopeSelect = document.getElementById('sms-gateway-scope');
+    const rateFields = document.querySelectorAll('[data-rate-gateway]');
+    const bulkRateInput = document.getElementById('bulk-sms-rate');
+    const simRateInput = document.getElementById('sim-sms-rate');
+    function updateRateFields() {
+        const scope = gatewayScopeSelect.value;
+        rateFields.forEach(field => {
+            const channel = field.dataset.rateGateway;
+            field.hidden = scope !== 'both' && scope !== channel;
+        });
+        bulkRateInput.required = scope !== 'sim';
+        simRateInput.required = scope !== 'bulk';
+    }
+    gatewayScopeSelect.addEventListener('change', updateRateFields);
+    updateRateFields();
+
+    function recalculate() {
+        const bulkRate = Math.max(parseFloat(bulkRateInput.value) || 0, 0);
+        const simRate = Math.max(parseFloat(simRateInput.value) || 0, 0);
+        const taka = value => '৳' + value.toFixed(2);
+        const number = value => String(Math.round(value * 100) / 100);
+        document.querySelectorAll('.sms-cost-report .calc').forEach(row => {
+            const people = Number(row.dataset.people) || 0;
+            const messages = Number(row.dataset.msg) || 0;
+            const segments = Number(row.dataset.seg) || 0;
+            const channel = row.dataset.channel;
+            const bulkSegments = row.dataset.bulkSeg === undefined
+                ? (channel === 'bulk' ? segments : 0)
+                : Number(row.dataset.bulkSeg) || 0;
+            const simSegments = row.dataset.simSeg === undefined
+                ? (channel === 'sim' ? segments : 0)
+                : Number(row.dataset.simSeg) || 0;
+            const cost = bulkSegments * bulkRate + simSegments * simRate;
+            const set = (selector, text) => {
+                const cell = row.querySelector(selector);
+                if (cell) cell.textContent = text;
+            };
+            set('.avg-msg', people ? number(messages / people) : '0');
+            set('.avg-sms', people ? number(segments / people) : '0');
+            set('.avg-cost', taka(people ? cost / people : 0));
+            set('.cost', taka(cost));
+        });
+        document.querySelectorAll('.bulk-rate-text').forEach(el => { el.textContent = bulkRate.toFixed(2); });
+        document.querySelectorAll('.sim-rate-text').forEach(el => { el.textContent = simRate.toFixed(2); });
+    }
+    bulkRateInput.addEventListener('input', recalculate);
+    simRateInput.addEventListener('input', recalculate);
+    recalculate();
+
+    document.getElementById('sms-orientation').addEventListener('change', event => {
+        document.getElementById('page-orientation').textContent =
+            `@page{size:A4 ${event.target.value};margin:10mm}`;
+    });
+    const printButton = document.getElementById('print-sms-cost-report');
+    if (printButton) printButton.addEventListener('click', () => window.print());
+</script>
+{% endblock %}

@@ -1,0 +1,117 @@
+{% extends 'myteacher/base.html' %}
+
+{% block title %}Student Departure Report{% endblock %}
+
+{% block extra_head %}
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+    @page {
+        size: A4 landscape;
+        margin: 10mm 10mm 14mm;
+        @bottom-right { content: "Page " counter(page) " of " counter(pages); font-size: 9px; }
+    }
+    .dr { max-width: 277mm; margin: 0 auto 30px; padding: 20px; background: #fff; color: #14211b; font-family: 'Hind Siliguri', Arial, sans-serif; }
+    .dr * { box-sizing: border-box; }
+    .dr-actions { text-align: right; margin-bottom: 14px; }
+    .dr-actions button { padding: 10px 20px; border: 0; border-radius: 8px; background: #14664a; color: #fff; font-weight: 700; cursor: pointer; }
+    .dr-head { text-align: center; border-bottom: 3px double #14664a; padding-bottom: 10px; margin-bottom: 10px; }
+    .dr-head h1 { margin: 0; font-size: 24px; color: #0d4a35; }
+    .dr-head h2 { margin: 3px 0 0; font-size: 15px; font-weight: 600; color: #14211b; }
+    .dr-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; margin-bottom: 8px; font-size: 12px; }
+    .dr-scroll { overflow-x: auto; }
+    .dr-table { width: 100%; min-width: 850px; border-collapse: collapse; table-layout: fixed; font-size: 11px; line-height: 1.4; }
+    .dr-table th, .dr-table td { border: 1px solid #7d9186; padding: 6px; vertical-align: middle; text-align: left; overflow-wrap: anywhere; }
+    .dr-table th { background: #14664a; color: #fff; font-weight: 700; text-align: center; }
+    .dr-table tbody tr:nth-child(even) { background: #f1f7f4; }
+    .dr-table tr { break-inside: avoid; page-break-inside: avoid; }
+    .dr-table thead { display: table-header-group; }
+    .dr-table .dr-center { text-align: center; }
+    .dr-photo { width: 17mm; height: 21mm; object-fit: cover; border: 1px solid #b7c6bd; display: block; margin: 0 auto; }
+    .dr-name { display: block; font-size: 12px; font-weight: 700; }
+    .dr-signs { display: flex; justify-content: space-between; margin-top: 22mm; font-size: 12px; break-inside: avoid; page-break-inside: avoid; }
+    .dr-signs span { min-width: 48mm; border-top: 1px solid #14211b; padding-top: 4px; text-align: center; }
+    @media screen and (max-width: 600px) {
+        .dr { padding: 12px; }
+        .dr-actions button { width: 100%; }
+        .dr-signs span { min-width: 0; width: 30%; }
+    }
+    @media print {
+        * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        .pt-main { padding: 0 !important; }
+        .dr { max-width: none; margin: 0; padding: 0; }
+        .dr-actions { display: none !important; }
+        .dr-scroll { overflow: visible; }
+        .dr-table { min-width: 0; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<main class="dr">
+    <div class="dr-actions no-print">
+        <button type="button" onclick="window.print()">Print / Save as PDF</button>
+    </div>
+
+    <header class="dr-head">
+        <h1>খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়</h1>
+        <h2>Student Departure Report</h2>
+    </header>
+
+    <div class="dr-meta">
+        <span><strong>Total students:</strong> {{ students|length }}</span>
+        <span><strong>Generated:</strong> {{ generated_on|date:'d M Y' }}</span>
+    </div>
+
+    <div class="dr-scroll">
+        <table class="dr-table">
+            <colgroup>
+                <col style="width:4%"><col style="width:8%"><col style="width:17%"><col style="width:9%">
+                <col style="width:18%"><col style="width:12%"><col style="width:13%"><col style="width:19%">
+            </colgroup>
+            <thead>
+                <tr>
+                    <th scope="col">SL</th>
+                    <th scope="col">Photo</th>
+                    <th scope="col">Student / ID</th>
+                    <th scope="col">Class / Roll</th>
+                    <th scope="col">Parents</th>
+                    <th scope="col">Gender / Mobile</th>
+                    <th scope="col">Status / Date</th>
+                    <th scope="col">Destination / Reason</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for student in students %}
+                <tr>
+                    <td class="dr-center">{{ forloop.counter }}</td>
+                    <td class="dr-center">
+                        {% if student.photo %}
+                        <img class="dr-photo" src="{{ student.photo.url }}" alt="{{ student.full_name }}">
+                        {% else %}
+                        No photo
+                        {% endif %}
+                    </td>
+                    <td>
+                        <span class="dr-name">{{ student.full_name }}</span>
+                        ID: {{ student.student_id|default:'—' }}
+                    </td>
+                    <td class="dr-center">Class {{ student.current_class }}<br>Roll {{ student.class_roll }}</td>
+                    <td>Father: {{ student.father_name|default:'—' }}<br>Mother: {{ student.mother_name|default:'—' }}</td>
+                    <td>{{ student.get_gender_display|default:student.gender|default:'—' }}<br>{{ student.mobile_num|default:'—' }}</td>
+                    <td class="dr-center"><strong>{{ student.get_departure_status_display }}</strong><br>{{ student.departure_date|date:'d M Y'|default:'—' }}</td>
+                    <td>{{ student.departure_details|default:'—' }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="8" class="dr-center">কোনো শিক্ষার্থী select করা হয়নি।</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div class="dr-signs">
+        <span>Prepared by</span>
+        <span>Class Teacher</span>
+        <span>Headmaster</span>
+    </div>
+</main>
+{% endblock %}

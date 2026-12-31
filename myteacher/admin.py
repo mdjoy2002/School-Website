@@ -613,6 +613,7 @@ class TeacherAdmin(admin.ModelAdmin):
             'fields': (
                 'is_class_teacher',
                 'class_teacher_of',
+                'can_manage_student_departures',
             ),
         }),
     )
@@ -671,6 +672,7 @@ class ClassTeacherAccessAdmin(admin.ModelAdmin):
         'can_generate_admit_cards',
         'can_generate_seat_plans',
         'can_use_manual_asr',
+        'can_manage_student_departures',
         'can_manage_all_class_subject_marks',
     )
     list_filter = ('is_class_teacher', 'class_teacher_of')
@@ -687,6 +689,7 @@ class ClassTeacherAccessAdmin(admin.ModelAdmin):
         'can_print_id_cards',
         'can_print_result_summary',
         'can_use_manual_asr',
+        'can_manage_student_departures',
         'can_manage_all_class_subject_marks',
     )
 

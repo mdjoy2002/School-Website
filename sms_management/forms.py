@@ -155,10 +155,15 @@ class SMSComposeForm(forms.Form):
                     'selected_students',
                     'নির্বাচিত শ্রেণির তালিকা থেকে অন্তত একজন শিক্ষার্থী বাছাই করুন।',
                 )
-            elif any(student.current_class not in classes for student in selected_students):
+            elif any(
+                student.current_class not in classes
+                or student.departure_status != 'active'
+                or student.old_student_year is not None
+                for student in selected_students
+            ):
                 self.add_error(
                     'selected_students',
-                    'শুধু নির্বাচিত শ্রেণির শিক্ষার্থীদেরই বাছাই করা যাবে।',
+                    'শুধু নির্বাচিত শ্রেণির বর্তমান শিক্ষার্থীদেরই বাছাই করা যাবে।',
                 )
         elif audience == 'selected_guardians':
             selected_class = cleaned_data.get('selected_class')
@@ -169,11 +174,25 @@ class SMSComposeForm(forms.Form):
                 self.add_error('selected_students', 'অন্তত একজন শিক্ষার্থী নির্বাচন করুন।')
             elif selected_class and any(
                 student.current_class != selected_class
+                or student.departure_status != 'active'
+                or student.old_student_year is not None
                 for student in selected_students
             ):
                 self.add_error(
                     'selected_students',
-                    'নির্বাচিত শিক্ষার্থীদের অবশ্যই বাছাই করা শ্রেণির হতে হবে।',
+                    'শুধু বাছাই করা শ্রেণির বর্তমান শিক্ষার্থীদের নির্বাচন করুন।',
+                )
+        elif audience == 'departure_students':
+            selected_students = cleaned_data.get('selected_students')
+            if not selected_students:
+                self.add_error(
+                    'selected_students',
+                    'Departure list থেকে অন্তত একজন শিক্ষার্থী বাছাই করুন।',
+                )
+            elif any(student.departure_status == 'active' for student in selected_students):
+                self.add_error(
+                    'selected_students',
+                    'শুধু Departure list-এ থাকা শিক্ষার্থীদেরই বাছাই করুন।',
                 )
         elif audience == 'selected_teachers' and not cleaned_data.get('selected_teachers'):
             self.add_error('selected_teachers', 'অন্তত একজন শিক্ষক নির্বাচন করুন।')

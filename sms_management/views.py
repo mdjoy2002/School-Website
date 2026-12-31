@@ -1,6 +1,9 @@
 import json
 import logging
 import uuid
+from calendar import monthrange
+from datetime import date, datetime, time, timedelta
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from functools import wraps
 
 from django.conf import settings
@@ -45,6 +48,8 @@ from .provider import (
 
 
 logger = logging.getLogger(__name__)
+
+SMS_COST_PER_SEGMENT = Decimal('0.35')
 
 
 def _recipient_previews(recipients):
@@ -217,6 +222,10 @@ def dashboard(request):
     )
     return render(request, 'sms_management/dashboard.html', {
         'form': form,
+        'departure_status_choices': [
+            choice for choice in Student.DEPARTURE_STATUS_CHOICES
+            if choice[0] != 'active'
+        ],
         'selected_student_ids': request.POST.getlist('selected_students') if request.method == 'POST' else [],
         'student_selection_submitted': request.method == 'POST',
         'campaigns': campaigns,
@@ -255,6 +264,266 @@ def dashboard(request):
             )
         ),
     })
+
+
+@sms_admin_required
+def sms_cost_report(request):
+    today = timezone.localdate()
+    period = request.GET.get('period', 'monthly')
+    gateway_scope = request.GET.get('gateway_scope', 'bulk')
+    bulk_rate_value = request.GET.get(
+        'bulk_rate',
+        request.GET.get('rate', str(SMS_COST_PER_SEGMENT)),
+    )
+    sim_rate_value = request.GET.get('sim_rate', '')
+    date_value = request.GET.get('date', today.isoformat())
+    month_value = request.GET.get('month', today.strftime('%Y-%m'))
+    year_value = request.GET.get('year', str(today.year))
+    start_date_value = request.GET.get('start_date', today.replace(day=1).isoformat())
+    end_date_value = request.GET.get('end_date', today.isoformat())
+    report_error = ''
+    start_date = None
+    end_date = None
+    bulk_rate = SMS_COST_PER_SEGMENT
+    sim_rate = Decimal('0.00')
+
+    try:
+        if period == 'daily':
+            start_date = end_date = date.fromisoformat(date_value)
+        elif period == 'monthly':
+            month_start = datetime.strptime(month_value, '%Y-%m').date()
+            start_date = month_start.replace(day=1)
+            end_date = month_start.replace(day=monthrange(month_start.year, month_start.month)[1])
+        elif period == 'yearly':
+            year = int(year_value)
+            if year < 1 or year >= 9999:
+                raise ValueError
+            start_date = date(year, 1, 1)
+            end_date = date(year, 12, 31)
+        elif period == 'range':
+            start_date = date.fromisoformat(start_date_value)
+            end_date = date.fromisoformat(end_date_value)
+            if end_date < start_date or end_date == date.max:
+                raise ValueError
+        else:
+            raise ValueError
+    except (TypeError, ValueError):
+        report_error = 'সঠিক report period এবং date নির্বাচন করুন।'
+
+    if gateway_scope not in {'bulk', 'sim', 'both'}:
+        report_error = report_error or 'সঠিক SMS gateway নির্বাচন করুন।'
+
+    def parse_rate(value, fallback, required):
+        if not value.strip():
+            return (None, 'rate required') if required else (fallback, '')
+        try:
+            rate = Decimal(value)
+            if (
+                not rate.is_finite()
+                or rate < 0
+                or rate > Decimal('9999.99')
+                or rate != rate.quantize(Decimal('0.01'))
+            ):
+                raise InvalidOperation
+        except (InvalidOperation, TypeError, ValueError):
+            return None, 'invalid rate'
+        return rate, ''
+
+    if gateway_scope in {'bulk', 'both'}:
+        bulk_rate, bulk_rate_error = parse_rate(
+            bulk_rate_value,
+            SMS_COST_PER_SEGMENT,
+            True,
+        )
+    else:
+        bulk_rate, bulk_rate_error = SMS_COST_PER_SEGMENT, ''
+    if gateway_scope in {'sim', 'both'}:
+        sim_rate, sim_rate_error = parse_rate(
+            sim_rate_value,
+            Decimal('0.00'),
+            True,
+        )
+    else:
+        sim_rate, sim_rate_error = Decimal('0.00'), ''
+    if bulk_rate_error or sim_rate_error:
+        if not report_error:
+            report_error = (
+                'BulkSMSBD-এর প্রতি SMS খরচ সঠিকভাবে লিখুন।'
+                if bulk_rate_error
+                else 'Android SIM-এর প্রতি SMS খরচ লিখুন।'
+            )
+        bulk_rate = bulk_rate or SMS_COST_PER_SEGMENT
+        sim_rate = sim_rate or Decimal('0.00')
+
+    billable_recipient_count = 0
+    sms_segment_count = 0
+    estimated_cost = Decimal('0.00')
+    channel_segment_totals = {'bulk': 0, 'sim': 0}
+    channel_gateways = {
+        'bulk': ('bulksmsbd', 'sms_net_bd'),
+        'sim': ('httpsms',),
+        'both': ('bulksmsbd', 'sms_net_bd', 'httpsms'),
+    }
+    channel_rates = {'bulk': bulk_rate, 'sim': sim_rate}
+    daily_totals = {}
+    section_totals = {}
+    section_people = {}
+    person_totals = {}
+    unique_people = set()
+    if not report_error:
+        local_timezone = timezone.get_current_timezone()
+        start_at = timezone.make_aware(
+            datetime.combine(start_date, time.min),
+            local_timezone,
+        )
+        end_at = timezone.make_aware(
+            datetime.combine(end_date + timedelta(days=1), time.min),
+            local_timezone,
+        )
+        billable_recipients = SMSRecipient.objects.filter(
+            campaign__gateway__in=channel_gateways[gateway_scope],
+        ).filter(
+            Q(submitted_at__isnull=False)
+            | Q(status__in=('submitted', 'accepted', 'sent', 'delivered')),
+        ).annotate(
+            charge_at=Coalesce(
+                'submitted_at',
+                'campaign__submitted_at',
+                'sent_at',
+                'campaign__completed_at',
+                'created_at',
+                output_field=DateTimeField(),
+            ),
+        ).filter(
+            charge_at__gte=start_at,
+            charge_at__lt=end_at,
+        ).order_by('charge_at').values_list(
+            'charge_at',
+            'message',
+            'campaign__audience',
+            'campaign__gateway',
+            'recipient_name',
+            'phone_number',
+        )
+        audience_labels = dict(SMSCampaign.AUDIENCE_CHOICES)
+
+        for charge_at, message, audience, campaign_gateway, recipient_name, phone_number in billable_recipients.iterator(chunk_size=1000):
+            charge_date = timezone.localtime(charge_at).date()
+            segments = sms_message_metrics(message)['segments']
+            channel = 'sim' if campaign_gateway == 'httpsms' else 'bulk'
+            channel_label = 'Android SIM (httpSMS)' if channel == 'sim' else 'BulkSMSBD'
+            amount = channel_rates[channel] * segments
+            day_total = daily_totals.setdefault(charge_date, {
+                'recipient_count': 0,
+                'sms_segments': 0,
+                'cost': Decimal('0.00'),
+            })
+            day_total['recipient_count'] += 1
+            day_total['sms_segments'] += segments
+            day_total['cost'] += amount
+
+            section_label = audience_labels.get(audience, audience)
+            section_key = (channel, audience)
+            section_total = section_totals.setdefault(section_key, {
+                'channel': channel,
+                'channel_label': channel_label,
+                'label': section_label,
+                'message_count': 0,
+                'sms_segments': 0,
+                'cost': Decimal('0.00'),
+            })
+            section_total['message_count'] += 1
+            section_total['sms_segments'] += segments
+            section_total['cost'] += amount
+            section_people.setdefault(section_key, set()).add(phone_number)
+            unique_people.add(phone_number)
+
+            person_key = (channel, audience, phone_number)
+            person_total = person_totals.setdefault(person_key, {
+                'channel': channel,
+                'channel_label': channel_label,
+                'section': section_label,
+                'recipient_name': recipient_name,
+                'phone_last_four': phone_number[-4:],
+                'message_count': 0,
+                'sms_segments': 0,
+                'cost': Decimal('0.00'),
+            })
+            person_total['message_count'] += 1
+            person_total['sms_segments'] += segments
+            person_total['cost'] += amount
+
+            billable_recipient_count += 1
+            sms_segment_count += segments
+            channel_segment_totals[channel] += segments
+            estimated_cost += amount
+
+    daily_rows = [
+        {'date': charge_date, **totals}
+        for charge_date, totals in sorted(daily_totals.items())
+    ]
+    section_rows = []
+    for audience, totals in sorted(
+        section_totals.items(),
+        key=lambda item: (item[1]['channel_label'].casefold(), item[1]['label'].casefold()),
+    ):
+        people_count = len(section_people[audience])
+        section_rows.append({
+            **totals,
+            'people_count': people_count,
+            'average_sms_per_person': (
+                (Decimal(totals['sms_segments']) / people_count).quantize(Decimal('0.01'))
+                if people_count else Decimal('0.00')
+            ),
+            'average_cost_per_person': (
+                (totals['cost'] / people_count).quantize(
+                    Decimal('0.01'),
+                    rounding=ROUND_HALF_UP,
+                )
+                if people_count else Decimal('0.00')
+            ),
+        })
+    person_rows = sorted(
+        person_totals.values(),
+        key=lambda row: (
+            row['channel_label'].casefold(),
+            row['section'].casefold(),
+            row['recipient_name'].casefold(),
+            row['phone_last_four'],
+        ),
+    )
+    report_context = {
+        'period': period,
+        'gateway_scope': gateway_scope,
+        'bulk_rate_value': bulk_rate_value,
+        'sim_rate_value': sim_rate_value,
+        'bulk_rate': bulk_rate,
+        'sim_rate': sim_rate,
+        'bulk_sms_segment_count': channel_segment_totals['bulk'],
+        'sim_sms_segment_count': channel_segment_totals['sim'],
+        'date_value': date_value,
+        'month_value': month_value,
+        'year_value': year_value,
+        'start_date_value': start_date_value,
+        'end_date_value': end_date_value,
+        'report_error': report_error,
+        'start_date': start_date,
+        'end_date': end_date,
+        'daily_rows': daily_rows,
+        'section_rows': section_rows,
+        'person_rows': person_rows,
+        'unique_people_count': len(unique_people),
+        'billable_recipient_count': billable_recipient_count,
+        'sms_segment_count': sms_segment_count,
+        'sms_cost_per_segment': bulk_rate,
+        'estimated_cost': estimated_cost.quantize(Decimal('0.01')),
+    }
+    return render(
+        request,
+        'sms_management/cost_report.html',
+        report_context,
+        status=400 if report_error else 200,
+    )
 
 
 @sms_admin_required
@@ -313,8 +582,30 @@ def delete_sent_recipient(request, campaign_id, recipient_id):
 def students_for_class(request):
     class_level = request.GET.get('class_level', '')
     old_student_year = request.GET.get('old_student_year', '')
+    departure_list = request.GET.get('departure_list', '')
+    departure_status = request.GET.get('departure_status', '')
 
-    if old_student_year:
+    if departure_list:
+        departure_statuses = {
+            value for value, _ in Student.DEPARTURE_STATUS_CHOICES
+            if value != 'active'
+        }
+        if (
+            departure_list != '1'
+            or old_student_year
+            or class_level
+            or (departure_status and departure_status not in departure_statuses)
+        ):
+            return JsonResponse({'error': 'Departure-list selection is invalid.'}, status=400)
+        students = Student.objects.exclude(
+            departure_status='active',
+        )
+        if departure_status:
+            students = students.filter(departure_status=departure_status)
+        students = students.order_by('current_class', 'class_roll', 'full_name')
+    elif old_student_year:
+        if departure_status:
+            return JsonResponse({'error': 'Departure-list selection is invalid.'}, status=400)
         try:
             old_student_year = int(old_student_year)
         except (TypeError, ValueError):
@@ -323,11 +614,16 @@ def students_for_class(request):
             old_student_year=old_student_year,
         ).order_by('full_name', 'class_roll')
     elif class_level not in dict(SMSComposeForm.base_fields['selected_class'].choices):
+        if departure_status:
+            return JsonResponse({'error': 'Departure-list selection is invalid.'}, status=400)
         return JsonResponse({'error': 'শ্রেণি নির্বাচনটি সঠিক নয়।'}, status=400)
     else:
+        if departure_status:
+            return JsonResponse({'error': 'Departure-list selection is invalid.'}, status=400)
         students = Student.objects.filter(
             current_class=class_level,
             old_student_year__isnull=True,
+            departure_status='active',
         ).order_by('class_roll', 'full_name')
     student_data = []
     for student in students:

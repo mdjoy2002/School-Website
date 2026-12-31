@@ -25,10 +25,12 @@ from django.contrib import admin
 from main_app.models import Notice, SchoolPad, Teacher as SchoolStaffRecord
 from main_app.admin import StaffAdminForm
 from myteacher.admin import (
+    ClassTeacherAccessAdmin,
     ExamRoutineAdminForm,
     StaffAccountAdminForm,
     SubjectAdmin,
     SubjectAdminForm,
+    TeacherAdmin,
 )
 from myteacher.models import (
     ExamRoutine,
@@ -2196,6 +2198,84 @@ class TestimonialSavedRecordsTests(TestCase):
             candidate_type='Regular',
         )
 
+    def test_departure_list_has_a_styled_back_to_dashboard_link(self):
+        response = self.client.get(reverse('myteacher:student_departures'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(
+            response,
+            f'href="{reverse("myteacher:dashboard")}"',
+        )
+        self.assertContains(response, 'class="dp-back-btn"')
+        self.assertContains(response, 'Back to Dashboard')
+
+    def test_departure_form_filters_students_by_class(self):
+        class_six_student = Student.objects.create(
+            full_name='Class Six Student',
+            father_name='Student Father',
+            mother_name='Student Mother',
+            student_id='TEST006',
+            current_class='6',
+            class_roll=2,
+            shift='Day',
+            mobile_num='01700000002',
+        )
+        response = self.client.get(reverse('myteacher:student_departures'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'id="departure-class-filter"')
+        self.assertContains(response, 'value="">All classes</option>')
+        self.assertContains(response, 'id="departure-student-search"')
+        self.assertContains(response, 'id="departure-student-suggestions"')
+        self.assertContains(response, 'class="departure-student-suggestions"')
+        self.assertNotContains(response, '<datalist')
+        self.assertContains(response, 'id="departure-student-select"')
+        self.assertContains(response, 'data-class="10"')
+        self.assertContains(response, 'data-class="6"')
+        self.assertContains(response, 'Class ও Student dropdown auto-select হবে।')
+        self.assertContains(response, 'Departure list search (নাম / ID / roll)')
+        self.assertContains(response, 'Student dropdown-এ প্রভাব ফেলবে না।')
+        self.assertContains(response, self.student.full_name)
+        self.assertContains(response, class_six_student.full_name)
+
+    def test_departure_list_search_filters_departed_students_only(self):
+        matching_departed_student = Student.objects.create(
+            full_name='Searchable Departed Student',
+            father_name='Student Father',
+            mother_name='Student Mother',
+            student_id='DEP1001',
+            current_class='7',
+            class_roll=2,
+            shift='Day',
+            mobile_num='01700000002',
+            departure_status='transferred',
+        )
+        other_departed_student = Student.objects.create(
+            full_name='Other Departed Student',
+            father_name='Student Father',
+            mother_name='Student Mother',
+            student_id='DEP1002',
+            current_class='8',
+            class_roll=3,
+            shift='Day',
+            mobile_num='01700000003',
+            departure_status='left_school',
+        )
+
+        response = self.client.get(
+            reverse('myteacher:student_departures'),
+            {'q': 'Searchable'},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            list(response.context['departed_students']),
+            [matching_departed_student],
+        )
+        self.assertIn(self.student, response.context['available_students'])
+        self.assertContains(response, matching_departed_student.full_name)
+        self.assertNotContains(response, other_departed_student.full_name)
+
     def test_saved_testimonials_are_listed_and_selecting_one_loads_saved_values(self):
         response = self.client.get(
             reverse('myteacher:testimonial'),
@@ -2210,6 +2290,313 @@ class TestimonialSavedRecordsTests(TestCase):
         self.assertContains(response, 'value="Saved Mother"')
         self.assertContains(response, reverse('myteacher:testimonial_blank', args=['current']))
         self.assertContains(response, reverse('myteacher:testimonial_blank', args=['ssc_passed']))
+
+    def test_departed_student_testimonial_automatically_uses_past_tense(self):
+        self.student.departure_status = 'transferred'
+        self.student.save(update_fields=['departure_status'])
+
+        response = self.client.get(
+            reverse('myteacher:testimonial'),
+            {'student_id': self.student.pk},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['values']['status'], 'current_past')
+        self.assertContains(response, '<option value="current_past" selected>')
+
+        response = self.client.post(
+            reverse('myteacher:testimonial'),
+            {
+                'student_id': self.student.pk,
+                'name': self.student.full_name,
+                'father_name': self.student.father_name,
+                'mother_name': self.student.mother_name,
+                'class_level': self.student.current_class,
+                'group': 'Science',
+                'roll': str(self.student.class_roll),
+                'registration': 'REG-12',
+                'session': '2024-2025',
+                'date_of_birth': '01/01/2008',
+                'gender': 'Female',
+                'status': 'current_present',
+                'ssc_year': '',
+                'ssc_board': '',
+                'candidate_type': 'Regular',
+                'gpa': '',
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.testimonial.refresh_from_db()
+        self.assertEqual(self.testimonial.status, 'current_past')
+        self.assertContains(response, 'was a student of Class')
+
+    def test_departure_list_archives_student_without_removing_historical_result(self):
+        subject = Subject.objects.create(
+            subject_name='Mathematics',
+            subject_code='M100',
+            subject_type='1',
+            class_level='10',
+            full_mark=Decimal('100.00'),
+        )
+        Mark.objects.create(
+            student=self.student,
+            subject=subject,
+            exam_type='Annual',
+            exam_year=2025,
+            objective_mark=Decimal('30.00'),
+            subjective_mark=Decimal('40.00'),
+            class_test_mark=Decimal('10.00'),
+        )
+
+        response = self.client.post(
+            reverse('myteacher:student_departures'),
+            {
+                'student_id': self.student.pk,
+                'departure_status': 'deceased',
+                'departure_date': '2025-06-10',
+            },
+        )
+
+        self.assertRedirects(response, reverse('myteacher:student_departures'))
+        self.student.refresh_from_db()
+        self.assertEqual(self.student.departure_status, 'deceased')
+        self.assertEqual(self.student.departure_date, datetime.date(2025, 6, 10))
+        self.assertEqual(Mark.objects.filter(student=self.student).count(), 1)
+
+        roster_response = self.client.get(reverse('myteacher:student_list'))
+        self.assertEqual(roster_response.status_code, 200)
+        self.assertNotIn(self.student, roster_response.context['students'])
+
+        result_response = self.client.get(
+            reverse('myteacher:student_result_pdf', args=[self.student.pk]),
+            {'exam_type': 'Annual', 'exam_year': '2025'},
+        )
+        self.assertEqual(result_response.status_code, 200)
+        self.assertContains(result_response, self.student.full_name)
+
+        departed_response = self.client.get(reverse('myteacher:student_departures'))
+        self.assertContains(departed_response, self.student.full_name)
+
+    def test_transferred_student_can_return_with_previous_class_and_roll(self):
+        self.student.departure_status = 'transferred'
+        self.student.departure_date = datetime.date(2025, 6, 10)
+        self.student.save(update_fields=['departure_status', 'departure_date'])
+
+        response = self.client.post(
+            reverse('myteacher:student_departures'),
+            {
+                'action': 'restore_same_class',
+                'student_id': self.student.pk,
+            },
+        )
+
+        self.assertRedirects(response, reverse('myteacher:student_departures'))
+        self.student.refresh_from_db()
+        self.assertEqual(self.student.departure_status, 'active')
+        self.assertEqual(self.student.current_class, '10')
+        self.assertEqual(self.student.class_roll, 12)
+        self.assertIsNone(self.student.departure_date)
+
+    def test_transferred_student_returning_to_another_class_gets_last_roll(self):
+        self.student.departure_status = 'transferred'
+        self.student.save(update_fields=['departure_status'])
+        Student.objects.create(
+            full_name='Class Seven Roll Four',
+            father_name='Father',
+            mother_name='Mother',
+            student_id='RET7001',
+            current_class='7',
+            class_roll=4,
+            shift='Day',
+            mobile_num='01700000000',
+        )
+        Student.objects.create(
+            full_name='Class Seven Roll Eight',
+            father_name='Father',
+            mother_name='Mother',
+            student_id='RET7002',
+            current_class='7',
+            class_roll=8,
+            shift='Day',
+            mobile_num='01700000000',
+        )
+
+        response = self.client.post(
+            reverse('myteacher:student_departures'),
+            {
+                'action': 'restore_new_class',
+                'student_id': self.student.pk,
+                'target_class': '7',
+            },
+        )
+
+        self.assertRedirects(response, reverse('myteacher:student_departures'))
+        self.student.refresh_from_db()
+        self.assertEqual(self.student.departure_status, 'active')
+        self.assertEqual(self.student.current_class, '7')
+        self.assertEqual(self.student.class_roll, 9)
+
+    def test_same_class_return_is_blocked_if_previous_roll_is_taken(self):
+        self.student.departure_status = 'transferred'
+        self.student.save(update_fields=['departure_status'])
+        Student.objects.create(
+            full_name='Replacement at Previous Roll',
+            father_name='Father',
+            mother_name='Mother',
+            student_id='RET1001',
+            current_class='10',
+            class_roll=12,
+            shift='Day',
+            mobile_num='01700000000',
+        )
+
+        response = self.client.post(
+            reverse('myteacher:student_departures'),
+            {
+                'action': 'restore_same_class',
+                'student_id': self.student.pk,
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.student.refresh_from_db()
+        self.assertEqual(self.student.departure_status, 'transferred')
+        self.assertContains(response, 'roll 12 ইতিমধ্যে ব্যবহৃত হচ্ছে')
+
+    def test_family_relocation_is_a_valid_reason_and_can_be_reversed(self):
+        response = self.client.post(
+            reverse('myteacher:student_departures'),
+            {
+                'student_id': self.student.pk,
+                'departure_status': 'family_relocation',
+                'departure_date': '',
+            },
+        )
+
+        self.assertRedirects(response, reverse('myteacher:student_departures'))
+        self.student.refresh_from_db()
+        self.assertEqual(self.student.departure_status, 'family_relocation')
+
+        response = self.client.get(reverse('myteacher:student_departures'))
+        self.assertContains(response, 'Family Relocation')
+        self.assertContains(response, 'Keep Previous Class / Roll')
+
+        response = self.client.post(
+            reverse('myteacher:student_departures'),
+            {
+                'action': 'restore_same_class',
+                'student_id': self.student.pk,
+            },
+        )
+
+        self.assertRedirects(response, reverse('myteacher:student_departures'))
+        self.student.refresh_from_db()
+        self.assertEqual(self.student.departure_status, 'active')
+
+    def test_left_school_is_a_separate_departure_status(self):
+        response = self.client.post(
+            reverse('myteacher:student_departures'),
+            {
+                'student_id': self.student.pk,
+                'departure_status': 'left_school',
+                'departure_date': '',
+            },
+        )
+
+        self.assertRedirects(response, reverse('myteacher:student_departures'))
+        self.student.refresh_from_db()
+        self.assertEqual(self.student.departure_status, 'left_school')
+        self.assertEqual(
+            dict(Student.DEPARTURE_STATUS_CHOICES)['left_school'],
+            'Left School',
+        )
+
+    def test_transfer_destination_is_optional_and_shown_in_departure_list(self):
+        response = self.client.post(
+            reverse('myteacher:student_departures'),
+            {
+                'student_id': self.student.pk,
+                'departure_status': 'transferred',
+                'departure_date': '',
+                'departure_details': 'Nobinagar High School',
+            },
+        )
+
+        self.assertRedirects(response, reverse('myteacher:student_departures'))
+        self.student.refresh_from_db()
+        self.assertEqual(self.student.departure_details, 'Nobinagar High School')
+
+        response = self.client.get(reverse('myteacher:student_departures'))
+        self.assertContains(response, 'Nobinagar High School')
+        self.assertContains(response, 'Destination school (optional)')
+
+    def test_departure_list_shows_photos_and_print_report_contains_selected_details(self):
+        self.student.photo = 'students/departure-report-photo.jpg'
+        self.student.registration_number = 'REG-12'
+        self.student.gender = 'Female'
+        self.student.date_of_birth = datetime.date(2008, 1, 1)
+        self.student.blood_group = 'O+'
+        self.student.shift = 'Morning'
+        self.student.group = 'Science'
+        self.student.departure_status = 'transferred'
+        self.student.departure_date = datetime.date(2025, 6, 10)
+        self.student.departure_details = 'Nobinagar High School'
+        self.student.save(update_fields=[
+            'photo',
+            'registration_number',
+            'gender',
+            'date_of_birth',
+            'blood_group',
+            'shift',
+            'group',
+            'departure_status',
+            'departure_date',
+            'departure_details',
+        ])
+        other_student = Student.objects.create(
+            full_name='Unselected Departed Student',
+            father_name='Other Father',
+            mother_name='Other Mother',
+            student_id='TEST102',
+            current_class='9',
+            class_roll=20,
+            shift='Day',
+            mobile_num='01700000000',
+            departure_status='left_school',
+        )
+
+        list_response = self.client.get(reverse('myteacher:student_departures'))
+        self.assertEqual(list_response.status_code, 200)
+        self.assertContains(list_response, 'src="/media/students/departure-report-photo.jpg"')
+        self.assertContains(list_response, 'data-departure-select')
+        self.assertContains(list_response, 'Print Selected A4 Report')
+        for detail in (
+            self.student.father_name,
+            self.student.mother_name,
+            self.student.registration_number,
+            'Gender: Female',
+            'Date of birth: 01 Jan 2008',
+            'Blood group: O+',
+            'Group: Science',
+            'Shift: Morning',
+            self.student.mobile_num,
+        ):
+            self.assertContains(list_response, detail)
+
+        report_response = self.client.get(
+            reverse('myteacher:student_departure_report'),
+            {'student_ids': [str(self.student.pk)]},
+        )
+
+        self.assertEqual(report_response.status_code, 200)
+        self.assertEqual(report_response.context['students'], [self.student])
+        self.assertContains(report_response, self.student.full_name)
+        self.assertContains(report_response, 'Nobinagar High School')
+        self.assertContains(report_response, 'src="/media/students/departure-report-photo.jpg"')
+        self.assertContains(report_response, '@page { size: A4 portrait;')
+        self.assertContains(report_response, 'window.print()')
+        self.assertNotContains(report_response, other_student.full_name)
 
     def test_saving_an_existing_testimonial_edits_instead_of_duplicating(self):
         response = self.client.post(
@@ -2320,6 +2707,153 @@ class TestimonialSavedRecordsTests(TestCase):
         ))
 
         self.assertEqual(response.status_code, 403)
+
+
+class ClassTeacherDepartureAccessTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username='class-teacher-departures',
+            password='test-password',
+        )
+        self.teacher = Teacher.objects.create(
+            user=self.user,
+            teacher_id='CT-DEP-1',
+            teacher_name='Class Teacher',
+            designation='Assistant Teacher',
+            mobile='01700000111',
+            email='class-teacher-departures@example.com',
+            teacher_img='teachers/class-teacher.png',
+            assigned_class='6',
+            is_class_teacher=True,
+            class_teacher_of='6',
+        )
+        self.own_student = self.create_student(
+            'CTDEP001',
+            'Assigned Class Student',
+            '6',
+            'active',
+        )
+        self.other_student = self.create_student(
+            'CTDEP002',
+            'Other Class Student',
+            '7',
+            'active',
+        )
+        self.own_departed_student = self.create_student(
+            'CTDEP003',
+            'Assigned Departed Student',
+            '6',
+            'transferred',
+        )
+        self.other_departed_student = self.create_student(
+            'CTDEP004',
+            'Other Departed Student',
+            '7',
+            'left_school',
+        )
+        self.client.force_login(self.user)
+
+    @staticmethod
+    def create_student(student_id, name, class_level, departure_status):
+        return Student.objects.create(
+            full_name=name,
+            father_name='Student Father',
+            mother_name='Student Mother',
+            student_id=student_id,
+            current_class=class_level,
+            class_roll=1,
+            shift='Day',
+            mobile_num='01700000001',
+            departure_status=departure_status,
+        )
+
+    def test_class_teacher_can_only_view_and_print_departures_for_assigned_class(self):
+        self.assertTrue(self.teacher.can_manage_student_departures)
+        response = self.client.get(reverse('myteacher:student_departures'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(list(response.context['available_students']), [self.own_student])
+        self.assertEqual(list(response.context['departed_students']), [self.own_departed_student])
+        self.assertEqual(response.context['class_choices'], [('6', 'Class 6')])
+        self.assertFalse(response.context['can_restore_departures'])
+        self.assertContains(response, self.own_student.full_name)
+        self.assertNotContains(response, self.other_student.full_name)
+        self.assertContains(response, self.own_departed_student.full_name)
+        self.assertNotContains(response, self.other_departed_student.full_name)
+        self.assertNotContains(response, 'Keep Previous Class / Roll')
+
+        dashboard_response = self.client.get(reverse('myteacher:dashboard'))
+        self.assertTrue(dashboard_response.context['can_access_departure_management'])
+        self.assertContains(
+            dashboard_response,
+            reverse('myteacher:student_departures'),
+        )
+
+        report_response = self.client.get(
+            reverse('myteacher:student_departure_report'),
+            {'student_ids': [str(self.own_departed_student.pk)]},
+        )
+        self.assertEqual(report_response.status_code, 200)
+        self.assertContains(report_response, self.own_departed_student.full_name)
+        self.assertNotContains(report_response, self.other_departed_student.full_name)
+
+        unauthorized_report = self.client.get(
+            reverse('myteacher:student_departure_report'),
+            {'student_ids': [str(self.other_departed_student.pk)]},
+        )
+        self.assertEqual(unauthorized_report.status_code, 403)
+
+    def test_class_teacher_can_add_own_student_but_cannot_add_or_restore_another_class(self):
+        response = self.client.post(
+            reverse('myteacher:student_departures'),
+            {
+                'student_id': self.own_student.pk,
+                'departure_status': 'transferred',
+            },
+        )
+        self.assertRedirects(response, reverse('myteacher:student_departures'))
+        self.own_student.refresh_from_db()
+        self.assertEqual(self.own_student.departure_status, 'transferred')
+
+        unauthorized_add = self.client.post(
+            reverse('myteacher:student_departures'),
+            {
+                'student_id': self.other_student.pk,
+                'departure_status': 'transferred',
+            },
+        )
+        self.assertEqual(unauthorized_add.status_code, 200)
+        self.other_student.refresh_from_db()
+        self.assertEqual(self.other_student.departure_status, 'active')
+
+        unauthorized_restore = self.client.post(
+            reverse('myteacher:student_departures'),
+            {
+                'action': 'restore_same_class',
+                'student_id': self.own_departed_student.pk,
+            },
+        )
+        self.assertEqual(unauthorized_restore.status_code, 403)
+        self.own_departed_student.refresh_from_db()
+        self.assertEqual(self.own_departed_student.departure_status, 'transferred')
+
+    def test_departure_permission_can_be_revoked_from_class_teacher_assignment(self):
+        self.teacher.can_manage_student_departures = False
+        self.teacher.save(update_fields=['can_manage_student_departures'])
+
+        response = self.client.get(reverse('myteacher:student_departures'))
+        dashboard_response = self.client.get(reverse('myteacher:dashboard'))
+
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(dashboard_response.context['can_access_departure_management'])
+        self.assertNotContains(dashboard_response, reverse('myteacher:student_departures'))
+
+        teacher_admin_fieldsets = dict(TeacherAdmin.fieldsets)
+        self.assertIn(
+            'can_manage_student_departures',
+            teacher_admin_fieldsets['Class Teacher Assignment']['fields'],
+        )
+        self.assertIn('can_manage_student_departures', ClassTeacherAccessAdmin.fields)
 
 
 class IDCardTests(TestCase):

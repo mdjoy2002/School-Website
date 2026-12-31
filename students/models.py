@@ -78,6 +78,33 @@ class Student(models.Model):
     current_class = models.CharField(max_length=2, choices=CLASS_CHOICES, verbose_name="Class")
     class_roll = models.PositiveIntegerField(verbose_name="Class Roll")
     old_student_year = models.PositiveSmallIntegerField(null=True, blank=True, db_index=True, verbose_name="Old Student Year")
+    DEPARTURE_STATUS_CHOICES = [
+        ('active', 'Active Student'),
+        ('transferred', 'Transferred'),
+        ('left_school', 'Left School'),
+        ('family_relocation', 'Family Relocation'),
+        ('financial_hardship', 'Financial Hardship'),
+        ('discontinued_studies', 'Discontinued Studies'),
+        ('guardian_request', 'Guardian Request'),
+        ('health_reasons', 'Health Reasons'),
+        ('disciplinary_action', 'Disciplinary Action'),
+        ('other_reason', 'Other Reason'),
+        ('deceased', 'Deceased'),
+    ]
+    departure_status = models.CharField(
+        max_length=24,
+        choices=DEPARTURE_STATUS_CHOICES,
+        default='active',
+        db_index=True,
+        verbose_name='School Status',
+    )
+    departure_date = models.DateField(null=True, blank=True, verbose_name='Departure Date')
+    departure_details = models.CharField(
+        max_length=250,
+        blank=True,
+        default='',
+        verbose_name='Departure Destination / Reason',
+    )
     shift = models.CharField(max_length=10, default='Day', verbose_name="Shift")
     mobile_num = models.CharField(max_length=15, verbose_name="Mobile Number")
     group = models.CharField(max_length=20, choices=GROUP_CHOICES, null=True, blank=True, verbose_name="Group")

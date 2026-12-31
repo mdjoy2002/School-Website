@@ -188,6 +188,7 @@ def resolve_recipients(
         'selected_guardians',
         'old_students_all',
         'old_students_year',
+        'departure_students',
         'everyone',
     }
     teacher_audiences = {'all_teachers', 'selected_teachers', 'everyone'}
@@ -197,7 +198,10 @@ def resolve_recipients(
         from students.models import Student
 
         if audience == 'all_guardians':
-            queryset = Student.objects.filter(old_student_year__isnull=True)
+            queryset = Student.objects.filter(
+                old_student_year__isnull=True,
+                departure_status='active',
+            )
         elif audience == 'everyone':
             queryset = Student.objects.all()
         elif audience == 'old_students_all':
@@ -208,11 +212,23 @@ def resolve_recipients(
                 if students
                 else Student.objects.filter(old_student_year=old_student_year)
             )
+        elif audience == 'departure_students':
+            queryset = Student.objects.filter(
+                pk__in=[student.pk for student in students],
+            ).exclude(departure_status='active')
         elif audience == 'class_guardians':
-            queryset = (
-                students
-                if students
-                else Student.objects.filter(current_class__in=classes)
+            queryset = Student.objects.filter(
+                current_class__in=classes,
+                old_student_year__isnull=True,
+                departure_status='active',
+            )
+            if students:
+                queryset = queryset.filter(pk__in=[student.pk for student in students])
+        elif audience == 'selected_guardians':
+            queryset = Student.objects.filter(
+                pk__in=[student.pk for student in students],
+                old_student_year__isnull=True,
+                departure_status='active',
             )
         else:
             queryset = students

@@ -180,7 +180,10 @@ def dashboard_view(request):
                 'teacher': None,
                 'time_greeting': 'Welcome',
                 'assignments': all_assignments,
-                'class_students': Student.objects.filter(old_student_year__isnull=True).order_by('current_class', 'class_roll'),
+                'class_students': Student.objects.filter(
+                    old_student_year__isnull=True,
+                    departure_status='active',
+                ).order_by('current_class', 'class_roll'),
                 'student_class_choices': Student.CLASS_CHOICES,
                 'selected_student_class': 'all',
                 'assigned_classes': all_classes,
@@ -197,6 +200,7 @@ def dashboard_view(request):
                 'can_print_id_cards': True,
                 'can_print_result_summary': True,
                 'can_use_manual_asr': True,
+                'can_access_departure_management': True,
                 'can_manage_sms': can_manage_sms,
             })
         return render(request, 'myteacher/dashboard.html', {
@@ -207,6 +211,7 @@ def dashboard_view(request):
             'can_manage_routine': False,
             'is_head_teacher': False,
             'is_headmaster': False,
+            'can_access_departure_management': False,
             'can_manage_sms': True,
         })
 
@@ -231,7 +236,10 @@ def dashboard_view(request):
         selected_student_class = 'all'
 
     if _manual_asr_allowed(request):
-        class_students = Student.objects.filter(old_student_year__isnull=True)
+        class_students = Student.objects.filter(
+            old_student_year__isnull=True,
+            departure_status='active',
+        )
         if selected_student_class != 'all':
             class_students = class_students.filter(current_class=selected_student_class)
         class_students = class_students.order_by('current_class', 'class_roll')
@@ -239,11 +247,13 @@ def dashboard_view(request):
         class_students = Student.objects.filter(
             current_class__in=class_teacher_classes,
             old_student_year__isnull=True,
+            departure_status='active',
         ).order_by('current_class', 'class_roll')
     elif assigned_classes:
         class_students = Student.objects.filter(
             current_class__in=assigned_classes,
             old_student_year__isnull=True,
+            departure_status='active',
         ).order_by('current_class', 'class_roll')
 
     current_hour = timezone.localtime().hour
@@ -277,6 +287,7 @@ def dashboard_view(request):
         'can_print_id_cards': class_teacher_feature_allowed(teacher, request.user, 'can_print_id_cards'),
         'can_print_result_summary': class_teacher_feature_allowed(teacher, request.user, 'can_print_result_summary'),
         'can_use_manual_asr': class_teacher_feature_allowed(teacher, request.user, 'can_use_manual_asr'),
+        'can_access_departure_management': can_access_departure_management(teacher, request.user),
         'can_manage_sms': can_manage_sms,
     })
 
@@ -611,6 +622,7 @@ def headmaster_mark_control_view(request):
         students_to_mark = Student.objects.filter(
             current_class=selected_class,
             old_student_year__isnull=True,
+            departure_status='active',
         ).order_by('class_roll')
         if selected_subject_obj.is_religion_based:
             students_to_mark = students_to_mark.filter(
@@ -685,6 +697,7 @@ def headmaster_mark_control_view(request):
         students = Student.objects.filter(
             current_class=selected_class,
             old_student_year__isnull=True,
+            departure_status='active',
         ).order_by('class_roll')
         if selected_subject_obj.is_religion_based:
             students = students.filter(religion=selected_subject_obj.effective_religion)
@@ -786,11 +799,13 @@ def mark_entry_view(request):
                 current_class=selected_class,
                 religion=selected_subject_obj.effective_religion,
                 old_student_year__isnull=True,
+                departure_status='active',
             ).order_by('class_roll')
         else:
             students = Student.objects.filter(
                 current_class=selected_class,
                 old_student_year__isnull=True,
+                departure_status='active',
             ).order_by('class_roll')
         if selected_subject_obj.group_name and selected_class in ['9', '10']:
             students = students.filter(group=selected_subject_obj.group_name)
@@ -834,7 +849,11 @@ def mark_entry_view(request):
         if not selected_subject_obj:
             return HttpResponseForbidden("Unauthorized access!")
 
-        students_to_mark = Student.objects.filter(current_class=s_class, old_student_year__isnull=True)
+        students_to_mark = Student.objects.filter(
+            current_class=s_class,
+            old_student_year__isnull=True,
+            departure_status='active',
+        )
         if selected_subject_obj.is_religion_based:
             students_to_mark = students_to_mark.filter(religion=selected_subject_obj.effective_religion)
         if selected_subject_obj.group_name and s_class in ['9', '10']:
@@ -1096,6 +1115,8 @@ def testimonial_view(request):
         'candidate_type': saved_testimonial.candidate_type if saved_testimonial else 'Regular',
         'gpa': saved_testimonial.gpa if saved_testimonial else '',
     }
+    if selected_student and selected_student.departure_status != 'active':
+        values['status'] = 'current_past'
     errors = []
     generated = False
     pdf_url = None
@@ -1104,6 +1125,8 @@ def testimonial_view(request):
         for key in values:
             if key != 'student_id' and key in request.POST:
                 values[key] = request.POST.get(key, '').strip()
+        if selected_student and selected_student.departure_status != 'active':
+            values['status'] = 'current_past'
         if not selected_student:
             errors.append('প্রথমে একজন শিক্ষার্থী নির্বাচন করুন।')
         if values['status'] not in ('current', 'current_present', 'current_past', 'ssc_passed'):
@@ -1158,6 +1181,245 @@ def testimonial_view(request):
     })
 
 
+@login_required
+def student_departures_view(request):
+    teacher = getattr(request.user, 'teacher', None)
+    is_departure_admin = bool(
+        request.user.is_superuser
+        or (teacher and teacher.designation == 'Headmaster')
+    )
+    assigned_classes = get_class_teacher_assigned_classes(teacher) if teacher else []
+    can_manage_departures = can_access_departure_management(teacher, request.user)
+    if not can_manage_departures:
+        return HttpResponseForbidden("আপনার এই পেজ ব্যবহারের অনুমতি নেই।")
+
+    errors = []
+    selected_departure_status = ''
+    selected_departure_student = ''
+    departure_details_value = ''
+    departure_date_value = ''
+    restorable_statuses = [
+        value for value, _ in Student.DEPARTURE_STATUS_CHOICES
+        if value not in ('active', 'deceased')
+    ]
+    query = request.GET.get('q', '').strip()
+    available_students = Student.objects.filter(
+        departure_status='active',
+    ).order_by('current_class', 'class_roll', 'full_name')
+    if not is_departure_admin:
+        available_students = available_students.filter(current_class__in=assigned_classes)
+
+    if request.method == 'POST':
+        action = request.POST.get('action', 'add')
+        student_id = request.POST.get('student_id', '').strip()
+        if action in ('restore_same_class', 'restore_new_class'):
+            if not is_departure_admin:
+                return HttpResponseForbidden("শুধুমাত্র প্রধান শিক্ষক শিক্ষার্থীকে ফেরত আনতে পারবেন।")
+            student = None
+            if student_id.isdigit():
+                student = Student.objects.filter(
+                    pk=int(student_id),
+                    departure_status__in=restorable_statuses,
+                ).first()
+            if not student:
+                errors.append('ফেরত আনার জন্য একটি school-leaving status থাকা শিক্ষার্থী নির্বাচন করুন।')
+            elif action == 'restore_same_class':
+                roll_in_use = Student.objects.filter(
+                    current_class=student.current_class,
+                    class_roll=student.class_roll,
+                    old_student_year__isnull=True,
+                    departure_status='active',
+                ).exclude(pk=student.pk).exists()
+                if roll_in_use:
+                    errors.append(
+                        f'Class {student.current_class}-এ roll {student.class_roll} ইতিমধ্যে ব্যবহৃত হচ্ছে। '
+                        'একই roll-এ ফেরানো যাবে না; অন্য class নির্বাচন করুন।'
+                    )
+                else:
+                    student.departure_status = 'active'
+                    student.departure_date = None
+                    student.departure_details = ''
+                    student.old_student_year = None
+                    student.save(update_fields=[
+                        'departure_status',
+                        'departure_date',
+                        'departure_details',
+                        'old_student_year',
+                        'updated_at',
+                    ])
+                    messages.success(
+                        request,
+                        f'{student.full_name} আগের Class {student.current_class}, Roll {student.class_roll}-এ ফিরেছে।',
+                    )
+                    return redirect('myteacher:student_departures')
+            else:
+                target_class = request.POST.get('target_class', '').strip()
+                if target_class not in dict(Student.CLASS_CHOICES):
+                    errors.append('ফেরত আসার জন্য সঠিক class নির্বাচন করুন।')
+                elif target_class == student.current_class:
+                    errors.append('আগের class-এ ফিরতে "Keep Previous Class / Roll" অপশনটি ব্যবহার করুন।')
+                else:
+                    with transaction.atomic():
+                        last_roll = Student.objects.filter(
+                            current_class=target_class,
+                            old_student_year__isnull=True,
+                            departure_status='active',
+                        ).aggregate(max_roll=Max('class_roll'))['max_roll'] or 0
+                        student.current_class = target_class
+                        student.class_roll = last_roll + 1
+                        student.departure_status = 'active'
+                        student.departure_date = None
+                        student.departure_details = ''
+                        student.old_student_year = None
+                        student.save(update_fields=[
+                            'current_class',
+                            'class_roll',
+                            'departure_status',
+                            'departure_date',
+                            'departure_details',
+                            'old_student_year',
+                            'updated_at',
+                        ])
+                    messages.success(
+                        request,
+                        f'{student.full_name} Class {target_class}-এ Roll {student.class_roll} নিয়ে ফিরেছে।',
+                    )
+                    return redirect('myteacher:student_departures')
+        else:
+            departure_status = request.POST.get('departure_status', '').strip()
+            selected_departure_student = student_id
+            departure_details_value = request.POST.get('departure_details', '').strip()
+            departure_date_value = request.POST.get('departure_date', '').strip()
+            selected_departure_status = departure_status
+            valid_departure_statuses = {
+                value for value, _ in Student.DEPARTURE_STATUS_CHOICES
+                if value != 'active'
+            }
+            if departure_status not in valid_departure_statuses:
+                errors.append('শিক্ষার্থী school ছাড়ার সঠিক কারণ নির্বাচন করুন।')
+            if len(departure_details_value) > 250:
+                errors.append('বিস্তারিত সর্বোচ্চ ২৫০ অক্ষরের মধ্যে লিখুন।')
+            student_queryset = Student.objects.filter(
+                pk=student_id,
+                departure_status='active',
+            )
+            if not is_departure_admin:
+                student_queryset = student_queryset.filter(
+                    current_class__in=assigned_classes,
+                )
+            student = student_queryset.first()
+            if not student:
+                errors.append('তালিকাভুক্তির জন্য একটি বর্তমান শিক্ষার্থী নির্বাচন করুন।')
+            departure_date = None
+            if departure_date_value:
+                try:
+                    departure_date = datetime.date.fromisoformat(departure_date_value)
+                except ValueError:
+                    errors.append('তারিখটি সঠিকভাবে নির্বাচন করুন।')
+
+            if not errors:
+                student.departure_status = departure_status
+                student.departure_date = departure_date
+                student.departure_details = departure_details_value
+                student.save(update_fields=[
+                    'departure_status',
+                    'departure_date',
+                    'departure_details',
+                    'updated_at',
+                ])
+                messages.success(request, f'{student.full_name} school departure তালিকায় যোগ করা হয়েছে।')
+                return redirect('myteacher:student_departures')
+
+    departed_students = Student.objects.filter(
+        departure_status__in=[
+            value for value, _ in Student.DEPARTURE_STATUS_CHOICES
+            if value not in ('active',)
+        ],
+    )
+    if not is_departure_admin:
+        departed_students = departed_students.filter(current_class__in=assigned_classes)
+    if query:
+        departed_students = departed_students.filter(
+            Q(full_name__icontains=query) |
+            Q(student_id__icontains=query) |
+            Q(class_roll__icontains=query)
+        )
+    departed_students = departed_students.order_by(
+        '-departure_date',
+        'current_class',
+        'class_roll',
+        'full_name',
+    )
+    return render(request, 'myteacher/student_departures.html', {
+        'teacher': teacher,
+        'available_students': available_students,
+        'departed_students': departed_students,
+        'departure_status_choices': Student.DEPARTURE_STATUS_CHOICES[1:],
+        'restorable_statuses': restorable_statuses,
+        'can_restore_departures': is_departure_admin,
+        'selected_departure_status': selected_departure_status,
+        'selected_departure_student': selected_departure_student,
+        'departure_details_value': departure_details_value,
+        'departure_date_value': departure_date_value,
+        'class_choices': (
+            Student.CLASS_CHOICES
+            if is_departure_admin
+            else [
+                (value, label)
+                for value, label in Student.CLASS_CHOICES
+                if value in assigned_classes
+            ]
+        ),
+        'query': query,
+        'errors': errors,
+    })
+
+
+@login_required
+def student_departure_report_view(request):
+    teacher = getattr(request.user, 'teacher', None)
+    is_departure_admin = bool(
+        request.user.is_superuser
+        or (teacher and teacher.designation == 'Headmaster')
+    )
+    assigned_classes = get_class_teacher_assigned_classes(teacher) if teacher else []
+    if not can_access_departure_management(teacher, request.user):
+        return HttpResponseForbidden("আপনার এই রিপোর্ট দেখার অনুমতি নেই।")
+
+    raw_student_ids = request.GET.getlist('student_ids')
+    if not raw_student_ids:
+        messages.error(request, 'রিপোর্টের জন্য অন্তত একজন শিক্ষার্থী নির্বাচন করুন।')
+        return redirect('myteacher:student_departures')
+    if any(not student_id.isdigit() or int(student_id) <= 0 for student_id in raw_student_ids):
+        return HttpResponseBadRequest('Select valid departure-list students.')
+
+    student_ids = list(dict.fromkeys(int(student_id) for student_id in raw_student_ids))
+    departed_statuses = [
+        value for value, _ in Student.DEPARTURE_STATUS_CHOICES
+        if value != 'active'
+    ]
+    students_queryset = Student.objects.filter(
+        pk__in=student_ids,
+        departure_status__in=departed_statuses,
+    )
+    if not is_departure_admin:
+        outside_assigned_classes = students_queryset.exclude(
+            current_class__in=assigned_classes,
+        ).exists()
+        if outside_assigned_classes:
+            return HttpResponseForbidden('আপনি শুধু নিজের assigned class-এর রিপোর্ট তৈরি করতে পারবেন।')
+        students_queryset = students_queryset.filter(current_class__in=assigned_classes)
+    students_by_id = {student.pk: student for student in students_queryset}
+    if len(students_by_id) != len(student_ids):
+        return HttpResponseBadRequest('One or more selected students are not in the departure list.')
+
+    return render(request, 'myteacher/student_departure_report.html', {
+        'students': [students_by_id[student_id] for student_id in student_ids],
+        'generated_on': timezone.localdate(),
+        'print_only': True,
+    })
+
+
 def testimonial_pdf_view(request):
     token = request.GET.get('token', '')
     try:
@@ -1189,7 +1451,7 @@ def testimonial_pdf_view(request):
         'session': testimonial.session,
         'date_of_birth': testimonial.date_of_birth,
         'gender': testimonial.gender,
-        'status': testimonial.status,
+        'status': 'current_past' if student.departure_status != 'active' else testimonial.status,
         'ssc_year': testimonial.ssc_year,
         'ssc_board': testimonial.ssc_board,
         'candidate_type': testimonial.candidate_type,
@@ -1267,7 +1529,7 @@ def testimonial_pdf_page(request, token):
             'session': testimonial.session,
             'date_of_birth': testimonial.date_of_birth,
             'gender': testimonial.gender,
-            'status': testimonial.status,
+            'status': 'current_past' if student.departure_status != 'active' else testimonial.status,
             'ssc_year': testimonial.ssc_year,
             'ssc_board': testimonial.ssc_board,
             'candidate_type': testimonial.candidate_type,
@@ -1554,7 +1816,7 @@ def student_corner_view(request):
     
     if is_head_teacher:
         assigned_classes = list(
-            Student.objects.filter(old_student_year__isnull=True)
+            Student.objects.filter(old_student_year__isnull=True, departure_status='active')
             .order_by('current_class')
             .values_list('current_class', flat=True)
             .distinct()
@@ -1575,7 +1837,10 @@ def student_corner_view(request):
     
     if assigned_classes:
         if selected_class == 'all' and is_head_teacher:
-            class_students = Student.objects.filter(old_student_year__isnull=True).order_by('current_class', 'class_roll')
+            class_students = Student.objects.filter(
+                old_student_year__isnull=True,
+                departure_status='active',
+            ).order_by('current_class', 'class_roll')
             if search_query:
                 class_students = class_students.filter(
                     Q(full_name__icontains=search_query) |
@@ -1593,6 +1858,7 @@ def student_corner_view(request):
             class_students = Student.objects.filter(
                 current_class=current_class,
                 old_student_year__isnull=True,
+                departure_status='active',
             ).order_by('class_roll')
             if search_query:
                 class_students = class_students.filter(
@@ -1713,6 +1979,7 @@ def id_cards_view(request):
         students = Student.objects.filter(
             current_class=selected_class,
             old_student_year__isnull=True,
+            departure_status='active',
         ).order_by('class_roll')
 
     can_download = class_teacher_feature_allowed(
@@ -1869,10 +2136,12 @@ def student_promotion_view(request):
     students = list(Student.objects.filter(
         current_class=selected_class,
         old_student_year__isnull=True,
+        departure_status='active',
     ).order_by('class_roll'))
     annual_exam_year = Mark.objects.filter(
         student__current_class=selected_class,
         student__old_student_year__isnull=True,
+        student__departure_status='active',
         exam_type='Annual',
         is_final=True,
     ).aggregate(latest_year=Max('exam_year'))['latest_year']
@@ -1937,6 +2206,7 @@ def student_promotion_view(request):
                 target_max_roll = Student.objects.filter(
                     current_class=target_class,
                     old_student_year__isnull=True,
+                    departure_status='active',
                 ).aggregate(max_roll=Max('class_roll'))['max_roll'] or 0
                 with transaction.atomic():
                     for student in selected_students:
@@ -1986,6 +2256,7 @@ def student_promotion_view(request):
                 target_max_roll = Student.objects.filter(
                     current_class=target_class,
                     old_student_year__isnull=True,
+                    departure_status='active',
                 ).aggregate(max_roll=Max('class_roll'))['max_roll'] or 0
                 with transaction.atomic():
                     for student in selected_students:
@@ -2048,6 +2319,7 @@ def student_promotion_view(request):
                     id=student_id,
                     current_class=selected_class,
                     old_student_year__isnull=True,
+                    departure_status='active',
                 ).first()
                 if not student:
                     continue
@@ -2108,6 +2380,7 @@ def seat_plan_view(request):
     students = Student.objects.filter(
         current_class=assigned_class,
         old_student_year__isnull=True,
+        departure_status='active',
     ).order_by('class_roll') if assigned_class else None
     return render(request, 'myteacher/seat_plan.html', {
         'teacher': teacher,
@@ -2170,6 +2443,17 @@ def class_teacher_feature_allowed(teacher, user, feature_name, selected_class=No
     if selected_class and selected_class not in assigned_classes:
         return False
     return bool(getattr(teacher, feature_name, False))
+
+
+def can_access_departure_management(teacher, user):
+    if user.is_superuser or (teacher and teacher.designation == 'Headmaster'):
+        return True
+    return bool(
+        teacher
+        and teacher.is_class_teacher
+        and teacher.can_manage_student_departures
+        and get_class_teacher_assigned_classes(teacher)
+    )
 
 
 def get_teacher_allowed_classes(teacher):
@@ -4611,7 +4895,7 @@ def student_subject_mark_report_view(request):
                 assignment.teacher.teacher_name
             )
 
-        students_query = Student.objects.filter(old_student_year__isnull=True)
+        students_query = Student.objects.filter(old_student_year__isnull=True, departure_status='active')
         if selected_class != 'all':
             students_query = students_query.filter(current_class=selected_class)
         students = list(students_query.order_by(
@@ -4622,6 +4906,7 @@ def student_subject_mark_report_view(request):
         subject_ids = list(subjects_by_id)
         marks_query = Mark.objects.filter(
             student__old_student_year__isnull=True,
+            student__departure_status='active',
             subject_id__in=subject_ids,
             exam_type=selected_exam,
             exam_year=exam_year,
@@ -5146,6 +5431,7 @@ def manual_asr_view(request):
                 existing_rolls = list(Student.objects.filter(
                     current_class=class_level,
                     old_student_year__isnull=True,
+                    departure_status='active',
                     class_roll__in=roll_numbers,
                 ).values_list('class_roll', flat=True))
                 if existing_rolls:
@@ -5721,13 +6007,17 @@ def student_list_view(request):
     class_filter = request.GET.get('class_filter', '')
 
     if is_head_teacher:
-        students_qs = Student.objects.filter(old_student_year__isnull=True)
+        students_qs = Student.objects.filter(old_student_year__isnull=True, departure_status='active')
     else:
         allowed_classes = get_teacher_allowed_classes(teacher)
         own_class_teacher_classes = get_teacher_own_class_teacher_classes(teacher)
         if own_class_teacher_classes:
             allowed_classes = list(set(allowed_classes) | set(own_class_teacher_classes))
-        students_qs = Student.objects.filter(current_class__in=allowed_classes, old_student_year__isnull=True)
+        students_qs = Student.objects.filter(
+            current_class__in=allowed_classes,
+            old_student_year__isnull=True,
+            departure_status='active',
+        )
 
     if class_filter:
         students_qs = students_qs.filter(current_class=class_filter)
@@ -5766,7 +6056,10 @@ def student_list_report_view(request):
         class_options = [{'value': 'all', 'label': 'All Classes'}] + [
             {'value': value, 'label': f'Class {value}'} for value, _ in Student.CLASS_CHOICES
         ]
-        students = Student.objects.filter(old_student_year__isnull=True).order_by('current_class', 'class_roll')
+        students = Student.objects.filter(
+            old_student_year__isnull=True,
+            departure_status='active',
+        ).order_by('current_class', 'class_roll')
         if selected_class and selected_class != 'all':
             students = students.filter(current_class=selected_class)
     else:
@@ -5775,6 +6068,7 @@ def student_list_report_view(request):
         students = Student.objects.filter(
             current_class=selected_class,
             old_student_year__isnull=True,
+            departure_status='active',
         ).order_by('class_roll') if selected_class else Student.objects.none()
 
     class_groups = []

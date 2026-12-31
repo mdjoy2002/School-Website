@@ -34,6 +34,7 @@ class SMSCampaign(models.Model):
         ('selected_guardians', 'নির্বাচিত শিক্ষার্থীর অভিভাবক'),
         ('old_students_all', 'সকল পুরাতন শিক্ষার্থীর অভিভাবক'),
         ('old_students_year', 'নির্দিষ্ট সনের পুরাতন শিক্ষার্থীর অভিভাবক'),
+        ('departure_students', 'Departure list-এ থাকা শিক্ষার্থীর অভিভাবক'),
         ('all_teachers', 'সকল শিক্ষক'),
         ('selected_teachers', 'নির্বাচিত শিক্ষক'),
         ('all_office_staff', 'সকল অফিস স্টাফ'),
