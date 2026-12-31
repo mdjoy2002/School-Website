@@ -344,42 +344,72 @@ body .news-ticker .ticker-title {
     flex: 0 1 auto;
     flex-wrap: wrap;
     justify-content: flex-start;
-    gap: 5px 6px;
+    gap: 7px;
     width: 180px;
     max-width: 40vw;
     margin: 0;
+    padding: 9px 10px;
+    border: 1px solid rgba(255, 255, 255, .2);
+    border-radius: 16px;
+    background: rgba(6, 47, 34, .78);
+    box-shadow: 0 8px 22px rgba(0, 0, 0, .24);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
 }
 
 .home-slider-dashes button {
-    width: 22px !important;
-    height: 4px !important;
-    flex: 0 0 22px !important;
+    width: 8px !important;
+    height: 8px !important;
+    flex: 0 0 8px !important;
     margin: 0 !important;
     padding: 0 !important;
     border: 0 !important;
-    background: rgba(255, 255, 255, .45) !important;
+    border-radius: 50% !important;
+    background: rgba(255, 255, 255, .48) !important;
     opacity: 1 !important;
     text-indent: 0 !important;
+    transition: width .22s ease, transform .22s ease, background-color .22s ease, box-shadow .22s ease;
 }
 
 .home-slider-dashes button.active {
+    width: 20px !important;
+    flex-basis: 20px !important;
+    border-radius: 999px !important;
     background: var(--home-accent) !important;
+    box-shadow: 0 0 10px rgba(242, 140, 40, .42);
+}
+
+.home-slider-dashes button:not(.active):hover {
+    transform: scale(1.25);
+    background: #fff !important;
+}
+
+.home-slider-dashes button:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 3px;
 }
 
 .home-slider-dashes button.is-loading {
     background: linear-gradient(
         90deg,
-        rgba(242, 140, 40, .3) 0%,
-        #ffa043 48%,
-        rgba(242, 140, 40, .3) 100%
+        #f28c28 0%,
+        #ffd09b 48%,
+        #f28c28 100%
     ) !important;
     background-size: 200% 100% !important;
-    animation: home-slider-image-loading 1s linear infinite;
+    box-shadow: 0 0 12px rgba(242, 140, 40, .55);
+    animation: home-slider-image-loading 1.15s ease-in-out infinite;
 }
 
 @keyframes home-slider-image-loading {
-    from { background-position: 100% 0; }
-    to { background-position: -100% 0; }
+    0%, 100% {
+        background-position: 100% 0;
+        box-shadow: 0 0 5px rgba(242, 140, 40, .3);
+    }
+    50% {
+        background-position: 0 0;
+        box-shadow: 0 0 13px rgba(242, 140, 40, .72);
+    }
 }
 
 .home-slider-count {
@@ -1283,8 +1313,8 @@ footer a:hover {
     }
 
     .home-slider-dashes button {
-        width: 22px !important;
-        flex-basis: 22px !important;
+        width: 8px !important;
+        flex-basis: 8px !important;
     }
 
     .home-slider-count {
