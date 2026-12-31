@@ -62,24 +62,67 @@ class LeadershipProfileForm(forms.ModelForm):
 
 @admin.register(DailyVisitor)
 class DailyVisitorAdmin(admin.ModelAdmin):
-    list_display = ('date', 'ip_address', 'request_count', 'last_request_at', 'visitor_id')
-    list_filter = ('date',)
-    search_fields = ('ip_address', 'visitor_profile__visitor_uuid')
+    list_display = (
+        'ip_address',
+        'country',
+        'city',
+        'device_type',
+        'browser_display',
+        'operating_system_display',
+        'last_request_at',
+        'page_url',
+    )
+    list_filter = ('country', 'city', 'device_type', 'browser', 'operating_system')
+    search_fields = ('ip_address',)
     date_hierarchy = 'date'
     list_per_page = 50
     ordering = ('-last_request_at',)
+    readonly_fields = (
+        'date',
+        'ip_address',
+        'country',
+        'region',
+        'city',
+        'isp',
+        'device_type',
+        'browser',
+        'browser_version',
+        'operating_system',
+        'operating_system_version',
+        'page_url',
+        'created_at',
+        'last_request_at',
+        'request_count',
+        'visitor_profile',
+    )
+    fields = readonly_fields
 
     def get_queryset(self, request):
         return super().get_queryset(request).select_related('visitor_profile')
 
-    @admin.display(description='ভিজিটর আইডি')
-    def visitor_id(self, obj):
-        return obj.visitor_profile.visitor_uuid
+    @admin.display(description='ব্রাউজার', ordering='browser')
+    def browser_display(self, obj):
+        return ' '.join(filter(None, (obj.browser, obj.browser_version)))
 
-    def has_add_permission(self, request):
-        return False
+    @admin.display(description='অপারেটিং সিস্টেম', ordering='operating_system')
+    def operating_system_display(self, obj):
+        return ' '.join(filter(None, (obj.operating_system, obj.operating_system_version)))
 
     def has_change_permission(self, request, obj=None):
+        if request.method != 'GET':
+            return False
+        return super().has_change_permission(request, obj)
+
+    def render_change_form(self, request, context, add=False, change=False, form_url='', obj=None):
+        context.update({
+            'show_save': False,
+            'show_save_and_continue': False,
+            'show_save_and_add_another': False,
+            'show_delete': False,
+        })
+        return super().render_change_form(request, context, add, change, form_url, obj)
+
+    def has_add_permission(self, request):
         return False
 
     def has_delete_permission(self, request, obj=None):

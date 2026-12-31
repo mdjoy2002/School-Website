@@ -723,12 +723,65 @@ class VisitorProfile(models.Model):
 
 
 class DailyVisitor(models.Model):
+    DEVICE_TYPE_CHOICES = [
+        ('desktop', 'Desktop'),
+        ('laptop', 'Laptop'),
+        ('mobile', 'Mobile'),
+        ('tablet', 'Tablet'),
+        ('unknown', 'Unknown'),
+    ]
+    BROWSER_CHOICES = [
+        ('Chrome', 'Chrome'),
+        ('Firefox', 'Firefox'),
+        ('Edge', 'Edge'),
+        ('Safari', 'Safari'),
+        ('Opera', 'Opera'),
+        ('Other', 'Other'),
+    ]
+    OPERATING_SYSTEM_CHOICES = [
+        ('Windows', 'Windows'),
+        ('Android', 'Android'),
+        ('iOS', 'iOS'),
+        ('macOS', 'macOS'),
+        ('Linux', 'Linux'),
+        ('Other', 'Other'),
+    ]
+
     date = models.DateField(verbose_name='তারিখ')
     ip_address = models.CharField(max_length=45, verbose_name='আইপি ঠিকানা')
     session_key = models.CharField(max_length=40, verbose_name='সেশন কী')
     created_at = models.DateTimeField(auto_now_add=True, verbose_name='সৃষ্টি সময়')
     last_request_at = models.DateTimeField(default=timezone.now, verbose_name='সর্বশেষ রিকোয়েস্ট')
     request_count = models.PositiveBigIntegerField(default=1, verbose_name='রিকোয়েস্ট সংখ্যা')
+    country = models.CharField(max_length=100, blank=True, verbose_name='দেশ')
+    region = models.CharField(max_length=100, blank=True, verbose_name='বিভাগ/রাজ্য')
+    city = models.CharField(max_length=100, blank=True, verbose_name='শহর')
+    isp = models.CharField(max_length=150, blank=True, verbose_name='আইএসপি')
+    device_type = models.CharField(
+        max_length=10,
+        choices=DEVICE_TYPE_CHOICES,
+        default='unknown',
+        verbose_name='ডিভাইস',
+    )
+    browser = models.CharField(
+        max_length=20,
+        choices=BROWSER_CHOICES,
+        default='Other',
+        verbose_name='ব্রাউজার',
+    )
+    browser_version = models.CharField(max_length=40, blank=True, verbose_name='ব্রাউজার ভার্সন')
+    operating_system = models.CharField(
+        max_length=20,
+        choices=OPERATING_SYSTEM_CHOICES,
+        default='Other',
+        verbose_name='অপারেটিং সিস্টেম',
+    )
+    operating_system_version = models.CharField(
+        max_length=40,
+        blank=True,
+        verbose_name='অপারেটিং সিস্টেম ভার্সন',
+    )
+    page_url = models.CharField(max_length=500, blank=True, verbose_name='পেজ')
     admission_submission_count = models.PositiveSmallIntegerField(default=0)
     admission_submission_window = models.DateTimeField(null=True, blank=True)
     contact_submission_count = models.PositiveSmallIntegerField(default=0)
@@ -746,6 +799,7 @@ class DailyVisitor(models.Model):
         verbose_name_plural = 'দৈনিক ভিজিটর'
         indexes = [
             models.Index(fields=['date'], name='main_app_daily_date_idx'),
+            models.Index(fields=['ip_address'], name='main_app_daily_ip_idx'),
         ]
         constraints = [
             models.UniqueConstraint(

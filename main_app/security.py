@@ -2,6 +2,7 @@ import ipaddress
 import logging
 from datetime import timedelta
 
+from django.conf import settings
 from django.db.models import F
 from django.utils import timezone
 
@@ -13,16 +14,35 @@ def get_client_ip(request):
     if request is None:
         return None
 
-    forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
-    candidate = (
-        forwarded_for.split(',')[0].strip()
-        if request.is_secure() and forwarded_for
-        else request.META.get('REMOTE_ADDR', '')
-    )
     try:
-        return str(ipaddress.ip_address(candidate))
+        peer = ipaddress.ip_address(request.META.get('REMOTE_ADDR', ''))
     except (TypeError, ValueError):
         return None
+
+    trusted_proxies = getattr(settings, 'TRUSTED_PROXY_NETWORKS', ())
+    if not any(peer in network for network in trusted_proxies):
+        return str(peer)
+
+    cloudflare_ip = request.META.get('HTTP_CF_CONNECTING_IP', '').strip()
+    if cloudflare_ip:
+        try:
+            return str(ipaddress.ip_address(cloudflare_ip))
+        except ValueError:
+            pass
+
+    forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR', '')
+    forwarded_addresses = []
+    for candidate in forwarded_for.split(','):
+        try:
+            forwarded_addresses.append(ipaddress.ip_address(candidate.strip()))
+        except ValueError:
+            continue
+
+    for candidate in reversed(forwarded_addresses):
+        if not any(peer in network for network in trusted_proxies):
+            break
+        peer = candidate
+    return str(peer)
 
 
 def form_submission_allowed(request, form_type, limit=5, window=timedelta(minutes=10)):

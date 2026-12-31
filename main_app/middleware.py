@@ -12,6 +12,7 @@ from django.utils import timezone
 
 from .models import BlockedIP, DailyVisitor, VisitorProfile
 from .security import get_client_ip
+from .visitor_info import get_ip_location, parse_user_agent
 
 
 logger = logging.getLogger(__name__)
@@ -24,6 +25,7 @@ class VisitorTrackingMiddleware:
     COOKIE_HTTPONLY = True
     TRACKING_COOKIE_NAME = 'visitor_tracking'
     TRACKING_COOKIE_MAX_AGE = 24 * 60 * 60
+    TRACKING_TOKEN_VERSION = 2
     IGNORED_SUFFIXES = (
         '.css', '.js', '.map', '.png', '.jpg', '.jpeg', '.gif', '.webp',
         '.svg', '.ico', '.woff', '.woff2', '.ttf', '.otf', '.eot',
@@ -104,6 +106,7 @@ class VisitorTrackingMiddleware:
             tracked.get('date') == today.isoformat()
             and tracked.get('ip_digest') == ip_digest
             and tracked.get('visitor_uuid') == visitor_uuid
+            and tracked.get('version') == self.TRACKING_TOKEN_VERSION
         ):
             updated = DailyVisitor.objects.filter(
                 date=today,
@@ -111,6 +114,7 @@ class VisitorTrackingMiddleware:
             ).update(
                 request_count=F('request_count') + 1,
                 last_request_at=now,
+                page_url=request.path[:500],
             )
             if updated:
                 return None
@@ -119,6 +123,11 @@ class VisitorTrackingMiddleware:
             visitor_uuid=visitor_uuid,
             defaults={'ip_address': ip_address},
         )
+        visitor_details = {
+            **get_ip_location(ip_address),
+            **parse_user_agent(request.META.get('HTTP_USER_AGENT', '')),
+            'page_url': request.path[:500],
+        }
 
         if not created and (
             profile.ip_address != ip_address
@@ -136,12 +145,14 @@ class VisitorTrackingMiddleware:
                 'session_key': '',
                 'visitor_profile': profile,
                 'request_count': 1,
+                **visitor_details,
             },
         )
         if not daily_created:
             DailyVisitor.objects.filter(date=today, ip_address=ip_address).update(
                 request_count=F('request_count') + 1,
                 last_request_at=now,
+                **visitor_details,
             )
         if created or daily_created:
             cache.delete(f'visitor-counts:{today.isoformat()}')
@@ -152,6 +163,7 @@ class VisitorTrackingMiddleware:
                 'date': today.isoformat(),
                 'ip_digest': ip_digest,
                 'visitor_uuid': visitor_uuid,
+                'version': self.TRACKING_TOKEN_VERSION,
             },
             salt='visitor-tracking',
         )

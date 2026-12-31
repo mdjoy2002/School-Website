@@ -2,6 +2,7 @@
 Django settings for core project.
 """
 
+import ipaddress
 import os
 from pathlib import Path
 
@@ -123,7 +124,26 @@ CACHES = {
         'TIMEOUT': 60,
         'OPTIONS': {'MAX_ENTRIES': 100},
     },
+    'visitor_location': {
+        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+        'LOCATION': 'school-website-visitor-locations',
+        'TIMEOUT': 30 * 24 * 60 * 60,
+        'OPTIONS': {'MAX_ENTRIES': 10000},
+    },
 }
+
+try:
+    TRUSTED_PROXY_NETWORKS = tuple(
+        ipaddress.ip_network(value.strip(), strict=False)
+        for value in os.environ.get('TRUSTED_PROXY_IPS', '').split(',')
+        if value.strip()
+    )
+except ValueError as exc:
+    raise ImproperlyConfigured('TRUSTED_PROXY_IPS must contain valid IP addresses or CIDRs.') from exc
+
+GEOIP_CITY_DB = os.environ.get('GEOIP_CITY_DB', '')
+GEOIP_ISP_DB = os.environ.get('GEOIP_ISP_DB', '')
+VISITOR_LOCATION_CACHE_ALIAS = 'visitor_location'
 
 ROOT_URLCONF = 'core.urls'
 

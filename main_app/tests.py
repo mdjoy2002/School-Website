@@ -1,13 +1,17 @@
+import hashlib
+import ipaddress
 import os
 import re
 import tempfile
 from datetime import timedelta
 from io import BytesIO
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
 from django.conf import settings
-from django.core.cache import cache
+from django.core import signing
+from django.core.cache import cache, caches
 from django.core import mail
 from django.db import connection
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -40,6 +44,7 @@ from main_app.models import (
 )
 from main_app.security import get_client_ip
 from main_app.templatetags.visitor_admin import visitor_admin_model_order
+from main_app.visitor_info import get_ip_location, parse_user_agent
 from myteacher.models import Teacher as PortalTeacher
 from students.models import Student
 from django.utils import timezone
@@ -52,6 +57,7 @@ def home(request):
 class VisitorTrackingTests(TestCase):
     def setUp(self):
         cache.clear()
+        caches['visitor_location'].clear()
 
     def test_homepage_header_includes_government_logo(self):
         response = self.client.get(reverse('home'))
@@ -215,22 +221,135 @@ class VisitorTrackingTests(TestCase):
         self.assertEqual(VisitorProfile.objects.count(), 0)
         self.assertEqual(DailyVisitor.objects.count(), 0)
 
-    def test_client_ip_uses_forwarded_ip_only_for_secure_proxy_requests(self):
+    def test_client_ip_uses_forwarded_ip_only_for_trusted_proxies(self):
         factory = RequestFactory()
-        forwarded_request = factory.get(
-            '/',
-            REMOTE_ADDR='10.0.0.2',
-            HTTP_X_FORWARDED_FOR='192.0.2.44, 10.0.0.2',
-            HTTP_X_FORWARDED_PROTO='https',
-        )
+        with override_settings(
+            TRUSTED_PROXY_NETWORKS=(ipaddress.ip_network('10.0.0.0/8'),),
+        ):
+            forwarded_request = factory.get(
+                '/',
+                REMOTE_ADDR='10.0.0.2',
+                HTTP_X_FORWARDED_FOR='192.0.2.44, 10.0.0.3',
+                HTTP_X_FORWARDED_PROTO='https',
+            )
+            cloudflare_request = factory.get(
+                '/',
+                REMOTE_ADDR='10.0.0.2',
+                HTTP_CF_CONNECTING_IP='198.51.100.46',
+                HTTP_X_FORWARDED_FOR='198.51.100.99',
+            )
+            self.assertEqual(get_client_ip(forwarded_request), '192.0.2.44')
+            self.assertEqual(get_client_ip(cloudflare_request), '198.51.100.46')
         direct_request = factory.get(
             '/',
             REMOTE_ADDR='192.0.2.45',
             HTTP_X_FORWARDED_FOR='198.51.100.99',
         )
 
-        self.assertEqual(get_client_ip(forwarded_request), '192.0.2.44')
         self.assertEqual(get_client_ip(direct_request), '192.0.2.45')
+
+    def test_daily_visitor_saves_device_details_and_query_free_page_path(self):
+        response = self.client.get(
+            '/?email=private@example.com',
+            REMOTE_ADDR='192.0.2.46',
+            HTTP_USER_AGENT=(
+                'Mozilla/5.0 (Windows NT 10.0; Win64; x64) '
+                'AppleWebKit/537.36 (KHTML, like Gecko) '
+                'Chrome/120.0.0.0 Safari/537.36'
+            ),
+        )
+
+        visit = DailyVisitor.objects.get(ip_address='192.0.2.46')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(visit.device_type, 'desktop')
+        self.assertEqual(visit.browser, 'Chrome')
+        self.assertEqual(visit.browser_version, '120.0.0')
+        self.assertEqual(visit.operating_system, 'Windows')
+        self.assertEqual(visit.page_url, '/')
+        self.assertNotIn('private@example.com', visit.page_url)
+
+    def test_old_tracking_cookie_refreshes_missing_daily_device_details(self):
+        ip_address = '192.0.2.47'
+        visitor_uuid = '123e4567-e89b-12d3-a456-426614174000'
+        profile = VisitorProfile.objects.create(
+            visitor_uuid=visitor_uuid,
+            ip_address=ip_address,
+        )
+        visit = DailyVisitor.objects.create(
+            date=timezone.localdate(),
+            ip_address=ip_address,
+            session_key='',
+            visitor_profile=profile,
+        )
+        self.client.cookies['visitor_uuid'] = visitor_uuid
+        self.client.cookies['visitor_tracking'] = signing.dumps(
+            {
+                'date': timezone.localdate().isoformat(),
+                'ip_digest': hashlib.sha256(ip_address.encode('ascii')).hexdigest(),
+                'visitor_uuid': visitor_uuid,
+            },
+            salt='visitor-tracking',
+        )
+
+        response = self.client.get(
+            '/',
+            REMOTE_ADDR=ip_address,
+            HTTP_USER_AGENT=(
+                'Mozilla/5.0 (Windows NT 10.0; Win64; x64) '
+                'AppleWebKit/537.36 (KHTML, like Gecko) '
+                'Chrome/120.0.0.0 Safari/537.36'
+            ),
+        )
+
+        visit.refresh_from_db()
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(visit.device_type, 'desktop')
+        self.assertEqual(visit.browser, 'Chrome')
+        self.assertEqual(visit.operating_system, 'Windows')
+        self.assertEqual(visit.request_count, 2)
+
+    def test_geoip_result_is_cached_and_private_addresses_are_not_looked_up(self):
+        location_cache = caches['visitor_location']
+        with self.subTest('cache results for repeated public IP lookups'):
+            with patch(
+                'main_app.visitor_info._lookup_geoip',
+                return_value={
+                    'country': 'Bangladesh',
+                    'region': 'Dhaka',
+                    'city': 'Dhaka',
+                    'isp': 'Example ISP',
+                },
+            ) as lookup:
+                first = get_ip_location('8.8.8.8')
+                second = get_ip_location('8.8.8.8')
+
+        self.assertEqual(first, second)
+        self.assertEqual(first['country'], 'Bangladesh')
+        lookup.assert_called_once_with('8.8.8.8')
+
+        location_cache.clear()
+
+        with patch('main_app.visitor_info._lookup_geoip') as lookup:
+            private_location = get_ip_location('10.0.0.1')
+
+        self.assertEqual(private_location, {
+            'country': '',
+            'region': '',
+            'city': '',
+            'isp': '',
+        })
+        lookup.assert_not_called()
+
+    def test_user_agent_parser_identifies_mobile_safari_and_ios(self):
+        details = parse_user_agent(
+            'Mozilla/5.0 (iPhone; CPU iPhone OS 16_6 like Mac OS X) '
+            'AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 '
+            'Mobile/15E148 Safari/604.1'
+        )
+
+        self.assertEqual(details['device_type'], 'mobile')
+        self.assertEqual(details['browser'], 'Safari')
+        self.assertEqual(details['operating_system'], 'iOS')
 
     def test_replaces_invalid_visitor_cookie(self):
         self.client.cookies['visitor_uuid'] = 'not-a-uuid'
@@ -360,6 +479,61 @@ class VisitorTrackingTests(TestCase):
             content.index('model-blockedip'),
         )
         self.assertNotIn('model-visitorprofile', content)
+
+    def test_daily_visitor_admin_lists_searches_filters_and_opens_read_only_details(self):
+        user = get_user_model().objects.create_superuser(
+            'visitor_detail_admin',
+            'visitor-detail-admin@example.com',
+            'secret123',
+        )
+        profile = VisitorProfile.objects.create(
+            visitor_uuid='visitor-detail',
+            ip_address='8.8.8.8',
+        )
+        visit = DailyVisitor.objects.create(
+            date=timezone.localdate(),
+            ip_address='8.8.8.8',
+            session_key='',
+            visitor_profile=profile,
+            country='Bangladesh',
+            region='Dhaka',
+            city='Dhaka',
+            isp='Example ISP',
+            device_type='mobile',
+            browser='Chrome',
+            browser_version='120.0',
+            operating_system='Android',
+            operating_system_version='14',
+            page_url='/contact/',
+        )
+        self.client.force_login(user)
+        changelist_url = reverse('admin:main_app_dailyvisitor_changelist')
+
+        listing = self.client.get(changelist_url, {'q': '8.8.8.8'})
+        filtered = self.client.get(changelist_url, {
+            'country__exact': 'Bangladesh',
+            'city__exact': 'Dhaka',
+            'device_type__exact': 'mobile',
+            'browser__exact': 'Chrome',
+            'operating_system__exact': 'Android',
+        })
+        detail_url = reverse('admin:main_app_dailyvisitor_change', args=[visit.pk])
+        detail = self.client.get(detail_url)
+        edit_attempt = self.client.post(detail_url, {'country': 'Changed'})
+
+        self.assertEqual(listing.status_code, 200)
+        self.assertEqual(listing.context['cl'].result_list[0].pk, visit.pk)
+        self.assertEqual(filtered.status_code, 200)
+        self.assertEqual(filtered.context['cl'].result_list[0].pk, visit.pk)
+        self.assertEqual(detail.status_code, 200)
+        self.assertContains(detail, 'Bangladesh')
+        self.assertContains(detail, 'Dhaka')
+        self.assertContains(detail, 'Example ISP')
+        self.assertContains(detail, 'Chrome')
+        self.assertContains(detail, 'Android')
+        self.assertContains(detail, '/contact/')
+        self.assertNotContains(detail, 'name="country"')
+        self.assertEqual(edit_attempt.status_code, 403)
 
     def test_admission_admin_models_are_adjacent_in_main_app_menu(self):
         app_list = [{
