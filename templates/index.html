@@ -1396,7 +1396,7 @@ footer {
         }
     </style>
     <link rel="stylesheet" href="{% static 'css/global-fonts.css' %}">
-    <link rel="stylesheet" href="{% static 'css/home-redesign.css' %}?v=20270101-slider-indicator-polish">
+    <link rel="stylesheet" href="{% static 'css/home-redesign.css' %}?v=20270101-slider-many-indicators">
     {% include 'includes/public_site_theme.html' %}
 </head>
 <body class="d-flex flex-column min-vh-100 site-page-background">
@@ -1859,9 +1859,26 @@ footer {
         if (homepageSlider) {
             const sliderSlides = Array.from(homepageSlider.querySelectorAll('.carousel-item'));
             const sliderIndicators = Array.from(homepageSlider.querySelectorAll('.home-slider-dashes button'));
+            const sliderIndicatorTrack = homepageSlider.querySelector('.home-slider-dashes');
             const fullCaptions = new WeakMap();
             let captionTimer = null;
             const typingSpeed = 75;
+
+            function revealActiveIndicator(slide) {
+                const slideIndex = sliderSlides.indexOf(slide);
+                const indicator = sliderIndicators[slideIndex];
+                if (!sliderIndicatorTrack || !indicator) return;
+
+                const trackBounds = sliderIndicatorTrack.getBoundingClientRect();
+                const indicatorBounds = indicator.getBoundingClientRect();
+                const targetLeft = sliderIndicatorTrack.scrollLeft +
+                    indicatorBounds.left - trackBounds.left -
+                    (sliderIndicatorTrack.clientWidth - indicatorBounds.width) / 2;
+                sliderIndicatorTrack.scrollTo({
+                    left: Math.max(0, targetLeft),
+                    behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+                });
+            }
 
             sliderSlides.forEach(function(slide, index) {
                 const image = slide.querySelector('img');
@@ -1978,6 +1995,7 @@ footer {
                 if (currentSlide && slideIndex >= 0) {
                     currentSlide.textContent = String(slideIndex + 1).padStart(2, '0');
                 }
+                revealActiveIndicator(event.relatedTarget);
                 typeSlideCaption(event.relatedTarget);
             });
         }
