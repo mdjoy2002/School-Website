@@ -395,6 +395,9 @@ class SMSManagementTests(TestCase):
         self.assertEqual(default_response.context['gateway_scope'], 'bulk')
         self.assertContains(default_response, '<option value="bulk" selected>BulkSMSBD</option>')
         self.assertNotContains(default_response, '<th>মাধ্যম</th>')
+        self.assertNotContains(default_response, 'জনপ্রতি পাঠানো বার্তা (গড়)')
+        self.assertContains(default_response, 'জনপ্রতি SMS ইউনিট (গড়)')
+        self.assertContains(default_response, 'মোট মেসেজ')
 
         daily_response = self.client.get(
             reverse('sms_management:cost_report'),

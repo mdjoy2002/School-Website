@@ -139,19 +139,17 @@
                         <th>ক্রম</th>
                         {% if gateway_scope == 'both' %}<th>মাধ্যম</th>{% endif %}
                         <th>সেকশন</th><th>মোট জন</th>
-                        <th title="একজনের কাছে পাঠানো আলাদা বার্তার গড় সংখ্যা">জনপ্রতি পাঠানো বার্তা (গড়)</th>
                         <th title="লম্বা বার্তায় একাধিক SMS ইউনিট লাগে; খরচ এই ইউনিট ধরে হিসাব হয়">জনপ্রতি SMS ইউনিট (গড়)</th>
                         <th>জনপ্রতি খরচ</th><th>মোট মেসেজ</th><th>মোট SMS</th><th>মোট খরচ</th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for row in section_rows %}
-                    <tr class="calc" data-channel="{{ row.channel }}" data-people="{{ row.people_count }}" data-msg="{{ row.message_count }}" data-seg="{{ row.sms_segments }}">
+                    <tr class="calc" data-channel="{{ row.channel }}" data-people="{{ row.people_count }}" data-seg="{{ row.sms_segments }}">
                         <td>{{ forloop.counter }}</td>
                         {% if gateway_scope == 'both' %}<td>{{ row.channel_label }}</td>{% endif %}
                         <td class="text">{{ row.label }}</td>
                         <td>{{ row.people_count }}</td>
-                        <td class="avg-msg">—</td>
                         <td class="avg-sms">—</td>
                         <td class="avg-cost">—</td>
                         <td>{{ row.message_count }}</td>
@@ -159,14 +157,13 @@
                         <td class="cost">৳{{ row.cost|floatformat:2 }}</td>
                     </tr>
                     {% empty %}
-                    <tr><td colspan="{% if gateway_scope == 'both' %}10{% else %}9{% endif %}">এই সময়ে কোনো খরচযোগ্য SMS পাওয়া যায়নি।</td></tr>
+                    <tr><td colspan="{% if gateway_scope == 'both' %}9{% else %}8{% endif %}">এই সময়ে কোনো খরচযোগ্য SMS পাওয়া যায়নি।</td></tr>
                     {% endfor %}
                 </tbody>
                 <tfoot>
-                    <tr class="calc" data-people="{{ unique_people_count }}" data-msg="{{ billable_recipient_count }}" data-seg="{{ sms_segment_count }}" data-bulk-seg="{{ bulk_sms_segment_count }}" data-sim-seg="{{ sim_sms_segment_count }}">
+                    <tr class="calc" data-people="{{ unique_people_count }}" data-seg="{{ sms_segment_count }}" data-bulk-seg="{{ bulk_sms_segment_count }}" data-sim-seg="{{ sim_sms_segment_count }}">
                         <th colspan="{% if gateway_scope == 'both' %}3{% else %}2{% endif %}">সর্বমোট</th>
                         <th>{{ unique_people_count }}</th>
-                        <th class="avg-msg">—</th>
                         <th class="avg-sms">—</th>
                         <th class="avg-cost">—</th>
                         <th>{{ billable_recipient_count }}</th>
@@ -174,7 +171,7 @@
                         <th class="cost">৳{{ estimated_cost|floatformat:2 }}</th>
                     </tr>
                     <tr class="calc grand-row" data-bulk-seg="{{ bulk_sms_segment_count|default:0 }}" data-sim-seg="{{ sim_sms_segment_count|default:0 }}">
-                        <th colspan="{% if gateway_scope == 'both' %}8{% else %}7{% endif %}">মোট SMS খরচ হয়েছে: {{ sms_segment_count|default:0 }} টি</th>
+                        <th colspan="{% if gateway_scope == 'both' %}7{% else %}6{% endif %}">মোট SMS খরচ হয়েছে: {{ sms_segment_count|default:0 }} টি</th>
                         <th colspan="2">মোট টাকা: <span class="cost">৳{{ estimated_cost|default:0|floatformat:2 }}</span></th>
                     </tr>
                 </tfoot>
@@ -229,7 +226,6 @@
         const number = value => String(Math.round(value * 100) / 100);
         document.querySelectorAll('.sms-cost-report .calc').forEach(row => {
             const people = Number(row.dataset.people) || 0;
-            const messages = Number(row.dataset.msg) || 0;
             const segments = Number(row.dataset.seg) || 0;
             const channel = row.dataset.channel;
             const bulkSegments = row.dataset.bulkSeg === undefined
@@ -243,7 +239,6 @@
                 const cell = row.querySelector(selector);
                 if (cell) cell.textContent = text;
             };
-            set('.avg-msg', people ? number(messages / people) : '0');
             set('.avg-sms', people ? number(segments / people) : '0');
             set('.avg-cost', taka(people ? cost / people : 0));
             set('.cost', taka(cost));
