@@ -5,8 +5,9 @@
         color: #fff;
         padding: 10px 0;
         font-size: 15px;
-        position: relative;
-        z-index: 1000;
+        position: sticky;
+        top: var(--news-ticker-sticky-top, 0px);
+        z-index: 1010;
         box-shadow: 0 4px 12px rgba(0,0,0,0.12);
     }
     .ticker-wrap {
@@ -75,4 +76,30 @@
         </div>
     </div>
 </div>
+<script>
+    (() => {
+        const ticker = document.querySelector('.news-ticker');
+        if (!ticker) return;
+
+        const headers = Array.from(document.querySelectorAll(
+            '.site-sticky-header, nav.navbar.sticky-top, .homepage-navbar'
+        ));
+
+        const updateStickyOffset = () => {
+            const stickyHeader = headers.find(
+                (header) => window.getComputedStyle(header).position === 'sticky'
+            );
+            const height = stickyHeader ? stickyHeader.getBoundingClientRect().height : 0;
+            ticker.style.setProperty('--news-ticker-sticky-top', `${Math.ceil(height)}px`);
+        };
+
+        updateStickyOffset();
+        window.addEventListener('resize', updateStickyOffset, { passive: true });
+
+        if ('ResizeObserver' in window) {
+            const observer = new ResizeObserver(updateStickyOffset);
+            headers.forEach((header) => observer.observe(header));
+        }
+    })();
+</script>
 {% endif %}

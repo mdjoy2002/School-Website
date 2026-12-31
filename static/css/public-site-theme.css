@@ -1,0 +1,512 @@
+:root {
+    --primary-color: #0b6b45;
+    --secondary-color: #f28c28;
+    --primary-blue: #0b6b45;
+    --secondary-blue: #062f22;
+    --accent-yellow: #f28c28;
+    --navy: #062f22;
+    --blue: #0b6b45;
+    --green: #0b6b45;
+    --green-d: #062f22;
+    --gold: #f28c28;
+    --gold-d: #bd5e0b;
+    --bs-primary: #0b6b45;
+    --bs-primary-rgb: 11, 107, 69;
+}
+
+body.public-site-page,
+body.site-page-background {
+    color: #17332a;
+    background:
+        radial-gradient(ellipse at 0% 3%, rgba(242, 140, 40, .12) 0, transparent 29rem),
+        radial-gradient(ellipse at 100% 28%, rgba(11, 107, 69, .1) 0, transparent 34rem),
+        linear-gradient(180deg, #fbfcfa 0%, #f0f6f1 100%) !important;
+}
+
+body.public-site-page::after,
+body.site-page-background::after {
+    display: none;
+}
+
+html {
+    scrollbar-color: #0b6b45 #e8f0ea;
+    scrollbar-width: thin;
+}
+
+html::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+}
+
+html::-webkit-scrollbar-track {
+    background: #e8f0ea;
+}
+
+html::-webkit-scrollbar-thumb {
+    border: 2px solid #e8f0ea;
+    border-radius: 999px;
+    background: #0b6b45;
+}
+
+html::-webkit-scrollbar-thumb:hover {
+    background: #062f22;
+}
+
+body.public-site-page .navbar.navbar-expand-lg.navbar-dark:not(.homepage-navbar) {
+    border-bottom: 3px solid #f28c28 !important;
+    background: linear-gradient(110deg, #062f22 0%, #145a40 55%, #0b6b45 100%) !important;
+    box-shadow: 0 8px 22px rgba(6, 47, 34, .2) !important;
+}
+
+body.public-site-page .navbar.navbar-expand-lg.navbar-dark:not(.homepage-navbar) .navbar-brand,
+body.public-site-page .navbar.navbar-expand-lg.navbar-dark:not(.homepage-navbar) .navbar-brand .text-white {
+    color: #fff !important;
+}
+
+body.public-site-page .navbar.navbar-expand-lg.navbar-dark:not(.homepage-navbar) .navbar-brand small {
+    color: #ffd19f !important;
+}
+
+body.public-site-page .navbar.navbar-expand-lg.navbar-dark:not(.homepage-navbar) .navbar-nav .nav-link {
+    border-radius: 9px;
+    color: rgba(255, 255, 255, .94) !important;
+    font-weight: 600;
+    transition: color .18s ease, background-color .18s ease;
+}
+
+body.public-site-page .navbar.navbar-expand-lg.navbar-dark:not(.homepage-navbar) .navbar-nav .nav-link i {
+    color: #f28c28 !important;
+}
+
+body.public-site-page .navbar.navbar-expand-lg.navbar-dark:not(.homepage-navbar) .navbar-nav .nav-link:hover,
+body.public-site-page .navbar.navbar-expand-lg.navbar-dark:not(.homepage-navbar) .navbar-nav .nav-link:focus-visible,
+body.public-site-page .navbar.navbar-expand-lg.navbar-dark:not(.homepage-navbar) .navbar-nav .nav-link.active {
+    color: #fff !important;
+    background: rgba(242, 140, 40, .18) !important;
+    box-shadow: inset 0 -3px #f28c28;
+}
+
+body.public-site-page .navbar.navbar-expand-lg.navbar-dark:not(.homepage-navbar) .navbar-toggler {
+    border-color: rgba(255, 209, 159, .8);
+    background: rgba(255, 255, 255, .08);
+}
+
+body.public-site-page .navbar.navbar-expand-lg.navbar-dark:not(.homepage-navbar) .dropdown-menu {
+    border: 1px solid rgba(6, 47, 34, .12);
+    border-top: 2px solid #f28c28;
+    box-shadow: 0 14px 30px rgba(6, 47, 34, .16);
+}
+
+body.public-site-page .navbar.navbar-expand-lg.navbar-dark:not(.homepage-navbar) .dropdown-item:hover,
+body.public-site-page .navbar.navbar-expand-lg.navbar-dark:not(.homepage-navbar) .dropdown-item:focus-visible {
+    color: #062f22;
+    background: #f0f6f1;
+}
+
+body.public-site-page .navbar.navbar-expand-lg.navbar-dark:not(.homepage-navbar) .dropdown-item i {
+    color: #f28c28;
+}
+
+body.public-site-page .notice-card,
+body.public-site-page .custom-card,
+body.public-site-page .contact-card,
+body.public-site-page .teacher-card,
+body.public-site-page .result-card,
+body.public-site-page .panel,
+body.public-site-page .table-card,
+body.public-site-page .member-card,
+body.public-site-page .event-folder,
+body.public-site-page .school-card,
+body.public-site-page .contact-form,
+body.public-site-page .sec,
+body.public-site-page .card {
+    border-color: #d7e5dc;
+    border-radius: 20px;
+    box-shadow: 0 10px 28px rgba(6, 47, 34, .08);
+}
+
+body.public-site-page .notice-title,
+body.public-site-page .section-title,
+body.public-site-page .page-title,
+body.public-site-page .folder-name h5,
+body.public-site-page .notice-card h1 {
+    color: #0b6b45;
+}
+
+body.public-site-page .page-header {
+    position: relative;
+    overflow: hidden;
+    border-bottom: 4px solid #f28c28;
+    background:
+        radial-gradient(circle at 12% 18%, rgba(242, 140, 40, .2), transparent 25rem),
+        radial-gradient(circle at 90% 86%, rgba(255, 255, 255, .09), transparent 22rem),
+        linear-gradient(120deg, #062f22, #0b6b45 64%, #145a40) !important;
+    color: #fff !important;
+}
+
+body.public-site-page .page-header .container {
+    position: relative;
+    z-index: 1;
+}
+
+body.public-site-page .page-header h1,
+body.public-site-page .page-header h2 {
+    color: #fff !important;
+    text-shadow: 0 2px 8px rgba(0, 0, 0, .24);
+}
+
+body.public-site-page .page-header p {
+    color: #e4f1ea !important;
+}
+
+body.public-site-page .section-title {
+    position: relative;
+    width: fit-content;
+    max-width: 100%;
+    margin-right: auto;
+    margin-left: auto;
+    padding-bottom: 14px;
+    color: #0b6b45 !important;
+    font-weight: 800;
+    text-align: center;
+}
+
+body.public-site-page .section-title::before {
+    display: none !important;
+}
+
+body.public-site-page .section-title::after {
+    display: block !important;
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    width: 68px;
+    height: 4px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #0b6b45, #f28c28) !important;
+    content: "";
+    transform: translateX(-50%);
+}
+
+body.public-site-page .section-title span {
+    padding: 0;
+    background: transparent;
+    color: inherit;
+}
+
+body.public-site-page .member-card,
+body.public-site-page .event-folder,
+body.public-site-page .teacher-card,
+body.public-site-page .contact-card {
+    transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease;
+}
+
+body.public-site-page .member-card:hover,
+body.public-site-page .event-folder:hover,
+body.public-site-page .teacher-card:hover,
+body.public-site-page .contact-card:hover {
+    transform: translateY(-5px);
+    border-color: rgba(11, 107, 69, .28);
+    box-shadow: 0 18px 34px rgba(6, 47, 34, .14);
+}
+
+body.public-site-page .event-folder img,
+body.public-site-page .teacher-card img,
+body.public-site-page .member-card img {
+    transition: transform .35s ease, filter .35s ease;
+}
+
+body.public-site-page .event-folder:hover img,
+body.public-site-page .teacher-card:hover img,
+body.public-site-page .member-card:hover img {
+    transform: scale(1.035);
+}
+
+body.public-site-page .table-card,
+body.public-site-page .contact-form,
+body.public-site-page .custom-card,
+body.public-site-page .notice-card,
+body.public-site-page .result-card,
+body.public-site-page .panel,
+body.public-site-page .school-card {
+    background-color: #fff;
+}
+
+body.public-site-page .table-responsive {
+    border-radius: 16px;
+}
+
+body.public-site-page .table {
+    --bs-table-bg: #fff;
+    --bs-table-color: #263d32;
+    --bs-table-border-color: #e3ece6;
+}
+
+body.public-site-page .table thead th {
+    padding-top: 13px;
+    padding-bottom: 13px;
+    background: linear-gradient(100deg, #0b6b45, #145a40) !important;
+}
+
+body.public-site-page .table tbody tr {
+    transition: background-color .16s ease;
+}
+
+body.public-site-page .table-hover tbody tr:hover > * {
+    --bs-table-bg-state: #eff7f1;
+}
+
+body.public-site-page .form-label {
+    color: #294b3b;
+    font-weight: 700;
+}
+
+body.public-site-page .form-control,
+body.public-site-page .form-select {
+    border-color: #d5e3d9;
+    border-radius: 12px;
+    background-color: #fff;
+    color: #17332a;
+}
+
+body.public-site-page input[type="checkbox"],
+body.public-site-page input[type="radio"] {
+    accent-color: #0b6b45;
+}
+
+body.public-site-page .sec {
+    overflow: hidden;
+    background: linear-gradient(155deg, #fff, #f8fbf8);
+}
+
+body.public-site-page .sec-head {
+    border-bottom-color: #dce8df;
+    background: linear-gradient(100deg, #edf6ef, #f8fbf8);
+}
+
+body.public-site-page .sec-icon {
+    border-radius: 13px;
+    background: #0b6b45;
+    color: #ffc178;
+    box-shadow: 0 5px 12px rgba(6, 47, 34, .15);
+}
+
+body.public-site-page .progress-wrap {
+    border-color: #d7e5dc;
+    border-radius: 16px;
+    box-shadow: 0 8px 24px rgba(6, 47, 34, .1);
+}
+
+body.public-site-page .progress-bar-fill {
+    background: linear-gradient(90deg, #0b6b45, #39a678);
+}
+
+body.public-site-page .contact-form {
+    border-top: 4px solid #f28c28;
+    background: linear-gradient(150deg, #fff, #f6faf7);
+}
+
+body.public-site-page .map-container {
+    border-color: #fff;
+    box-shadow: 0 16px 34px rgba(6, 47, 34, .16);
+}
+
+body.public-site-page .btn-primary,
+body.public-site-page .btn-success,
+body.public-site-page .bg-primary,
+body.public-site-page .bg-custom {
+    border-color: #0b6b45 !important;
+    background-color: #0b6b45 !important;
+    color: #fff !important;
+}
+
+body.public-site-page .btn-primary:hover,
+body.public-site-page .btn-success:hover {
+    border-color: #062f22 !important;
+    background-color: #062f22 !important;
+}
+
+body.public-site-page .btn-warning,
+body.public-site-page .bg-warning {
+    border-color: #f28c28 !important;
+    background-color: #f28c28 !important;
+    color: #062f22 !important;
+}
+
+body.public-site-page .text-primary {
+    color: #0b6b45 !important;
+}
+
+body.public-site-page .text-warning {
+    color: #bd5e0b !important;
+}
+
+body.public-site-page .border-warning {
+    border-color: #f28c28 !important;
+}
+
+body.public-site-page .table thead th {
+    border-color: rgba(255, 255, 255, .18);
+    background: #0b6b45 !important;
+    color: #fff !important;
+}
+
+body.public-site-page .table-hover tbody tr:hover {
+    background-color: #edf6ef;
+}
+
+body.public-site-page .form-control:focus,
+body.public-site-page .form-select:focus {
+    border-color: #f28c28;
+    box-shadow: 0 0 0 .2rem rgba(242, 140, 40, .18);
+}
+
+body.public-site-page .site-header {
+    color: #fff;
+    border-bottom-color: #f28c28;
+    background: linear-gradient(120deg, #062f22, #145a40 72%, #0b6b45) !important;
+}
+
+body.public-site-page .site-header .brand span,
+body.public-site-page .site-header .brand-text span {
+    color: #ffd19f;
+}
+
+body.public-site-page .hero {
+    background: linear-gradient(120deg, #062f22, #0b6b45 72%, #14715d) !important;
+}
+
+body.public-site-page .hero h1 {
+    color: #fff !important;
+}
+
+body.public-site-page .hero p {
+    color: #f1f8f3 !important;
+    font-weight: 600;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, .24);
+}
+
+body.public-site-page .hero .hero-icon {
+    border-color: rgba(255, 255, 255, .48);
+    background: rgba(242, 140, 40, .2);
+    color: #ffd19f;
+}
+
+body.public-site-page .contact-page-header {
+    position: relative;
+    overflow: hidden;
+    border-bottom: 4px solid #f28c28;
+    background:
+        radial-gradient(circle at 14% 20%, rgba(242, 140, 40, .2), transparent 28rem),
+        radial-gradient(circle at 88% 85%, rgba(255, 255, 255, .09), transparent 24rem),
+        linear-gradient(120deg, #062f22, #0b6b45 62%, #145a40) !important;
+}
+
+body.public-site-page .contact-page-header h1 {
+    color: #fff !important;
+    text-shadow: 0 2px 8px rgba(0, 0, 0, .28);
+}
+
+body.public-site-page .contact-page-header p {
+    color: #e4f1ea !important;
+}
+
+body.public-site-page .news-ticker {
+    border-bottom-color: #062f22;
+    background: #0b6b45 !important;
+}
+
+body.public-site-page .news-ticker .ticker-title {
+    border-color: #f8b96f;
+    background: #f28c28;
+    color: #062f22;
+}
+
+body.public-site-page .news-ticker a {
+    color: #fff;
+}
+
+body.public-site-page .result-head {
+    background: linear-gradient(120deg, #edf6ef, #f8fbf8);
+}
+
+body.public-site-page .application-id {
+    color: #0b6b45;
+    border-color: #dce8df;
+}
+
+body.public-site-page .application-id {
+    border-radius: 10px;
+    background: #edf6ef;
+}
+
+body.public-site-page .not-found {
+    border-color: #f5c99f;
+    background: #fff5eb;
+}
+
+body.public-site-page .site-footer,
+body.public-site-page footer {
+    border-top: 5px solid #f28c28 !important;
+    background-color: #062f22 !important;
+    background-image: linear-gradient(120deg, #062f22, #0b6b45 72%, #124c3b) !important;
+    color: #dce9e3 !important;
+}
+
+body.public-site-page .site-footer a,
+body.public-site-page footer a {
+    color: #fff;
+}
+
+body.public-site-page .site-footer a:hover,
+body.public-site-page footer a:hover {
+    color: #ffa043;
+}
+
+body.public-site-page .footer-logo,
+body.public-site-page footer h5,
+body.public-site-page .footer-inner strong {
+    color: #ffa043 !important;
+}
+
+body.public-site-page .footer-logo-img {
+    border-color: #f28c28;
+}
+
+body.site-page-background .header-govt-caption {
+    border: 1px solid rgba(242, 140, 40, .72);
+    border-radius: 999px;
+    background: rgba(242, 140, 40, .16);
+    color: #ffd19f;
+}
+
+body.site-page-background .header-govt-caption::before,
+body.site-page-background .header-govt-caption::after {
+    background: #f28c28;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    body.public-site-page .navbar,
+    body.public-site-page .navbar .nav-link,
+    body.public-site-page .dropdown-item,
+    body.public-site-page .member-card,
+    body.public-site-page .event-folder,
+    body.public-site-page .teacher-card,
+    body.public-site-page .contact-card,
+    body.public-site-page .event-folder img,
+    body.public-site-page .teacher-card img,
+    body.public-site-page .member-card img,
+    body.public-site-page .table tbody tr {
+        transition: none;
+    }
+
+    body.public-site-page .member-card:hover,
+    body.public-site-page .event-folder:hover,
+    body.public-site-page .teacher-card:hover,
+    body.public-site-page .contact-card:hover,
+    body.public-site-page .event-folder:hover img,
+    body.public-site-page .teacher-card:hover img,
+    body.public-site-page .member-card:hover img {
+        transform: none;
+    }
+}

@@ -1,24 +1,130 @@
 {% load static %}
 {% if entry_popup_images %}
-    {{ entry_popup_images|json_script:"welcome-slider-images" }}
-    <div class="welcome-slider" id="welcomeSlider" role="dialog" aria-modal="true" aria-label="Welcome images">
-        <div class="welcome-slider__panel">
-            <div class="welcome-slider__toolbar">
-                <span class="welcome-slider__counter" id="welcomeSliderCounter" aria-live="polite"></span>
-                <div class="welcome-slider__actions">
-                    <button class="welcome-slider__skip" id="welcomeSliderSkip" type="button" style="display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:9px 15px;border:1px solid rgba(255,255,255,.30);border-radius:999px;color:#fff;background:#2563eb;background:-webkit-linear-gradient(135deg,#4f46e5 0%,#2563eb 50%,#0ea5e9 100%);background:linear-gradient(135deg,#4f46e5 0%,#2563eb 50%,#0ea5e9 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 7px 18px rgba(37,99,235,.28);cursor:pointer;font:700 .84rem/1 system-ui,sans-serif;letter-spacing:.01em;white-space:nowrap;-webkit-appearance:none;appearance:none;">
-                        Skip
-                    </button>
-                    <button class="welcome-slider__skip-all" id="welcomeSliderSkipAll" type="button" style="display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:9px 15px;border:1px solid rgba(255,255,255,.30);border-radius:999px;color:#fff;background:#dc2626;background:-webkit-linear-gradient(135deg,#db2777 0%,#dc2626 55%,#ea580c 100%);background:linear-gradient(135deg,#db2777 0%,#dc2626 55%,#ea580c 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 7px 18px rgba(220,38,38,.28);cursor:pointer;font:700 .84rem/1 system-ui,sans-serif;letter-spacing:.01em;white-space:nowrap;-webkit-appearance:none;appearance:none;">
-                        All Skip
-                    </button>
-                </div>
+<style>
+    .welcome-slider{position:fixed;inset:0;z-index:2000;display:grid;place-items:center;padding:16px;background:radial-gradient(circle at 20% 15%,rgba(20,138,96,.55),transparent 45%),rgba(5,32,23,.82);-webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px);animation:ws-fade .25s both}
+    .welcome-slider[hidden],.welcome-slider [hidden]{display:none!important}
+    .welcome-slider__panel{display:flex;flex-direction:column;width:min(760px,100%);max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow:hidden;border-radius:28px;background:#fff;box-shadow:0 0 0 5px rgba(255,255,255,.25),0 30px 80px rgba(0,0,0,.45);animation:ws-pop .4s cubic-bezier(.2,.9,.3,1.15) both;font-family:'Hind Siliguri',system-ui,sans-serif}
+    .welcome-slider__head{display:flex;align-items:center;gap:12px;padding:12px 16px;background:linear-gradient(120deg,#e3f6ec,#fff 55%,#d5f0e2)}
+    .welcome-slider__logo{width:50px;height:50px;flex:none;object-fit:contain;border:2px solid #13805a;border-radius:50%;background:#fff;padding:2px}
+    .welcome-slider__school{flex:1;min-width:0;color:#0b5a3e;line-height:1.35}
+    .welcome-slider__school b{display:block;font-size:1.08rem}
+    .welcome-slider__school small{color:#52695f}
+    .welcome-slider__close{width:38px;height:38px;flex:none;border:0;border-radius:50%;background:#e6f6ee;color:#0b5a3e;font-size:1.6rem;line-height:1;cursor:pointer;transition:.25s}
+    .welcome-slider__close:hover{background:#c8102e;color:#fff;transform:rotate(90deg)}
+    .welcome-slider__progress{display:flex;gap:5px;padding:0 16px 10px;background:#fff}
+    .welcome-slider__progress span{flex:1;height:5px;border-radius:9px;background:#d5eade;transition:background .3s}
+    .welcome-slider__progress span.is-done{background:linear-gradient(90deg,#13805a,#2fbf85)}
+    .welcome-slider__stage{position:relative;display:grid;place-items:center;flex:1;min-height:0;overflow:hidden;background:#0e4d37}
+    .welcome-slider__backdrop{position:absolute;inset:-30px;background:center/cover no-repeat;filter:blur(22px) brightness(.7)}
+    .welcome-slider__image{position:relative;display:block;width:100%;height:min(56vh,520px);height:min(56dvh,520px);object-fit:contain;transform:scale(.95);opacity:0;transition:opacity .3s,transform 1.6s ease-out}
+    .welcome-slider__image.is-ready{opacity:1;transform:scale(1)}
+    .welcome-slider__counter{position:absolute;top:10px;right:12px;padding:3px 12px;border-radius:99px;background:rgba(255,255,255,.92);color:#0b5a3e;font-weight:700;font-size:.82rem}
+    .welcome-slider__title{margin:0;padding:10px 16px;background:#f1faf5;border-bottom:1px solid #d5eade;color:#14352a;font-weight:700;text-align:center;overflow-wrap:anywhere}
+    .welcome-slider__actions{display:flex;justify-content:space-between;gap:10px;padding:14px 16px}
+    .welcome-slider__btn{min-height:44px;padding:8px 22px;border-radius:99px;font:700 .95rem 'Hind Siliguri',system-ui,sans-serif;cursor:pointer;transition:.2s}
+    .welcome-slider__skip-all{border:2px solid #bfe3d0;background:#fff;color:#0b5a3e}
+    .welcome-slider__skip-all:hover{background:#e6f6ee}
+    .welcome-slider__skip{border:0;background:linear-gradient(120deg,#0f6b4a,#1aa06f);color:#fff;box-shadow:0 8px 18px -8px #0f6b4a}
+    .welcome-slider__skip:hover{transform:translateY(-2px);filter:brightness(1.08)}
+    .welcome-slider button:focus-visible{outline:3px solid #e0a82e;outline-offset:2px}
+    @keyframes ws-fade{from{opacity:0}}
+    @keyframes ws-pop{from{opacity:0;transform:translateY(30px) scale(.93)}}
+    @media(max-width:600px){
+        .welcome-slider{padding:10px}
+        .welcome-slider__panel{border-radius:20px}
+        .welcome-slider__logo{width:40px;height:40px}
+        .welcome-slider__school b{font-size:.88rem}
+        .welcome-slider__school small{font-size:.72rem}
+        .welcome-slider__image{height:52vh;height:52dvh}
+        .welcome-slider__btn{padding:8px 16px;font-size:.86rem}
+    }
+    @media(prefers-reduced-motion:reduce){.welcome-slider,.welcome-slider *{animation:none!important;transition:none!important}}
+</style>
+
+{{ entry_popup_images|json_script:"welcome-slider-images" }}
+<div class="welcome-slider" id="welcomeSlider" role="dialog" aria-modal="true" aria-label="স্বাগতম">
+    <div class="welcome-slider__panel">
+        <div class="welcome-slider__head">
+            <img class="welcome-slider__logo" src="{% static 'images/logo.png' %}" alt="">
+            <div class="welcome-slider__school">
+                <b>খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়</b>
+                <small>আমাদের ওয়েবসাইটে স্বাগতম</small>
             </div>
-            <div class="welcome-slider__image-wrap">
-                <img class="welcome-slider__image" id="welcomeSliderImage" alt="" fetchpriority="high">
-            </div>
-            <p class="welcome-slider__title" id="welcomeSliderTitle" hidden></p>
+            <button class="welcome-slider__close" id="welcomeSliderClose" type="button" aria-label="বন্ধ করুন">&times;</button>
+        </div>
+        <div class="welcome-slider__progress" id="welcomeSliderProgress" aria-hidden="true"></div>
+        <div class="welcome-slider__stage">
+            <div class="welcome-slider__backdrop" id="welcomeSliderBackdrop"></div>
+            <img class="welcome-slider__image" id="welcomeSliderImage" alt="" fetchpriority="high">
+            <span class="welcome-slider__counter" id="welcomeSliderCounter" aria-live="polite"></span>
+        </div>
+        <p class="welcome-slider__title" id="welcomeSliderTitle" hidden></p>
+        <div class="welcome-slider__actions">
+            <button class="welcome-slider__btn welcome-slider__skip-all" id="welcomeSliderSkipAll" type="button">সব বাদ দিন</button>
+            <button class="welcome-slider__btn welcome-slider__skip" id="welcomeSliderSkip" type="button">পরবর্তী</button>
         </div>
     </div>
-    <script src="{% static 'js/welcome-slider.js' %}" defer></script>
+</div>
+<script>
+(() => {
+    const el = id => document.getElementById('welcomeSlider' + id);
+    const modal = el('');
+    const image = el('Image');
+    const next = el('Skip');
+    const images = JSON.parse(document.getElementById('welcome-slider-images').textContent);
+    const key = 'knuWelcomeSliderShown';
+    let seen = false;
+    try {
+        seen = !!sessionStorage.getItem(key);
+        sessionStorage.setItem(key, 'true');
+    } catch (e) {}
+    if (seen || !images.length) {
+        modal.hidden = true;
+        return;
+    }
+
+    let index = 0;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    images.forEach(() => el('Progress').appendChild(document.createElement('span')));
+
+    function close() {
+        modal.hidden = true;
+        document.body.style.overflow = previousOverflow;
+        document.removeEventListener('keydown', onKey);
+    }
+
+    function show() {
+        const item = images[index];
+        image.classList.remove('is-ready');
+        image.onload = () => image.classList.add('is-ready');
+        image.onerror = advance;
+        image.alt = item.title || 'Welcome image';
+        image.src = item.url;
+        el('Backdrop').style.backgroundImage = `url("${item.url}")`;
+        el('Title').textContent = item.title || '';
+        el('Title').hidden = !item.title;
+        el('Counter').textContent = `${index + 1} / ${images.length}`;
+        [...el('Progress').children].forEach((bar, i) => bar.classList.toggle('is-done', i <= index));
+        next.textContent = index === images.length - 1 ? 'ওয়েবসাইটে প্রবেশ করুন' : 'পরবর্তী';
+    }
+
+    function advance() {
+        if (index >= images.length - 1) return close();
+        index += 1;
+        show();
+    }
+
+    function onKey(event) {
+        if (event.key === 'Escape') close();
+    }
+
+    next.addEventListener('click', advance);
+    el('SkipAll').addEventListener('click', close);
+    el('Close').addEventListener('click', close);
+    document.addEventListener('keydown', onKey);
+    show();
+    next.focus();
+})();
+</script>
 {% endif %}

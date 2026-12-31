@@ -59,6 +59,35 @@ class VisitorTrackingTests(TestCase):
         cache.clear()
         caches['visitor_location'].clear()
 
+    def test_homepage_renders_slider_notice_and_leadership_in_order(self):
+        response = self.client.get(reverse('home'))
+        content = response.content.decode()
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, 'home-quick-tiles')
+        self.assertLess(
+            content.index('<div id="homepageSlider"'),
+            content.index('id="notice-section"'),
+        )
+        self.assertLess(
+            content.index('id="notice-section"'),
+            content.index('বিদ্যালয় নেতৃত্ব'),
+        )
+        self.assertContains(response, 'home-slider-bar')
+        self.assertContains(response, 'homepageSliderCurrent')
+        self.assertContains(response, 'about-slider-indicators')
+        self.assertContains(response, 'aboutSliderTotal')
+        self.assertContains(response, "aboutSlider.addEventListener('slid.bs.carousel'")
+        self.assertContains(response, reverse('admission_application_form'), html=False)
+        self.assertContains(response, reverse('admission_status_lookup'), html=False)
+        self.assertContains(response, reverse('result_category', args=['internal']), html=False)
+        self.assertContains(response, reverse('corner_detail', args=['class-routine']), html=False)
+        self.assertContains(response, '01306117407')
+        self.assertContains(response, '© ২০২৭')
+        self.assertContains(response, 'css/home-redesign.css')
+        self.assertContains(response, 'css/public-site-theme.css')
+        self.assertContains(response, 'js/public-nav-active.js')
+
     def test_homepage_header_includes_government_logo(self):
         response = self.client.get(reverse('home'))
 
@@ -1482,6 +1511,8 @@ class NoticeLinkTests(TestCase):
             response,
             f'href="{reverse("notice_detail", args=[notice.pk])}">{notice.title}</a>',
         )
+        self.assertContains(response, 'top: var(--news-ticker-sticky-top, 0px);')
+        self.assertContains(response, 'ticker.style.setProperty')
 
     def test_notice_detail_shows_download_link_and_file(self):
         notice = self.create_notice()
@@ -1499,6 +1530,8 @@ class NoticeLinkTests(TestCase):
             response,
             f'src="{reverse("notice_preview", args=[notice.pk])}"',
         )
+        self.assertContains(response, 'css/public-site-theme.css')
+        self.assertContains(response, 'js/public-nav-active.js')
 
     def test_notice_download_returns_file_as_attachment(self):
         notice = self.create_notice()
@@ -2438,6 +2471,10 @@ class WelcomeSliderTests(TestCase):
         self.assertIn(first.image.url, content)
         self.assertIn(later.image.url, content)
         self.assertNotIn(inactive.image.url, content)
+        self.assertIn('.welcome-slider__panel', content)
+        self.assertIn("const sessionKey = 'knuWelcomeSliderShown';", content)
+        self.assertNotIn('welcome-slider.css', content)
+        self.assertNotIn('welcome-slider.js', content)
 
     def test_homepage_does_not_render_popup_without_active_images(self):
         EntryPopupImage.objects.create(

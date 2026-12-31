@@ -8,150 +8,168 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <link rel="stylesheet" href="{% static 'css/responsive.css' %}?v=20261213-frame-bg">
-    <link rel="stylesheet" href="{% static 'css/portal-login.css' %}">
-    <style>
-        body { 
-            background: linear-gradient(135deg, #74ebd5 0%, #9face6 100%); 
-            min-height: 100vh; 
-            display: flex; 
-            align-items: center; 
-            padding: 20px;
-            font-family: var(--global-font); /* পুরো পেজে Times New Roman/Nikosh স্ট্যাক */
-        }
-        
-        .login-card { 
-            border-radius: 20px; 
-            border: none; 
-            box-shadow: 0 15px 35px rgba(0,0,0,0.15); 
-            overflow: hidden; 
-            width: 100%;
-            max-width: 400px; 
-            margin: auto;
-        }
-
-        .login-header { 
-            background: #2c3e50; 
-            color: white; 
-            padding: 2rem 1rem; 
-            text-align: center; 
-        }
-
-        /* লোগো স্টাইল */
-        .school-logo {
-            width: 80px;
-            height: 80px;
-            margin-bottom: 15px;
-            display: block;
-            margin-left: auto;
-            margin-right: auto;
-        }
-
-        /* স্টাইলিশ টাইটেল */
-        .portal-title {
-            background: rgba(255, 255, 255, 0.1);
-            padding: 10px;
-            border-radius: 8px;
-            display: inline-block;
-            margin-top: 10px;
-            font-weight: bold;
-            letter-spacing: 1px;
-            text-transform: uppercase;
-        }
-        
-        input[type="text"], input[type="password"] {
-            display: block;
-            width: 100%;
-            padding: 0.8rem;
-            font-size: 1rem;
-            border: 1px solid #ced4da;
-            border-radius: 12px;
-            transition: 0.3s;
-        }
-
-        input[type="text"]:focus, input[type="password"]:focus {
-            border-color: #3498db;
-            box-shadow: 0 0 0 0.2rem rgba(52, 152, 219, 0.25);
-            outline: none;
-        }
-
-        .btn-primary { background: #3498db; border: none; padding: 0.8rem; font-weight: bold; border-radius: 12px; }
-        .btn-primary:hover { background: #2980b9; }
-
-        .password-container { position: relative; }
-        .toggle-password { 
-            position: absolute; 
-            right: 15px; 
-            top: 50%; 
-            transform: translateY(-50%); 
-            cursor: pointer; 
-            color: #6c757d; 
-            z-index: 10;
-        }
-    </style>
     <link rel="stylesheet" href="{% static 'css/global-fonts.css' %}">
+    <style>
+        body.tl{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px 16px 80px;background:linear-gradient(180deg,#bfeeda,#eafaf2 60%,#fff8e6);overflow-x:hidden;font-family:var(--global-font,system-ui),sans-serif}
+        .sky{position:fixed;inset:0;overflow:hidden;pointer-events:none}
+        .cloud{position:absolute;width:130px;height:38px;border-radius:40px;background:#fff;opacity:.85;animation:drift 38s linear infinite}
+        .cloud::before{content:"";position:absolute;left:25px;top:-22px;width:58px;height:58px;border-radius:50%;background:#fff}
+        .float{position:absolute;font-size:1.8rem;color:#13805a;opacity:.35;animation:bob 6s ease-in-out infinite}
+        .hill{position:absolute;bottom:-190px;width:80vw;height:280px;border-radius:50%;background:#7fcfa6}
+        .wrap{position:relative;z-index:1;display:grid;grid-template-columns:1.15fr .85fr;gap:36px;align-items:center;width:100%;max-width:1040px}
+        .scene{width:100%;height:auto}
+        .arm{transform-origin:178px 196px;animation:point 2.4s ease-in-out infinite}
+        .eyes{transform-origin:150px 130px;animation:blink 4s infinite}
+        .kid{animation:bob 3s ease-in-out infinite}
+        .chalk{stroke-dasharray:240;animation:write 5s ease-in-out infinite}
+        .card.tl-card{border:0;border-radius:28px;overflow:hidden;box-shadow:0 30px 60px -28px rgba(14,77,55,.6);animation:rise .6s ease-out both}
+        .tl-head{padding:26px 18px 20px;text-align:center;color:#fff;background:linear-gradient(130deg,#0f6b4a,#1aa06f)}
+        .tl-head img{width:82px;height:82px;object-fit:contain;padding:4px;border-radius:50%;background:#fff;border:3px solid #ffd76a}
+        .tl-head h4{margin:12px 0 8px;font-size:1.15rem;line-height:1.4}
+        .tl-badge{display:inline-block;padding:5px 16px;border-radius:99px;background:rgba(255,255,255,.18);font-weight:700;font-size:.85rem}
+        body.tl .tl-card input[type=text],body.tl .tl-card input[type=password]{display:block;width:100%;padding:.8rem 3rem .8rem 1rem;border:2px solid #d5eade;border-radius:14px;background:#f7fdf9;outline:0}
+        body.tl .tl-card input:focus{border-color:#13805a;box-shadow:0 0 0 4px rgba(19,128,90,.18)}
+        .pw{position:relative}
+        .eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:40px;height:40px;border:0;background:none;color:#52695f}
+        .tl-btn{width:100%;padding:.85rem;border:0;border-radius:14px;color:#fff;font-weight:700;background:linear-gradient(120deg,#0f6b4a,#1aa06f);transition:.2s}
+        .tl-btn:hover{transform:translateY(-2px);box-shadow:0 12px 22px -10px #0f6b4a}
+        .back{display:block;margin-top:16px;text-align:center;color:#0b5a3e;font-weight:700;text-decoration:none}
+        .tl button:focus-visible,.back:focus-visible{outline:3px solid #e0a82e}
+        @keyframes drift{from{transform:translateX(-200px)}to{transform:translateX(110vw)}}
+        @keyframes bob{50%{transform:translateY(-12px)}}
+        @keyframes point{50%{transform:rotate(-12deg)}}
+        @keyframes blink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
+        @keyframes write{0%{stroke-dashoffset:240}60%,100%{stroke-dashoffset:0}}
+        @keyframes rise{from{opacity:0;transform:translateY(30px)}}
+        @media(max-width:860px){.wrap{grid-template-columns:1fr;max-width:420px;gap:12px}.scene{max-width:340px;margin:auto;display:block}}
+        /* time-based sky */
+        body.tl{min-height:100dvh;box-sizing:border-box;transition:background .8s}
+        .orb{position:absolute;width:90px;height:90px;border-radius:50%;transform:translate(-50%,0)}
+        .sun{background:radial-gradient(circle,#fff6b0,#ffc933 70%);animation:glow 4s ease-in-out infinite}
+        .moon{display:none;box-shadow:inset -24px 10px 0 0 #fdf6d3;filter:drop-shadow(0 0 14px #fff3b0)}
+        .stars{display:none;position:absolute;inset:0;background-image:radial-gradient(2px 2px at 20px 30px,#fff,transparent),radial-gradient(1.5px 1.5px at 90px 110px,#fff,transparent),radial-gradient(1px 1px at 160px 60px,#fff,transparent);background-size:200px 170px;animation:twinkle 3s ease-in-out infinite}
+        body.tl.noon{background:linear-gradient(180deg,#7fd0ff,#d9f3ff 60%,#fffbe8)}
+        body.tl.afternoon{background:linear-gradient(180deg,#9ccbee,#ffe7b8 65%,#ffd59a)}
+        body.tl.evening{background:linear-gradient(180deg,#46407e,#d9698b 55%,#ffb267)}
+        body.tl.night{background:linear-gradient(180deg,#06122b,#102a4c 60%,#1c4a52)}
+        .evening .sun{background:radial-gradient(circle,#ffd27a,#ff6a3d 70%)}
+        .night .sun{display:none}.night .moon,.night .stars{display:block}
+        .night .cloud{opacity:.18}.night .float{color:#bfeeda}
+        .evening .hill{filter:brightness(.6)}.night .hill{filter:brightness(.35)}
+        @keyframes glow{0%,100%{box-shadow:0 0 0 14px rgba(255,208,70,.3)}50%{box-shadow:0 0 0 28px rgba(255,208,70,.14)}}
+        @keyframes twinkle{50%{opacity:.45}}
+        @media(max-width:860px){body.tl{padding-top:84px;align-items:flex-start}.orb{width:56px;height:56px}.moon{box-shadow:inset -15px 6px 0 0 #fdf6d3}.wrap{min-width:0}.wrap>*{min-width:0}}
+        @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+    </style>
 </head>
-<body>
+<body class="tl">
 
-<div class="container">
-    <div class="row justify-content-center">
-        <div class="col-12 col-sm-10 col-md-8 col-lg-5">
-            <div class="card login-card">
-                <div class="login-header">
-                    <img src="{% static 'images/logo.png' %}" alt="School Logo" class="school-logo">
-                    
-                    <h4 class="mb-0">Khondokar Naser Uddin High School</h4>
-                    
-                    <div class="portal-title">Teacher &amp; Staff Login Portal</div>
-                </div>
-                <div class="card-body p-4">
-                    
-                    {% if form.non_field_errors %}
-                        {% for error in form.non_field_errors %}
-                            <div class="alert alert-danger text-center small mb-3">
-                                <i class="fas fa-exclamation-circle me-2"></i>{{ error }}
-                            </div>
-                        {% endfor %}
-                    {% endif %}
-
-                    <form method="POST">
-                        {% csrf_token %}
-                        <div class="mb-3">
-                            <label class="form-label text-muted">Username</label>
-                            {{ form.username }}
-                        </div>
-                        <div class="mb-4">
-                            <label class="form-label text-muted">Password</label>
-                            <div class="password-container">
-                                {{ form.password }}
-                                <i class="fas fa-eye toggle-password" id="togglePassword"></i>
-                            </div>
-                        </div>
-                        <button type="submit" class="btn btn-primary w-100">
-                            <i class="fas fa-sign-in-alt me-2"></i>Sign In
-                        </button>
-                    </form>
-                    <a href="{% url 'home' %}" class="website-back-link">
-                        <span class="website-back-link__icon"><i class="fas fa-arrow-left" aria-hidden="true"></i></span>
-                        <span>Back to Website</span>
-                    </a>
-                </div>
-            </div>
-        </div>
-    </div>
+<div class="sky" aria-hidden="true">
+    <span class="stars"></span>
+    <span class="orb sun" id="sun"></span>
+    <span class="orb moon" id="moon"></span>
+    <span class="cloud" style="top:9%"></span>
+    <span class="cloud" style="top:32%;animation-delay:-19s;scale:.7"></span>
+    <i class="fas fa-book float" style="left:6%;top:18%"></i>
+    <i class="fas fa-pencil-alt float" style="right:8%;top:14%;animation-delay:-2s"></i>
+    <i class="fas fa-graduation-cap float" style="left:46%;top:5%;animation-delay:-4s"></i>
+    <i class="fas fa-apple-alt float" style="right:4%;bottom:22%;animation-delay:-1s"></i>
+    <span class="hill" style="left:-20vw"></span>
+    <span class="hill" style="right:-25vw;background:#63bd91"></span>
 </div>
 
-<script>
-    const togglePassword = document.querySelector('#togglePassword');
-    const passwordField = document.querySelector('input[name="password"]');
+<main class="wrap">
+    <svg class="scene" viewBox="0 0 520 390" role="img" aria-label="Cartoon teacher teaching two students">
+        <rect x="200" y="30" width="300" height="190" rx="14" fill="#14533c" stroke="#b9803f" stroke-width="10"/>
+        <text x="350" y="85" text-anchor="middle" font-size="26" font-weight="700" fill="#fff">Welcome, Teacher!</text>
+        <text x="350" y="130" text-anchor="middle" font-size="22" fill="#ffe08a">A + B = ?</text>
+        <path class="chalk" d="M250 165 Q300 145 350 165 T450 165" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+        <!-- teacher -->
+        <path d="M105 190 Q150 165 195 190 L205 300 H95Z" fill="#e0a82e"/>
+        <path d="M120 300h25v60h-25zM160 300h25v60h-25z" fill="#27445c"/>
+        <circle cx="150" cy="130" r="45" fill="#f4c7a1"/>
+        <path d="M104 132 Q100 72 155 78 Q205 82 196 135 Q180 100 150 103 Q120 100 104 132Z" fill="#33231c"/>
+        <g class="eyes" fill="#222"><circle cx="134" cy="130" r="5"/><circle cx="167" cy="130" r="5"/></g>
+        <g fill="none" stroke="#27445c" stroke-width="3"><circle cx="134" cy="130" r="13"/><circle cx="167" cy="130" r="13"/><path d="M147 130h7"/></g>
+        <path d="M135 153 Q150 166 167 153" fill="none" stroke="#9b3d34" stroke-width="4" stroke-linecap="round"/>
+        <g class="arm"><path d="M178 196 L238 176" stroke="#e0a82e" stroke-width="22" stroke-linecap="round"/><circle cx="242" cy="174" r="11" fill="#f4c7a1"/><path d="M242 174 L300 140" stroke="#8a5a2b" stroke-width="5" stroke-linecap="round"/></g>
+        <!-- students -->
+        <g class="kid">
+            <circle cx="300" cy="275" r="30" fill="#f4c7a1"/><path d="M270 270q5-38 40-30 24 5 20 34-18-22-60-4z" fill="#33231c"/>
+            <circle cx="290" cy="278" r="4"/><circle cx="312" cy="278" r="4"/><path d="M290 290q11 9 22 0" fill="none" stroke="#9b3d34" stroke-width="3"/>
+            <path d="M265 350q0-45 35-45t35 45z" fill="#1aa06f"/>
+        </g>
+        <g class="kid" style="animation-delay:-1.5s">
+            <circle cx="415" cy="275" r="30" fill="#e9b48c"/><path d="M383 285q-8-52 32-48 40-4 32 48l-12-25q-22 6-42-8z" fill="#4a2c20"/>
+            <circle cx="405" cy="278" r="4"/><circle cx="427" cy="278" r="4"/><path d="M405 290q11 9 22 0" fill="none" stroke="#9b3d34" stroke-width="3"/>
+            <path d="M380 350q0-45 35-45t35 45z" fill="#e8735a"/>
+        </g>
+        <rect x="250" y="342" width="220" height="16" rx="6" fill="#b9803f"/>
+        <path d="M270 358h10v28h-10zM440 358h10v28h-10z" fill="#8a5a2b"/>
+    </svg>
 
-    togglePassword.addEventListener('click', function () {
-        const type = passwordField.getAttribute('type') === 'password' ? 'text' : 'password';
-        passwordField.setAttribute('type', type);
-        this.classList.toggle('fa-eye');
-        this.classList.toggle('fa-eye-slash');
+    <div class="card tl-card">
+        <div class="tl-head">
+            <img src="{% static 'images/logo.png' %}" alt="School Logo">
+            <h4>Khondokar Naser Uddin High School</h4>
+            <span class="tl-badge">Teacher &amp; Staff Login Portal</span>
+        </div>
+        <div class="card-body p-4">
+            {% for error in form.non_field_errors %}
+                <div class="alert alert-danger text-center small" role="alert"><i class="fas fa-exclamation-circle me-2"></i>{{ error }}</div>
+            {% endfor %}
+            <form method="POST">
+                {% csrf_token %}
+                <div class="mb-3">
+                    <label class="form-label fw-bold" for="{{ form.username.id_for_label }}"><i class="fas fa-user me-2 text-success"></i>Username</label>
+                    {{ form.username }}
+                    {{ form.username.errors }}
+                </div>
+                <div class="mb-4">
+                    <label class="form-label fw-bold" for="{{ form.password.id_for_label }}"><i class="fas fa-lock me-2 text-success"></i>Password</label>
+                    <div class="pw">
+                        {{ form.password }}
+                        <button type="button" class="eye" id="togglePassword" aria-label="Show or hide password"><i class="fas fa-eye"></i></button>
+                    </div>
+                    {{ form.password.errors }}
+                </div>
+                <button type="submit" class="tl-btn"><i class="fas fa-sign-in-alt me-2"></i>Sign In</button>
+            </form>
+            <a href="{% url 'home' %}" class="back"><i class="fas fa-arrow-left me-2"></i>Back to Website</a>
+        </div>
+    </div>
+</main>
+
+<script>
+    function updateSky() {
+        const now = new Date();
+        const test = parseFloat(new URLSearchParams(location.search).get('hour'));
+        const h = test >= 0 && test < 24 ? test : now.getHours() + now.getMinutes() / 60;
+        let phase = 'night';
+        if (h >= 5 && h < 12) phase = 'morning';
+        else if (h >= 12 && h < 15) phase = 'noon';
+        else if (h >= 15 && h < 17.5) phase = 'afternoon';
+        else if (h >= 17.5 && h < 19) phase = 'evening';
+        document.body.classList.remove('morning', 'noon', 'afternoon', 'evening', 'night');
+        document.body.classList.add(phase);
+
+        // sun: 5:00 to 19:00, moon: 19:00 to 5:00, both move left to right
+        const day = phase !== 'night';
+        const progress = day ? (h - 5) / 14 : ((h - 19 + 24) % 24) / 10;
+        const orb = document.getElementById(day ? 'sun' : 'moon');
+        orb.style.left = (10 + progress * 80) + '%';
+        orb.style.top = (14 - Math.sin(progress * Math.PI) * 11) + '%';
+    }
+    updateSky();
+    setInterval(updateSky, 60000);
+
+    const toggle = document.getElementById('togglePassword');
+    const password = document.querySelector('input[name="password"]');
+    toggle.addEventListener('click', () => {
+        const show = password.type === 'password';
+        password.type = show ? 'text' : 'password';
+        toggle.firstElementChild.className = show ? 'fas fa-eye-slash' : 'fas fa-eye';
     });
 </script>
-
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>

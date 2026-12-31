@@ -587,11 +587,13 @@ footer {
             justify-content: center;
             width: max-content;
             max-width: 100%;
-            margin: 0 auto 4px;
+            margin: 0 auto 7px;
             color: #f0d27d;
-            font-size: 0.78rem;
+            font-size: clamp(0.88rem, 1.05vw, 1rem);
             font-weight: 800;
-            line-height: 1.2;
+            letter-spacing: 0.01em;
+            line-height: 1.35;
+            text-shadow: 0 1px 5px rgba(0, 0, 0, .28);
             border-bottom: 1px solid rgba(240, 210, 125, .72);
         }
         .header-govt-caption::before,
@@ -1202,8 +1204,8 @@ footer {
             }
             .header-logo { width: 82px; height: 82px; margin-right: 0 !important; }
             .header-govt-caption {
-                font-size: 0.68rem;
-                margin-bottom: 2px;
+                font-size: 0.78rem;
+                margin-bottom: 4px;
             }
             .header-govt-caption::before,
             .header-govt-caption::after {
@@ -1394,7 +1396,8 @@ footer {
         }
     </style>
     <link rel="stylesheet" href="{% static 'css/global-fonts.css' %}">
-    <link rel="stylesheet" href="{% static 'css/welcome-slider.css' %}">
+    <link rel="stylesheet" href="{% static 'css/home-redesign.css' %}?v=20270101-orange-contact-strip">
+    {% include 'includes/public_site_theme.html' %}
 </head>
 <body class="d-flex flex-column min-vh-100 site-page-background">
 
@@ -1402,7 +1405,7 @@ footer {
         <div class="header-contact-strip">
        
             <a href="tel:+8801714939122"><i class="fas fa-phone-alt me-1" aria-hidden="true"></i>01714939122</a>
-            <a href="tel:+8801306117407"><i class="fas fa-phone-alt me-1" aria-hidden="true"></i>01309117407</a>
+            <a href="tel:+8801306117407"><i class="fas fa-phone-alt me-1" aria-hidden="true"></i>01306117407</a>
         </div>
         <header class="header-top-main">
         <div class="container">
@@ -1440,6 +1443,7 @@ footer {
             </div>
         </div>
     </header>
+    </div>
 
     <nav class="navbar navbar-expand-lg navbar-dark homepage-navbar shadow">
         <div class="container">
@@ -1451,7 +1455,7 @@ footer {
                     <li class="nav-item"><a class="nav-link active" href="{% url 'home' %}"><i class="fas fa-home"></i> হোম</a></li>
                     
                     {% if admission_apply_settings %}
-                    {% if admission_apply_settings %}<li class="nav-item"><a class="nav-link active" href="{% url 'admission_application_form' %}"><span class="admission-live-light" aria-hidden="true"></span><i class="fas fa-user-plus"></i> এডমিশন</a></li>{% endif %}
+                    <li class="nav-item"><a class="nav-link active" href="{% url 'admission_application_form' %}"><span class="admission-live-light" aria-hidden="true"></span><i class="fas fa-user-plus"></i> এডমিশন</a></li>
                     {% endif %}
                     <li class="nav-item dropdown">
                         <a class="nav-link dropdown-toggle" href="#" id="studentCornerDropdown" role="button" data-bs-toggle="dropdown">
@@ -1502,7 +1506,6 @@ footer {
             </div>
         </div>
     </nav>
-    </div>
 
     <div class="flex-grow-1">
     {% include 'includes/news_ticker.html' %}
@@ -1513,6 +1516,7 @@ footer {
                 {% for slider in sliders %}
                 <div class="carousel-item {% if forloop.first %}active{% endif %}">
                     <img src="{{ slider.image.url }}" class="d-block w-100" alt="{{ slider.title }}">
+                    <span class="home-slide-number" aria-hidden="true">{{ forloop.counter|stringformat:"02d" }}</span>
                     {% if slider.title %}
                     <div class="gallery-overlay-title">
                         <h2 class="mb-0 fw-bold display-6" aria-label="{{ slider.title }}">
@@ -1523,22 +1527,33 @@ footer {
                 </div>
                 {% empty %}
                 <div class="carousel-item active">
-                    <img src="https://via.placeholder.com/1500x700" class="d-block w-100" alt="Default">
+                    <img src="{% static 'images/logo.png' %}" class="d-block w-100" alt="বিদ্যালয়ের লোগো">
+                    <span class="home-slide-number" aria-hidden="true">01</span>
                 </div>
                 {% endfor %}
             </div>
-            <button class="carousel-control-prev" type="button" data-bs-target="#homepageSlider" data-bs-slide="prev">
-                <span class="carousel-control-prev-icon p-3 bg-dark rounded-circle" aria-hidden="true"></span>
-            </button>
-            <button class="carousel-control-next" type="button" data-bs-target="#homepageSlider" data-bs-slide="next">
-                <span class="carousel-control-next-icon p-3 bg-dark rounded-circle" aria-hidden="true"></span>
-            </button>
+            <div class="home-slider-bar">
+                <div class="carousel-indicators home-slider-dashes">
+                    {% for slider in sliders %}
+                    <button type="button" data-bs-target="#homepageSlider" data-bs-slide-to="{{ forloop.counter0 }}" class="{% if forloop.first %}active{% endif %}" aria-label="স্লাইড {{ forloop.counter }}"></button>
+                    {% endfor %}
+                </div>
+                <span class="home-slider-count" aria-live="polite">
+                    <b id="homepageSliderCurrent">01</b> / {{ sliders|length|stringformat:"02d" }}
+                </span>
+                <button class="home-slider-arrow" type="button" data-bs-target="#homepageSlider" data-bs-slide="prev" aria-label="আগের স্লাইড">
+                    <i class="fas fa-chevron-left" aria-hidden="true"></i>
+                </button>
+                <button class="home-slider-arrow" type="button" data-bs-target="#homepageSlider" data-bs-slide="next" aria-label="পরের স্লাইড">
+                    <i class="fas fa-chevron-right" aria-hidden="true"></i>
+                </button>
+            </div>
         </div>
     </div>
 
     <div class="container my-5 pb-0" id="notice-section">
         <div class="row g-4">
-            <div class="col-lg-8" data-aos="fade-up-right">
+            <div class="col-12" data-aos="fade-up-right">
                 <div class="notice-board">
                     <div class="notice-board-header text-white d-flex justify-content-between align-items-center">
                         <div class="notice-board-title">
@@ -1606,56 +1621,48 @@ footer {
                 </div>
             </div>
             
-        <div class="col-lg-4" data-aos="fade-up-left">
-            <div class="card h-100 border-0 shadow-sm rounded-4 overflow-hidden">
-                <div class="leadership-profile-stack p-3">
-                    <div class="leadership-card featured">
-                        <img src="{% if founder_profile and founder_profile.image %}{{ founder_profile.image.url }}{% else %}{% static 'images/Headmaster.jpg' %}{% endif %}" alt="প্রতিষ্ঠাতা">
-                        <h5 class="text-primary">{% if founder_profile %}{{ founder_profile.name }}{% else %}মোঃ সেলিম সরদার{% endif %}</h5>
-                        <p class="leadership-role">{% if founder_profile %}{{ founder_profile.designation }}{% else %}প্রতিষ্ঠাতা{% endif %}</p>
-                        <p class="leadership-school">খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়</p>
-                        <hr>
-                        <p class="leadership-caption">
-                            {% if founder_profile and founder_profile.caption %}{{ founder_profile.caption }}{% else %}"শিক্ষাই হলো সভ্যতার মূল ভিত্তি। আমরা আমাদের শিক্ষার্থীদের সুশিক্ষায় শিক্ষিত করে একজন সুনাগরিক হিসেবে গড়ে তুলতে প্রতিশ্রুতিবদ্ধ।"{% endif %}
-                        </p>
-                    </div>
-
-                    <div class="leadership-card">
-                        <img src="{% if headmaster_profile and headmaster_profile.image %}{{ headmaster_profile.image.url }}{% else %}{% static 'images/Headmaster.jpg' %}{% endif %}" alt="প্রধান শিক্ষক">
-                        <h5 class="text-primary">{% if headmaster_profile %}{{ headmaster_profile.name }}{% else %}মোঃ সেলিম সরদার{% endif %}</h5>
-                        <p class="leadership-role">{% if headmaster_profile %}{{ headmaster_profile.designation }}{% else %}প্রধান শিক্ষক{% endif %}</p>
-                        <p class="leadership-school">খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়</p>
-                        <hr>
-                        <p class="leadership-caption">
-                            {% if headmaster_profile and headmaster_profile.caption %}{{ headmaster_profile.caption }}{% else %}"শিক্ষাই হলো সভ্যতার মূল ভিত্তি। আমরা আমাদের শিক্ষার্থীদের সুশিক্ষায় শিক্ষিত করে একজন সুনাগরিক হিসেবে গড়ে তুলতে প্রতিশ্রুতিবদ্ধ।"{% endif %}
-                        </p>
-                    </div>
-
-                    <div class="leadership-card">
-                        <img src="{% if president_profile and president_profile.image %}{{ president_profile.image.url }}{% else %}{% static 'images/ManagingCommittee.jpg' %}{% endif %}" alt="সভাপতি">
-                        <h5 class="text-primary">{% if president_profile %}{{ president_profile.name }}{% else %}ম্যানেজিং কমিটির সভাপতি{% endif %}</h5>
-                        <p class="leadership-role">{% if president_profile %}{{ president_profile.designation }}{% else %}সভাপতি{% endif %}</p>
-                        <p class="leadership-school">খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়</p>
-                        <hr>
-                        <p class="leadership-caption">
-                            {% if president_profile and president_profile.caption %}{{ president_profile.caption }}{% else %}বিদ্যালয়ের উন্নয়ন ও শিক্ষার্থীদের কল্যাণে ম্যানেজিং কমিটি নিরলসভাবে কাজ করে যাচ্ছে।{% endif %}
-                        </p>
-                    </div>
-                </div>
-            </div>
         </div>
     </div>
-</div>
+
+    <section class="container lead-section">
+        <h2 class="section-title leadership-section-title">বিদ্যালয় নেতৃত্ব</h2>
+        <div class="leadership-profile-stack">
+            <div class="leadership-card featured">
+                <img src="{% if founder_profile and founder_profile.image %}{{ founder_profile.image.url }}{% else %}{% static 'images/Headmaster.jpg' %}{% endif %}" alt="প্রতিষ্ঠাতা">
+                <h5 class="text-primary">{% if founder_profile %}{{ founder_profile.name }}{% else %}মোঃ সেলিম সরদার{% endif %}</h5>
+                <p class="leadership-role">{% if founder_profile %}{{ founder_profile.designation }}{% else %}প্রতিষ্ঠাতা{% endif %}</p>
+                <p class="leadership-school">খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়</p>
+                <hr>
+                <p class="leadership-caption">{% if founder_profile and founder_profile.caption %}{{ founder_profile.caption }}{% else %}"শিক্ষাই হলো সভ্যতার মূল ভিত্তি। আমরা আমাদের শিক্ষার্থীদের সুশিক্ষায় শিক্ষিত করে একজন সুনাগরিক হিসেবে গড়ে তুলতে প্রতিশ্রুতিবদ্ধ।"{% endif %}</p>
+            </div>
+            <div class="leadership-card">
+                <img src="{% if headmaster_profile and headmaster_profile.image %}{{ headmaster_profile.image.url }}{% else %}{% static 'images/Headmaster.jpg' %}{% endif %}" alt="প্রধান শিক্ষক">
+                <h5 class="text-primary">{% if headmaster_profile %}{{ headmaster_profile.name }}{% else %}মোঃ সেলিম সরদার{% endif %}</h5>
+                <p class="leadership-role">{% if headmaster_profile %}{{ headmaster_profile.designation }}{% else %}প্রধান শিক্ষক{% endif %}</p>
+                <p class="leadership-school">খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়</p>
+                <hr>
+                <p class="leadership-caption">{% if headmaster_profile and headmaster_profile.caption %}{{ headmaster_profile.caption }}{% else %}"শিক্ষাই হলো সভ্যতার মূল ভিত্তি। আমরা আমাদের শিক্ষার্থীদের সুশিক্ষায় শিক্ষিত করে একজন সুনাগরিক হিসেবে গড়ে তুলতে প্রতিশ্রুতিবদ্ধ।"{% endif %}</p>
+            </div>
+            <div class="leadership-card">
+                <img src="{% if president_profile and president_profile.image %}{{ president_profile.image.url }}{% else %}{% static 'images/ManagingCommittee.jpg' %}{% endif %}" alt="সভাপতি">
+                <h5 class="text-primary">{% if president_profile %}{{ president_profile.name }}{% else %}ম্যানেজিং কমিটির সভাপতি{% endif %}</h5>
+                <p class="leadership-role">{% if president_profile %}{{ president_profile.designation }}{% else %}সভাপতি{% endif %}</p>
+                <p class="leadership-school">খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়</p>
+                <hr>
+                <p class="leadership-caption">{% if president_profile and president_profile.caption %}{{ president_profile.caption }}{% else %}বিদ্যালয়ের উন্নয়ন ও শিক্ষার্থীদের কল্যাণে ম্যানেজিং কমিটি নিরলসভাবে কাজ করে যাচ্ছে।{% endif %}</p>
+            </div>
+        </div>
+    </section>
 
     <div class="container about-section my-5 py-5">
         <div class="row align-items-center">
             <div class="col-lg-6 mb-4 mb-lg-0" data-aos="fade-right">
-                <div id="aboutSlider" class="carousel slide about-slider shadow-lg" data-bs-ride="carousel">
+                <div id="aboutSlider" class="carousel slide about-slider" data-bs-ride="carousel" data-bs-interval="5000" data-bs-pause="hover" data-bs-touch="true">
                     <div class="carousel-inner">
                         {% if school_info.images.all %}
                             {% for about_img in school_info.images.all %}
                             <div class="carousel-item {% if forloop.first %}active{% endif %}">
-                                <img src="{{ about_img.image.url }}" class="d-block w-100" alt="খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়ের ছবি">
+                                <img src="{{ about_img.image.url }}" class="d-block w-100" alt="খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়ের ছবি {{ forloop.counter }}">
                             </div>
                             {% endfor %}
                         {% else %}
@@ -1664,6 +1671,15 @@ footer {
                             </div>
                         {% endif %}
                     </div>
+                    <span class="about-slider-label"><i class="fas fa-school" aria-hidden="true"></i> বিদ্যালয়ের মুহূর্ত</span>
+                    <span class="about-slider-count" aria-live="polite"><strong id="aboutSliderCurrent">01</strong><span>/</span><span id="aboutSliderTotal">01</span></span>
+                    <div class="carousel-indicators about-slider-indicators" id="aboutSliderIndicators" role="group" aria-label="ছবি নির্বাচন"></div>
+                    <button class="carousel-control-prev" type="button" data-bs-target="#aboutSlider" data-bs-slide="prev" aria-label="আগের ছবি">
+                        <span class="carousel-control-prev-icon" aria-hidden="true"></span>
+                    </button>
+                    <button class="carousel-control-next" type="button" data-bs-target="#aboutSlider" data-bs-slide="next" aria-label="পরের ছবি">
+                        <span class="carousel-control-next-icon" aria-hidden="true"></span>
+                    </button>
                 </div>
             </div>
 
@@ -1676,16 +1692,16 @@ footer {
                         খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয় অত্র অঞ্চলের অন্যতম সেরা বিদ্যাপীঠ। ১৯৯৪ সাল থেকে আমরা অত্যন্ত সুনামের সাথে মানসম্মত শিক্ষা প্রদান করে আসছি।
                     {% endif %}
                 </p>
-                <div class="mt-4 row g-3">
-                    <div class="col-md-6"><i class="fas fa-check-circle text-success me-2"></i> অভিজ্ঞ শিক্ষক মন্ডলী</div>
-                    <div class="col-md-6"><i class="fas fa-check-circle text-success me-2"></i> সুশোভিত নিরাপদ ক্যাম্পাস</div>
-                    <div class="col-md-6"><i class="fas fa-check-circle text-success me-2"></i> মানসম্মত শিক্ষা ব্যবস্থা</div>
-                </div>
+                <ul class="about-features mt-4 list-unstyled">
+                    <li class="about-feature"><i class="fas fa-chalkboard-teacher" aria-hidden="true"></i><span>অভিজ্ঞ শিক্ষক মন্ডলী</span></li>
+                    <li class="about-feature"><i class="fas fa-shield-alt" aria-hidden="true"></i><span>সুশোভিত নিরাপদ ক্যাম্পাস</span></li>
+                    <li class="about-feature"><i class="fas fa-graduation-cap" aria-hidden="true"></i><span>মানসম্মত শিক্ষা ব্যবস্থা</span></li>
+                </ul>
             </div>
         </div>
     </div>
 
-    <div class="container my-5 py-5">
+    <div class="container my-5 py-5 teacher-section">
         <h2 class="section-title" data-aos="zoom-in">আমাদের শিক্ষক ও কর্মচারীবৃন্দ</h2>
         <div class="row g-4 justify-content-center">
             {% for teacher in teachers %}
@@ -1693,9 +1709,11 @@ footer {
                 <div class="card h-100 teacher-card p-4 text-center">
                     {% if teacher.image %}
                         <img src="{{ teacher.image.url }}" alt="{{ teacher.name }}" class="teacher-img rounded-circle mx-auto mb-4">
+                    {% else %}
+                        <div class="teacher-avatar-placeholder" aria-hidden="true"><i class="fas fa-user-tie"></i></div>
                     {% endif %}
                     <h5 class="fw-bold text-primary mb-2">{{ teacher.name }}</h5>
-                    <p class="text-muted mb-0">{{ teacher.designation }}</p>
+                    <p class="teacher-role"><i class="fas fa-award" aria-hidden="true"></i><span>{{ teacher.designation }}</span></p>
                 </div>
             </div>
             {% endfor %}
@@ -1765,7 +1783,7 @@ footer {
                 {% include 'includes/footer_last_updated.html' %}
              </div>
             <div class="footer-copy text-center">
-                <p class="small opacity-75 mb-1">© ২০২৬ সর্বস্বত্ব সংরক্ষিত | খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়</p>
+                <p class="small opacity-75 mb-1">© ২০২৭ সর্বস্বত্ব সংরক্ষিত | খন্দকার নাসের উদ্দীন মাধ্যমিক বিদ্যালয়</p>
                 <p class="mb-0">Designed & Developed by <a href="https://www.facebook.com/mdimtiaz.joy.50" target="_blank" rel="noopener noreferrer" class="text-warning fw-bold text-decoration-none">Md Imtiaz Sarder Joy</a></p>
             </div>
        </div> 
@@ -1776,6 +1794,52 @@ footer {
     <script src="{% static 'js/bangla-calendar.js' %}"></script>
     <script>
         AOS.init({ duration: 800, once: true });
+
+        const aboutSlider = document.getElementById('aboutSlider');
+        if (aboutSlider) {
+            const aboutSlides = Array.from(aboutSlider.querySelectorAll('.carousel-item'));
+            const aboutCurrent = document.getElementById('aboutSliderCurrent');
+            const aboutTotal = document.getElementById('aboutSliderTotal');
+            const aboutIndicators = document.getElementById('aboutSliderIndicators');
+            const aboutControls = aboutSlider.querySelectorAll('.carousel-control-prev, .carousel-control-next');
+
+            if (aboutTotal) {
+                aboutTotal.textContent = String(aboutSlides.length).padStart(2, '0');
+            }
+
+            aboutSlides.forEach(function(slide, index) {
+                const indicator = document.createElement('button');
+                indicator.type = 'button';
+                indicator.dataset.bsTarget = '#aboutSlider';
+                indicator.dataset.bsSlideTo = String(index);
+                indicator.setAttribute('aria-label', 'ছবি ' + String(index + 1));
+                if (index === 0) {
+                    indicator.classList.add('active');
+                    indicator.setAttribute('aria-current', 'true');
+                }
+                aboutIndicators.appendChild(indicator);
+            });
+
+            if (aboutSlides.length < 2) {
+                aboutControls.forEach(function(control) { control.hidden = true; });
+                aboutIndicators.hidden = true;
+            } else {
+                aboutSlider.addEventListener('slid.bs.carousel', function(event) {
+                    const slideIndex = aboutSlides.indexOf(event.relatedTarget);
+                    if (slideIndex < 0) return;
+                    aboutCurrent.textContent = String(slideIndex + 1).padStart(2, '0');
+                    aboutIndicators.querySelectorAll('button').forEach(function(indicator, index) {
+                        const active = index === slideIndex;
+                        indicator.classList.toggle('active', active);
+                        if (active) {
+                            indicator.setAttribute('aria-current', 'true');
+                        } else {
+                            indicator.removeAttribute('aria-current');
+                        }
+                    });
+                });
+            }
+        }
 
         document.querySelectorAll('#homepageSlider .carousel-item img').forEach(function(image) {
             const slide = image.closest('.carousel-item');
@@ -1880,6 +1944,14 @@ footer {
 
             typeSlideCaption(homepageSlider.querySelector('.carousel-item.active'));
             homepageSlider.addEventListener('slid.bs.carousel', function(event) {
+                const currentSlide = document.getElementById('homepageSliderCurrent');
+                const slideIndex = Array.prototype.indexOf.call(
+                    homepageSlider.querySelectorAll('.carousel-item'),
+                    event.relatedTarget
+                );
+                if (currentSlide && slideIndex >= 0) {
+                    currentSlide.textContent = String(slideIndex + 1).padStart(2, '0');
+                }
                 typeSlideCaption(event.relatedTarget);
             });
         }

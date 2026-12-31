@@ -121,6 +121,7 @@
         .footer-logo-img { width: 60px; height: 60px; margin-bottom: 15px; border: 2px solid var(--secondary-color); padding: 2px; }
     </style>
     <link rel="stylesheet" href="{% static 'css/global-fonts.css' %}">
+    {% include 'includes/public_site_theme.html' %}
 </head>
 <body class="public-site-page">
 
@@ -187,7 +188,7 @@
 
     {% include 'includes/news_ticker.html' %}
 
-    <div class="page-header" data-aos="fade-in">
+    <div class="page-header contact-page-header" data-aos="fade-in">
         <div class="container">
             <h1 class="display-5 fw-bold" data-aos="zoom-in" data-aos-delay="200">আমাদের সাথে যোগাযোগ করুন</h1>
             <p class="lead small" data-aos="fade-up" data-aos-delay="400">যেকোনো জিজ্ঞাসা বা তথ্যের জন্য আমাদের লিখুন অথবা সরাসরি যোগাযোগ করুন</p>
